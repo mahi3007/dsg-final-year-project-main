@@ -138,7 +138,8 @@ def generate_final_results_pdf(
         f"The <b>{data_sum['stream_clips']}-clip Adaptation Stream</b> (<i>K={data_sum['windows']}</i> sequential windows, "
         f"400 unlabelled clips/window) comes from Common Voice 27.0 (<i>dsg_ctta_audio_only/cohort3_reconciled_assets</i>). "
         f"All models use the pretrained <b>facebook/wav2vec2-base-960h</b> CTC backbone (94.4M total parameters; "
-        f"<b>{suta_sum['trainable_params']:,}</b> trainable LayerNorm parameters, 0.043%).",
+        f"<b>{suta_sum['trainable_params']:,}</b> trainable LayerNorm parameters in Ungated SUTA, 0.043%; "
+        f"<b>{dsg_sum['trainable_params']:,}</b> lower-layer LayerNorm parameters in UA-DSG-CTTA, 0.021%).",
         body_style,
     ))
     story.append(Paragraph(
@@ -257,8 +258,14 @@ def generate_final_results_pdf(
         f"Our proposed UA-DSG-CTTA controller combined entropy-filtered adaptation and Static-KL preservation with multiplicity-adjusted "
         f"(M=8, alpha=0.05, 99.375% UCB) paired bootstrap checks on the real-accent Sentinel Panel, accepting "
         f"<b>{dsg_sum['accepted_windows']}/{dsg_sum['total_windows']}</b> updates and achieving "
-        f"<b>{ds_m['overall_wer']*100:.2f}%</b> WER with <b>{ds_m['disparity']*100:.2f}%</b> disparity, "
-        f"beating both Static and Ungated SUTA on overall WER and cross-accent disparity while rolling back harmful updates.",
+        f"<b>{ds_m['overall_wer']*100:.2f}%</b> WER with <b>{ds_m['disparity']*100:.2f}%</b> disparity "
+        f"and parameter drift <b>{dsg_sum['windows'][-1]['param_drift_l2']:.4f}</b>. "
+        f"In the evaluated 4-window configuration, UA-DSG-CTTA outperformed Static on both overall WER "
+        f"({(ds_m['overall_wer']-st_m['overall_wer'])*100:+.2f} pp) and cross-accent disparity "
+        f"({(ds_m['disparity']-st_m['disparity'])*100:+.2f} pp), achieved the lowest disparity across all three arms "
+        f"({(ds_m['disparity']-su_m['disparity'])*100:+.2f} pp vs. Ungated SUTA), and preserved CTC entropy and blank ratio "
+        f"with substantially lower parameter drift than Ungated SUTA, while Ungated SUTA obtained a slightly lower final "
+        f"pooled WER ({su_m['overall_wer']*100:.2f}% vs. {ds_m['overall_wer']*100:.2f}%).",
         body_style,
     ))
 
