@@ -1,0 +1,422 @@
+{
+  "arm": "UA-DSG-CTTA (Ours)",
+  "trainable_params": 19456,
+  "accepted_windows": 3,
+  "total_windows": 4,
+  "acceptance_rate": 0.75,
+  "windows": [
+    {
+      "window": 1,
+      "decision": "ACCEPT",
+      "accepted": true,
+      "n_stream_clips": 400,
+      "stream_mean_entropy": 0.08557964170351624,
+      "stream_mean_blank_ratio": 0.6841201721131802,
+      "adapt_info": {
+        "total_batches": 65,
+        "skipped_batches": 0,
+        "adapted_clips": 259,
+        "kl_preserved_clips": 102,
+        "filtered_out_clips": 141,
+        "mean_ent_loss": 0.03780509875370906,
+        "mean_mcc_loss": 0.41940872898468606,
+        "mean_adapt_blank_ratio": 0.6711731186279883
+      },
+      "gate_evaluation": {
+        "accepted": true,
+        "wer_static": 0.2077711818672423,
+        "wer_live": 0.2077711818672423,
+        "wer_cand": 0.20426335671883433,
+        "disparity_static": 0.2989121537770971,
+        "disparity_live": 0.2989121537770971,
+        "disparity_cand": 0.28822380059673114,
+        "point_diff_vs_static": -0.0035078251484079725,
+        "ucb_diff_vs_static": 0.0005383191693462334,
+        "pass_event_a": true,
+        "point_diff_vs_live": -0.0035078251484079725,
+        "ucb_diff_vs_live": 0.0005383191693462334,
+        "pass_event_b": true,
+        "stratum_names": [
+          "American",
+          "English",
+          "Irish",
+          "L2_NonNative",
+          "Scottish"
+        ],
+        "stratum_wer_static": {
+          "American": 0.06389776357827476,
+          "English": 0.09223300970873786,
+          "Irish": 0.23809523809523808,
+          "L2_NonNative": 0.3628099173553719,
+          "Scottish": 0.12343470483005367
+        },
+        "stratum_wer_live": {
+          "American": 0.06389776357827476,
+          "English": 0.09223300970873786,
+          "Irish": 0.23809523809523808,
+          "L2_NonNative": 0.3628099173553719,
+          "Scottish": 0.12343470483005367
+        },
+        "stratum_wer_cand": {
+          "American": 0.06549520766773163,
+          "English": 0.09061488673139159,
+          "Irish": 0.23665223665223664,
+          "L2_NonNative": 0.3537190082644628,
+          "Scottish": 0.12164579606440072
+        },
+        "stratum_point_diff_vs_live": {
+          "American": 0.0015974440894568759,
+          "English": -0.001618122977346273,
+          "Irish": -0.0014430014430014404,
+          "L2_NonNative": -0.009090909090909094,
+          "Scottish": -0.0017889087656529495
+        },
+        "stratum_ucb_diff_vs_live": {
+          "American": 0.0067316152210572635,
+          "English": 0.0,
+          "Irish": 0.0074456439783023845,
+          "L2_NonNative": 0.0017153542568288725,
+          "Scottish": 0.0
+        },
+        "pass_event_c": true,
+        "point_diff_disparity": -0.010688353180365984,
+        "ucb_diff_disparity": 0.0012968984164778263,
+        "pass_event_d": true,
+        "ucb_percentile": 99.375,
+        "adjusted_alpha": 0.00625
+      },
+      "live_sentinel_metrics": {
+        "overall_wer": 0.20426335671883433,
+        "disparity": 0.28822380059673114,
+        "worst_stratum": "L2_NonNative",
+        "best_stratum": "American",
+        "stratum_wers": {
+          "American": 0.06549520766773163,
+          "English": 0.09061488673139159,
+          "Irish": 0.23665223665223664,
+          "L2_NonNative": 0.3537190082644628,
+          "Scottish": 0.12164579606440072
+        },
+        "mean_entropy": 0.08152829295257107,
+        "mean_blank_ratio": 0.678136040866375,
+        "mean_max_prob": 0.9698193976283074
+      },
+      "param_drift_l2": 0.10278788966341638,
+      "window_runtime_s": 676.79
+    },
+    {
+      "window": 2,
+      "decision": "REJECT (ROLLBACK)",
+      "accepted": false,
+      "n_stream_clips": 400,
+      "stream_mean_entropy": 0.07940457880031318,
+      "stream_mean_blank_ratio": 0.6840104582160711,
+      "adapt_info": {
+        "total_batches": 65,
+        "skipped_batches": 0,
+        "adapted_clips": 259,
+        "kl_preserved_clips": 100,
+        "filtered_out_clips": 141,
+        "mean_ent_loss": 0.03607411384582519,
+        "mean_mcc_loss": 0.4117435602041391,
+        "mean_adapt_blank_ratio": 0.6743182200651903
+      },
+      "gate_evaluation": {
+        "accepted": false,
+        "wer_static": 0.2077711818672423,
+        "wer_live": 0.20426335671883433,
+        "wer_cand": 0.20372369131138693,
+        "disparity_static": 0.2989121537770971,
+        "disparity_live": 0.28822380059673114,
+        "disparity_cand": 0.28574446175375595,
+        "point_diff_vs_static": -0.004047490555855376,
+        "ucb_diff_vs_static": 0.001522211149017492,
+        "pass_event_a": true,
+        "point_diff_vs_live": -0.0005396654074474039,
+        "ucb_diff_vs_live": 0.0032140172598317056,
+        "pass_event_b": true,
+        "stratum_names": [
+          "American",
+          "English",
+          "Irish",
+          "L2_NonNative",
+          "Scottish"
+        ],
+        "stratum_wer_static": {
+          "American": 0.06389776357827476,
+          "English": 0.09223300970873786,
+          "Irish": 0.23809523809523808,
+          "L2_NonNative": 0.3628099173553719,
+          "Scottish": 0.12343470483005367
+        },
+        "stratum_wer_live": {
+          "American": 0.06549520766773163,
+          "English": 0.09061488673139159,
+          "Irish": 0.23665223665223664,
+          "L2_NonNative": 0.3537190082644628,
+          "Scottish": 0.12164579606440072
+        },
+        "stratum_wer_cand": {
+          "American": 0.06549520766773163,
+          "English": 0.0889967637540453,
+          "Irish": 0.24242424242424243,
+          "L2_NonNative": 0.3512396694214876,
+          "Scottish": 0.11806797853309481
+        },
+        "stratum_point_diff_vs_live": {
+          "American": 0.0,
+          "English": -0.0016181229773462869,
+          "Irish": 0.005772005772005789,
+          "L2_NonNative": -0.0024793388429751873,
+          "Scottish": -0.003577817531305913
+        },
+        "stratum_ucb_diff_vs_live": {
+          "American": 0.0,
+          "English": 0.0,
+          "Irish": 0.016832223375728157,
+          "L2_NonNative": 0.005870169322224529,
+          "Scottish": 0.005383643655527895
+        },
+        "pass_event_c": false,
+        "point_diff_disparity": -0.0024793388429751873,
+        "ucb_diff_disparity": 0.007771173596820363,
+        "pass_event_d": true,
+        "ucb_percentile": 99.375,
+        "adjusted_alpha": 0.00625
+      },
+      "live_sentinel_metrics": {
+        "overall_wer": 0.20426335671883433,
+        "disparity": 0.28822380059673114,
+        "worst_stratum": "L2_NonNative",
+        "best_stratum": "American",
+        "stratum_wers": {
+          "American": 0.06549520766773163,
+          "English": 0.09061488673139159,
+          "Irish": 0.23665223665223664,
+          "L2_NonNative": 0.3537190082644628,
+          "Scottish": 0.12164579606440072
+        },
+        "mean_entropy": 0.08152829295257107,
+        "mean_blank_ratio": 0.678136040866375,
+        "mean_max_prob": 0.9698193976283074
+      },
+      "param_drift_l2": 0.10278788966341638,
+      "window_runtime_s": 687.99
+    },
+    {
+      "window": 3,
+      "decision": "ACCEPT",
+      "accepted": true,
+      "n_stream_clips": 400,
+      "stream_mean_entropy": 0.07980474793352187,
+      "stream_mean_blank_ratio": 0.6876133102178573,
+      "adapt_info": {
+        "total_batches": 64,
+        "skipped_batches": 0,
+        "adapted_clips": 256,
+        "kl_preserved_clips": 100,
+        "filtered_out_clips": 144,
+        "mean_ent_loss": 0.03638671076623723,
+        "mean_mcc_loss": 0.4130110456608236,
+        "mean_adapt_blank_ratio": 0.6788478316739202
+      },
+      "gate_evaluation": {
+        "accepted": true,
+        "wer_static": 0.2077711818672423,
+        "wer_live": 0.20426335671883433,
+        "wer_cand": 0.20399352401511064,
+        "disparity_static": 0.2989121537770971,
+        "disparity_live": 0.28822380059673114,
+        "disparity_cand": 0.2865709080347477,
+        "point_diff_vs_static": -0.0037776578521316606,
+        "ucb_diff_vs_static": 0.0010671825777290723,
+        "pass_event_a": true,
+        "point_diff_vs_live": -0.00026983270372368806,
+        "ucb_diff_vs_live": 0.002689853013526132,
+        "pass_event_b": true,
+        "stratum_names": [
+          "American",
+          "English",
+          "Irish",
+          "L2_NonNative",
+          "Scottish"
+        ],
+        "stratum_wer_static": {
+          "American": 0.06389776357827476,
+          "English": 0.09223300970873786,
+          "Irish": 0.23809523809523808,
+          "L2_NonNative": 0.3628099173553719,
+          "Scottish": 0.12343470483005367
+        },
+        "stratum_wer_live": {
+          "American": 0.06549520766773163,
+          "English": 0.09061488673139159,
+          "Irish": 0.23665223665223664,
+          "L2_NonNative": 0.3537190082644628,
+          "Scottish": 0.12164579606440072
+        },
+        "stratum_wer_cand": {
+          "American": 0.06549520766773163,
+          "English": 0.09061488673139159,
+          "Irish": 0.23953823953823955,
+          "L2_NonNative": 0.35206611570247937,
+          "Scottish": 0.11985688729874776
+        },
+        "stratum_point_diff_vs_live": {
+          "American": 0.0,
+          "English": 0.0,
+          "Irish": 0.0028860028860029086,
+          "L2_NonNative": -0.0016528925619834212,
+          "Scottish": -0.0017889087656529634
+        },
+        "stratum_ucb_diff_vs_live": {
+          "American": 0.0,
+          "English": 0.0,
+          "Irish": 0.008580702023298593,
+          "L2_NonNative": 0.005576177355987541,
+          "Scottish": 0.006969006808399963
+        },
+        "pass_event_c": true,
+        "point_diff_disparity": -0.0016528925619834212,
+        "ucb_diff_disparity": 0.00558390319644422,
+        "pass_event_d": true,
+        "ucb_percentile": 99.375,
+        "adjusted_alpha": 0.00625
+      },
+      "live_sentinel_metrics": {
+        "overall_wer": 0.20399352401511064,
+        "disparity": 0.2865709080347477,
+        "worst_stratum": "L2_NonNative",
+        "best_stratum": "American",
+        "stratum_wers": {
+          "American": 0.06549520766773163,
+          "English": 0.09061488673139159,
+          "Irish": 0.23953823953823955,
+          "L2_NonNative": 0.35206611570247937,
+          "Scottish": 0.11985688729874776
+        },
+        "mean_entropy": 0.08045952331507579,
+        "mean_blank_ratio": 0.6785376930236816,
+        "mean_max_prob": 0.9700994415581227
+      },
+      "param_drift_l2": 0.1256517094505227,
+      "window_runtime_s": 674.44
+    },
+    {
+      "window": 4,
+      "decision": "ACCEPT",
+      "accepted": true,
+      "n_stream_clips": 400,
+      "stream_mean_entropy": 0.07265997318550944,
+      "stream_mean_blank_ratio": 0.6871254558116198,
+      "adapt_info": {
+        "total_batches": 65,
+        "skipped_batches": 0,
+        "adapted_clips": 259,
+        "kl_preserved_clips": 100,
+        "filtered_out_clips": 141,
+        "mean_ent_loss": 0.03398077940711608,
+        "mean_mcc_loss": 0.4028992446569296,
+        "mean_adapt_blank_ratio": 0.6742091949169452
+      },
+      "gate_evaluation": {
+        "accepted": true,
+        "wer_static": 0.2077711818672423,
+        "wer_live": 0.20399352401511064,
+        "wer_cand": 0.20399352401511064,
+        "disparity_static": 0.2989121537770971,
+        "disparity_live": 0.2865709080347477,
+        "disparity_cand": 0.28574446175375595,
+        "point_diff_vs_static": -0.0037776578521316606,
+        "ucb_diff_vs_static": 0.0018260988810816475,
+        "pass_event_a": true,
+        "point_diff_vs_live": 0.0,
+        "ucb_diff_vs_live": 0.0016660475431518622,
+        "pass_event_b": true,
+        "stratum_names": [
+          "American",
+          "English",
+          "Irish",
+          "L2_NonNative",
+          "Scottish"
+        ],
+        "stratum_wer_static": {
+          "American": 0.06389776357827476,
+          "English": 0.09223300970873786,
+          "Irish": 0.23809523809523808,
+          "L2_NonNative": 0.3628099173553719,
+          "Scottish": 0.12343470483005367
+        },
+        "stratum_wer_live": {
+          "American": 0.06549520766773163,
+          "English": 0.09061488673139159,
+          "Irish": 0.23953823953823955,
+          "L2_NonNative": 0.35206611570247937,
+          "Scottish": 0.11985688729874776
+        },
+        "stratum_wer_cand": {
+          "American": 0.06549520766773163,
+          "English": 0.0889967637540453,
+          "Irish": 0.24242424242424243,
+          "L2_NonNative": 0.3512396694214876,
+          "Scottish": 0.11985688729874776
+        },
+        "stratum_point_diff_vs_live": {
+          "American": 0.0,
+          "English": -0.0016181229773462869,
+          "Irish": 0.002886002886002881,
+          "L2_NonNative": -0.0008264462809917661,
+          "Scottish": 0.0
+        },
+        "stratum_ucb_diff_vs_live": {
+          "American": 0.0,
+          "English": 0.0,
+          "Irish": 0.009713346700116577,
+          "L2_NonNative": 0.002545445847684646,
+          "Scottish": 0.0
+        },
+        "pass_event_c": true,
+        "point_diff_disparity": -0.0008264462809917661,
+        "ucb_diff_disparity": 0.005636146382829479,
+        "pass_event_d": true,
+        "ucb_percentile": 99.375,
+        "adjusted_alpha": 0.00625
+      },
+      "live_sentinel_metrics": {
+        "overall_wer": 0.20399352401511064,
+        "disparity": 0.28574446175375595,
+        "worst_stratum": "L2_NonNative",
+        "best_stratum": "American",
+        "stratum_wers": {
+          "American": 0.06549520766773163,
+          "English": 0.0889967637540453,
+          "Irish": 0.24242424242424243,
+          "L2_NonNative": 0.3512396694214876,
+          "Scottish": 0.11985688729874776
+        },
+        "mean_entropy": 0.07967728008050472,
+        "mean_blank_ratio": 0.6788456882536411,
+        "mean_max_prob": 0.9703341725468636
+      },
+      "param_drift_l2": 0.14176008609338708,
+      "window_runtime_s": 32405.84
+    }
+  ],
+  "final_sentinel": {
+    "overall_wer": 0.20399352401511064,
+    "disparity": 0.28574446175375595,
+    "worst_stratum": "L2_NonNative",
+    "best_stratum": "American",
+    "stratum_wers": {
+      "American": 0.06549520766773163,
+      "English": 0.0889967637540453,
+      "Irish": 0.24242424242424243,
+      "L2_NonNative": 0.3512396694214876,
+      "Scottish": 0.11985688729874776
+    },
+    "mean_entropy": 0.07967728008050472,
+    "mean_blank_ratio": 0.6788456882536411,
+    "mean_max_prob": 0.9703341725468636
+  },
+  "total_runtime_s": 34446.97
+}

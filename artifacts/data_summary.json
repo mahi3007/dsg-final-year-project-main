@@ -1,0 +1,42 @@
+{
+  "sentinel_corpus": "westbrook/English_Accent_DataSet (test split: real transcripts & self-reported accent labels)",
+  "stream_corpus": "Common Voice 27.0 (dsg_ctta_audio_only/cohort3_reconciled_assets, unlabelled)",
+  "total_available_stream_mp3": 18975,
+  "selected_clips": 2000,
+  "sentinel_clips": 400,
+  "stream_clips": 1600,
+  "windows": 4,
+  "stratum_counts_sentinel": {
+    "American": 80,
+    "English": 80,
+    "Irish": 80,
+    "L2_NonNative": 80,
+    "Scottish": 80
+  },
+  "accent_breakdown_sentinel": {
+    "Irish": 80,
+    "English": 80,
+    "Scottish": 80,
+    "American": 80,
+    "Spanish": 13,
+    "Indian": 10,
+    "Dutch": 10,
+    "German": 9,
+    "Hungarian": 7,
+    "Czech": 6,
+    "Estonian": 4,
+    "Slovak": 4,
+    "French": 4,
+    "Italian": 3,
+    "Polish": 3,
+    "Romanian": 2,
+    "Vietnamese": 2,
+    "Lithuanian": 2,
+    "Finnish": 1
+  },
+  "excluded_during_stream_scan": {
+    "duration_out_of_range": 8
+  },
+  "seed": 42,
+  "note": "Sentinel Panel uses real ground-truth human transcripts and real self-reported accent strata (American, English, Irish, Scottish, L2_NonNative) from westbrook/English_Accent_DataSet, completely speaker- and corpus-disjoint from the 1,600-clip Common Voice 27 adaptation stream."
+}
