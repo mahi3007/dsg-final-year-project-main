@@ -1,0 +1,11 @@
+{
+  "source": "local_cv27_cohort3_unexposed",
+  "stream_seed": 42,
+  "available_unexposed_pool": 17375,
+  "selected_stream_clips": 320,
+  "excluded_exposed_clip_count": 1600,
+  "n_windows": 4,
+  "clips_per_window": 80,
+  "excluded_during_scan": {},
+  "metadata_limitation": "Local Common Voice 27 directory contains audio files only (no speaker_id or transcript metadata on disk); strictly excluded all 1,600 clip_ids from artifacts/manifest_2000.csv."
+}

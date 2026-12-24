@@ -1,18 +1,31 @@
-"""Experiment runners for Teacher References, Static Baseline, Ungated SUTA, and UA-DSG-CTTA."""
+"""Unified experiment runner for Static, Ungated SUTA, UA-SUTA, and UA-DSG-CTTA."""
 
 from __future__ import annotations
 
+import gc
 import json
+import os
 import time
+import tracemalloc
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
 import torch
-import torch.nn.functional as F
 
-from .data import ARTIFACTS_DIR, TARGET_SR, load_and_resample_audio, prepare_real_sentinel_panel
+from .data import (
+    RESULTS_DIR,
+    TARGET_SR,
+    build_acoustic_stress_stream,
+    build_edacc_partitions,
+    build_unlabelled_stream_manifest,
+    load_cached_waveform,
+    load_dialects_supplementary_df,
+    load_experiment_config,
+    load_westbrook_supplementary_df,
+    verify_partition_disjointness,
+)
 from .dsg import DsgConfig, evaluate_dsg_gate
 from .metrics import (
     compute_ctc_uncertainty,
@@ -20,10 +33,9 @@ from .metrics import (
     compute_word_edit_counts,
     normalize_text,
     pooled_wer_from_counts,
+    summarize_paired_contrast,
 )
 from .models import (
-    DEFAULT_ASR_MODEL,
-    TEACHER_ASR_MODEL,
     compute_parameter_drift,
     freeze_except_layernorm,
     get_ctc_output_lengths,
@@ -31,43 +43,119 @@ from .models import (
     load_wav2vec2_asr,
     restore_trainable_state,
     snapshot_trainable_state,
+    validate_blank_id,
+    verify_static_anchor_immutable,
 )
-from .suta import SutaConfig, suta_adapt_batch
+from .suta import SutaConfig, suta_adapt_joint_step
+
+
+def _suta_cfg_from_dict(d: dict[str, Any]) -> SutaConfig:
+    return SutaConfig(
+        lr=float(d["lr"]),
+        weight_decay=float(d.get("weight_decay", 0.0)),
+        mcc_weight=float(d["mcc_weight"]),
+        temperature=float(d["temperature"]),
+        grad_clip_norm=float(d["grad_clip_norm"]),
+        blank_id=int(d.get("blank_id", 0)),
+        tau_blank=float(d.get("tau_blank", 0.85)),
+        max_frame_entropy=float(d.get("max_frame_entropy", 0.0)),
+        max_blank_ratio_guard=float(d.get("max_blank_ratio_guard", 0.96)),
+        steps_per_batch=int(d.get("steps_per_batch", 1)),
+        anchor_weight=float(d.get("anchor_weight", 0.0)),
+        kl_weight=float(d.get("kl_weight", 0.0)),
+        live_kl_weight=float(d.get("live_kl_weight", 0.0)),
+        tau_low=float(d.get("tau_low", 0.0)),
+        tau_high=float(d.get("tau_high", 10.0)),
+        tau_kl=float(d.get("tau_kl", 0.0)),
+        max_utt_blank_guard=float(d.get("max_utt_blank_guard", 0.94)),
+        max_layernorm_layer=d.get("max_layernorm_layer"),
+        lr_schedule=str(d.get("lr_schedule", "constant")),
+        lr_decay_power=float(d.get("lr_decay_power", 0.0)),
+        rollback_lr_backoff=float(d.get("rollback_lr_backoff", 0.5)),
+        min_lr=float(d.get("min_lr", 1e-5)),
+    )
+
+
+def _dsg_cfg_from_dict(d: dict[str, Any], n_bootstrap: int) -> DsgConfig:
+    return DsgConfig(
+        alpha=float(d.get("alpha", 0.05)),
+        n_bootstrap=int(n_bootstrap),
+        seed=int(d.get("seed", 42)),
+        margin_vs_static=float(d.get("margin_vs_static", 0.015)),
+        margin_vs_live=float(d.get("margin_vs_live", 0.015)),
+        margin_stratum_reg=float(d.get("margin_stratum_reg", 0.035)),
+        margin_stratum_point=float(d.get("margin_stratum_point", 0.006)),
+        margin_worst_point=float(d.get("margin_worst_point", 0.006)),
+        margin_best_point=float(d.get("margin_best_point", 0.005)),
+        margin_disparity=float(d.get("margin_disparity", 0.035)),
+    )
+
+
+def build_canonical_batches(df: pd.DataFrame, batch_size: int) -> list[pd.DataFrame]:
+    """Deterministic batch partitioning identical across all experiment arms."""
+    if len(df) == 0:
+        return []
+    df_sorted = df.sort_values(["duration_s", "clip_id"], ascending=[False, True]).reset_index(drop=True)
+    return [df_sorted.iloc[i : i + batch_size] for i in range(0, len(df_sorted), batch_size)]
+
+
+def _get_peak_memory_mb(device: str) -> dict[str, float]:
+    out: dict[str, float] = {}
+    if device == "cuda" and torch.cuda.is_available():
+        out["cuda_max_allocated_mb"] = round(torch.cuda.max_memory_allocated() / (1024 ** 2), 2)
+    try:
+        import psutil
+        rss = psutil.Process(os.getpid()).memory_info().rss / (1024 ** 2)
+        out["process_rss_mb"] = round(rss, 2)
+    except Exception:
+        _, peak = tracemalloc.get_traced_memory() if tracemalloc.is_tracing() else (0, 0)
+        out["python_traced_peak_mb"] = round(peak / (1024 ** 2), 2)
+    return out
 
 
 def evaluate_model_on_clips(
     model: torch.nn.Module,
     processor: Any,
     clips_df: pd.DataFrame,
-    ref_map: dict[str, str] | None = None,
+    include_refs: bool = True,
     batch_size: int = 8,
+    blank_id: int = 0,
+    waveform_mem_cache: dict[str, np.ndarray] | None = None,
 ) -> pd.DataFrame:
-    """Run length-sorted batched inference on clips_df and return per-clip metrics."""
+    """Run deterministic batched inference on clips_df using identical batch ordering."""
     model.eval()
     device = next(model.parameters()).device
-    # Sort descending by duration so largest CUDA allocations happen first (avoids allocator fragmentation)
-    df_sorted = clips_df.sort_values("duration_s", ascending=False).reset_index(drop=True)
+    batches = build_canonical_batches(clips_df, batch_size)
     records: list[dict[str, Any]] = []
 
     with torch.inference_mode():
-        for start in range(0, len(df_sorted), batch_size):
-            if start % 200 == 0 and len(df_sorted) >= 200:
-                print(f"      [eval] {start}/{len(df_sorted)}...", flush=True)
-            if start % 80 == 0:
-                __import__("gc").collect()
-                if device.type == "cuda":
-                    torch.cuda.empty_cache()
-            batch_df = df_sorted.iloc[start : start + batch_size]
-            audios = [load_and_resample_audio(p, TARGET_SR)[0] for p in batch_df["filepath"]]
-            inputs = processor(audios, sampling_rate=TARGET_SR, return_tensors="pt", padding=True, return_attention_mask=True)
+        for b_idx, batch_df in enumerate(batches):
+            if b_idx % 20 == 0 and device.type == "cuda":
+                torch.cuda.empty_cache()
+
+            audios = []
+            for _, row in batch_df.iterrows():
+                cid = str(row["clip_id"])
+                if waveform_mem_cache is not None and cid in waveform_mem_cache:
+                    audios.append(waveform_mem_cache[cid])
+                else:
+                    wav = load_cached_waveform(cid, row["filepath"])
+                    if waveform_mem_cache is not None:
+                        waveform_mem_cache[cid] = wav
+                    audios.append(wav)
+
+            inputs = processor(
+                audios,
+                sampling_rate=TARGET_SR,
+                return_tensors="pt",
+                padding=True,
+                return_attention_mask=True,
+            )
             input_values = inputs.input_values.to(device)
             attention_mask = inputs.attention_mask.to(device)
-            logits = model(
-                input_values=input_values,
-                attention_mask=attention_mask,
-            ).logits
+            logits = model(input_values=input_values, attention_mask=attention_mask).logits
             out_lens = get_ctc_output_lengths(model, attention_mask, logits.shape[1], logits.shape[0])
-            entropies, blank_ratios, max_probs = compute_ctc_uncertainty(logits, out_lens)
+            entropies, blank_ratios, max_probs = compute_ctc_uncertainty(logits, out_lens, blank_id=blank_id)
             pred_ids = torch.argmax(logits, dim=-1)
             texts = processor.batch_decode(pred_ids.cpu())
             del input_values, attention_mask, logits, out_lens, pred_ids, inputs, audios
@@ -82,13 +170,20 @@ def evaluate_model_on_clips(
                     "split": str(row["split"]),
                     "window": int(row["window"]),
                     "duration_s": float(row["duration_s"]),
+                    "corpus_src": str(row.get("corpus_src", "")),
                     "hyp": hyp,
                     "mean_entropy": float(entropies[i]),
                     "blank_ratio": float(blank_ratios[i]),
                     "mean_max_prob": float(max_probs[i]),
                 }
-                if ref_map is not None and cid in ref_map:
-                    ref = ref_map[cid]
+                if "speaker_id" in row:
+                    rec["speaker_id"] = str(row["speaker_id"])
+                if "conv_id" in row:
+                    rec["conv_id"] = str(row["conv_id"])
+                if "accent" in row:
+                    rec["accent"] = str(row["accent"])
+                if include_refs and "real_ref" in row and pd.notna(row["real_ref"]):
+                    ref = str(row["real_ref"])
                     s, d, ins, h, n_ref = compute_word_edit_counts(ref, hyp)
                     rec.update({
                         "ref": ref,
@@ -100,145 +195,36 @@ def evaluate_model_on_clips(
                     })
                 records.append(rec)
 
-    out_df = pd.DataFrame(records).sort_values("clip_id").reset_index(drop=True)
-    return out_df
+    return pd.DataFrame(records).sort_values("clip_id").reset_index(drop=True)
 
 
-def summarize_sentinel_df(df: pd.DataFrame) -> dict[str, Any]:
-    """Compute pooled WER, per-stratum WER, disparity, and uncertainty stats."""
+def summarize_eval_df(df: pd.DataFrame) -> dict[str, Any]:
+    """Compute overall WER, per-stratum WER, worst/best group, disparity, and CTC stats."""
     overall_wer = pooled_wer_from_counts(df["subs"], df["dels"], df["ins"], df["ref_words"])
-    stratum_wers = {}
+    stratum_wers: dict[str, float] = {}
+    stratum_speakers: dict[str, int] = {}
+    stratum_clips: dict[str, int] = {}
     for g, gdf in df.groupby("stratum"):
-        stratum_wers[str(g)] = pooled_wer_from_counts(
-            gdf["subs"], gdf["dels"], gdf["ins"], gdf["ref_words"]
-        )
+        sg = str(g)
+        stratum_wers[sg] = float(pooled_wer_from_counts(gdf["subs"], gdf["dels"], gdf["ins"], gdf["ref_words"]))
+        stratum_clips[sg] = int(len(gdf))
+        stratum_speakers[sg] = int(gdf["speaker_id"].nunique()) if "speaker_id" in gdf else 0
+
     disp, worst_g, best_g = compute_disparity(stratum_wers)
     return {
         "overall_wer": float(overall_wer),
         "disparity": float(disp),
         "worst_stratum": worst_g,
+        "worst_group_wer": float(stratum_wers[worst_g]) if worst_g else float("nan"),
         "best_stratum": best_g,
+        "best_group_wer": float(stratum_wers[best_g]) if best_g else float("nan"),
         "stratum_wers": {k: float(v) for k, v in sorted(stratum_wers.items())},
+        "stratum_speaker_counts": stratum_speakers,
+        "stratum_clip_counts": stratum_clips,
         "mean_entropy": float(df["mean_entropy"].mean()),
         "mean_blank_ratio": float(df["blank_ratio"].mean()),
         "mean_max_prob": float(df["mean_max_prob"].mean()),
     }
-
-
-def load_sentinel_real_references(
-    manifest_df: pd.DataFrame | None = None,
-    artifacts_dir: Path = ARTIFACTS_DIR,
-) -> dict[str, str]:
-    """Load ground-truth human reference transcripts for the real-accent Sentinel Panel."""
-    ref_path = artifacts_dir / "sentinel_refs.csv"
-    if not ref_path.exists():
-        prepare_real_sentinel_panel(artifacts_dir=artifacts_dir)
-    ref_df = pd.read_csv(ref_path)
-    return dict(zip(ref_df["clip_id"].astype(str), ref_df["real_ref"].fillna("").astype(str)))
-
-
-def generate_sentinel_silver_references(
-    manifest_df: pd.DataFrame,
-    artifacts_dir: Path = ARTIFACTS_DIR,
-    use_cache: bool = True,
-) -> dict[str, str]:
-    """Return real ground-truth Sentinel references when available, else teacher references."""
-    real_ref_path = artifacts_dir / "sentinel_refs.csv"
-    if real_ref_path.exists():
-        return load_sentinel_real_references(manifest_df, artifacts_dir=artifacts_dir)
-
-    ref_path = artifacts_dir / "sentinel_silver_refs.csv"
-    if use_cache and ref_path.exists():
-        ref_df = pd.read_csv(ref_path)
-        return dict(zip(ref_df["clip_id"].astype(str), ref_df["silver_ref"].fillna("").astype(str)))
-
-    sentinel_df = manifest_df[manifest_df["split"] == "sentinel"].copy()
-    device = get_default_device()
-    teacher_model, teacher_proc = load_wav2vec2_asr(TEACHER_ASR_MODEL, device=device, local_files_only=True)
-    eval_bs = 8
-    eval_df = evaluate_model_on_clips(teacher_model, teacher_proc, sentinel_df, ref_map=None, batch_size=eval_bs)
-    out_df = eval_df[["clip_id", "stratum", "duration_s", "hyp"]].rename(columns={"hyp": "silver_ref"})
-    out_df.to_csv(ref_path, index=False)
-    return dict(zip(out_df["clip_id"].astype(str), out_df["silver_ref"].fillna("").astype(str)))
-
-
-def run_static_experiment(
-    manifest_df: pd.DataFrame,
-    ref_map: dict[str, str],
-    artifacts_dir: Path = ARTIFACTS_DIR,
-    use_cache: bool = True,
-) -> dict[str, Any]:
-    """Run Static Wav2Vec2-Base-960h baseline on Sentinel (400) + Stream (1,600) clips."""
-    sentinel_out = artifacts_dir / "static_sentinel.csv"
-    stream_out = artifacts_dir / "static_stream.csv"
-    summary_out = artifacts_dir / "static_summary.json"
-
-    if use_cache and sentinel_out.exists() and stream_out.exists() and summary_out.exists():
-        with open(summary_out, "r", encoding="utf-8") as f:
-            return json.load(f)
-
-    t0 = time.time()
-    torch.manual_seed(42)
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(42)
-        torch.backends.cudnn.deterministic = True
-    device = get_default_device()
-    model, processor = load_wav2vec2_asr(DEFAULT_ASR_MODEL, device=device, local_files_only=True)
-    eval_bs = 8
-
-    sentinel_df = manifest_df[manifest_df["split"] == "sentinel"]
-    stream_df = manifest_df[manifest_df["split"] == "stream"]
-
-    s_res = evaluate_model_on_clips(model, processor, sentinel_df, ref_map=ref_map, batch_size=eval_bs)
-    st_res = evaluate_model_on_clips(model, processor, stream_df, ref_map=None, batch_size=eval_bs)
-
-    s_res.to_csv(sentinel_out, index=False)
-    st_res.to_csv(stream_out, index=False)
-
-    summary = {
-        "arm": "Static (Wav2Vec2-Base-960h)",
-        "sentinel_metrics": summarize_sentinel_df(s_res),
-        "stream_metrics": {
-            "n_clips": int(len(st_res)),
-            "mean_entropy": float(st_res["mean_entropy"].mean()),
-            "mean_blank_ratio": float(st_res["blank_ratio"].mean()),
-            "mean_max_prob": float(st_res["mean_max_prob"].mean()),
-        },
-        "runtime_s": round(time.time() - t0, 2),
-    }
-    with open(summary_out, "w", encoding="utf-8") as f:
-        json.dump(summary, f, indent=2)
-    return summary
-
-
-def _score_window_static_uncertainty(
-    static_model: torch.nn.Module,
-    processor: Any,
-    window_df: pd.DataFrame,
-    batch_size: int = 8,
-) -> pd.DataFrame:
-    """Score per-clip static CTC entropy and blank ratio in inference_mode."""
-    device = next(static_model.parameters()).device
-    w_sorted = window_df.sort_values("duration_s", ascending=False).reset_index(drop=True)
-    rows: list[dict[str, Any]] = []
-    with torch.inference_mode():
-        for start in range(0, len(w_sorted), batch_size):
-            if start % 80 == 0 and device.type == "cuda":
-                torch.cuda.empty_cache()
-            bdf = w_sorted.iloc[start : start + batch_size]
-            audios = [load_and_resample_audio(pa, TARGET_SR)[0] for pa in bdf["filepath"]]
-            inp = processor(audios, sampling_rate=TARGET_SR, return_tensors="pt", padding=True, return_attention_mask=True)
-            iv, am = inp.input_values.to(device), inp.attention_mask.to(device)
-            sl = static_model(iv, attention_mask=am).logits
-            ol = get_ctc_output_lengths(static_model, am, sl.shape[1], sl.shape[0])
-            ent, br, _ = compute_ctc_uncertainty(sl, ol)
-            del iv, am, sl, ol, inp, audios
-            for i in range(len(bdf)):
-                r = bdf.iloc[i].to_dict()
-                r["s_ent"] = float(ent[i])
-                r["s_blank"] = float(br[i])
-                rows.append(r)
-    return pd.DataFrame(rows)
 
 
 def _adapt_model_on_window(
@@ -248,376 +234,598 @@ def _adapt_model_on_window(
     window_df: pd.DataFrame,
     suta_cfg: SutaConfig,
     batch_size: int = 4,
-    static_weights: dict[str, torch.Tensor] | None = None,
     static_model: torch.nn.Module | None = None,
+    static_weights: dict[str, torch.Tensor] | None = None,
+    live_model: torch.nn.Module | None = None,
     scored_pre_df: pd.DataFrame | None = None,
-    window_idx: int = 1,
+    waveform_mem_cache: dict[str, np.ndarray] | None = None,
 ) -> dict[str, Any]:
-    """Run SUTA LayerNorm adaptation across one unlabelled window."""
-    import gc
+    """Run one adaptation window with explicit selection thresholds and joint KL/anchor step."""
     device = next(model.parameters()).device
 
-    if (suta_cfg.tau_low > 0.0 or suta_cfg.kl_weight > 0.0) and static_model is not None:
-        if scored_pre_df is not None:
-            scored_df = window_df.merge(
-                scored_pre_df[["clip_id", "mean_entropy", "blank_ratio"]].rename(
-                    columns={"mean_entropy": "s_ent", "blank_ratio": "s_blank"}
-                ),
-                on="clip_id",
-                how="left",
-            )
-        else:
-            scored_df = _score_window_static_uncertainty(static_model, processor, window_df, batch_size=8)
+    use_selection = (
+        (suta_cfg.tau_low > 0.0)
+        or (suta_cfg.tau_high < 10.0)
+        or (suta_cfg.kl_weight > 0.0)
+        or (suta_cfg.live_kl_weight > 0.0)
+    )
 
-        ent_q35 = float(scored_df["s_ent"].quantile(0.35))
-        ent_q25 = float(scored_df["s_ent"].quantile(0.25))
-        eff_tau_low = min(suta_cfg.tau_low, ent_q35)
-        eff_tau_kl = max(suta_cfg.tau_kl, ent_q25) if window_idx == 1 else ent_q25
-
+    if use_selection and scored_pre_df is not None:
+        scored_df = window_df.merge(
+            scored_pre_df[["clip_id", "mean_entropy", "blank_ratio"]].rename(
+                columns={"mean_entropy": "s_ent", "blank_ratio": "s_blank"}
+            ),
+            on="clip_id",
+            how="left",
+        )
+        # Explicit configured thresholds only (never silently overridden by quantiles)
         adapt_df = scored_df[
-            (scored_df["s_ent"] >= eff_tau_low)
+            (scored_df["s_ent"] >= suta_cfg.tau_low)
             & (scored_df["s_ent"] <= suta_cfg.tau_high)
             & (scored_df["s_blank"] <= suta_cfg.max_utt_blank_guard)
-        ].sort_values("duration_s").reset_index(drop=True)
-        kl_df = scored_df[scored_df["s_ent"] < eff_tau_kl].sort_values("duration_s").reset_index(drop=True)
+        ].copy()
+        kl_df = scored_df[
+            (scored_df["s_ent"] < suta_cfg.tau_kl)
+            & (scored_df["s_blank"] <= suta_cfg.max_utt_blank_guard)
+        ].copy()
+        selection_policy = (
+            f"explicit_fixed(tau_low={suta_cfg.tau_low}, tau_high={suta_cfg.tau_high}, "
+            f"tau_kl={suta_cfg.tau_kl}, max_utt_blank={suta_cfg.max_utt_blank_guard})"
+        )
+    else:
+        adapt_df = window_df.copy()
+        kl_df = window_df.iloc[0:0].copy()
+        selection_policy = "all_stream_clips"
 
-        ent_losses, mcc_losses, blank_ratios = [], [], []
-        n_a = (len(adapt_df) + batch_size - 1) // batch_size
-        n_k = (len(kl_df) + batch_size - 1) // batch_size if (suta_cfg.kl_weight > 0.0 and len(kl_df) > 0) else 0
-        rng = np.random.default_rng(42 + int(window_idx))
-        a_order = rng.permutation(n_a)
-        k_order = rng.permutation(n_k) if n_k > 0 else np.array([], dtype=int)
-        kl_ptr = 0
-        skipped_batches = 0
-        model.eval()
+    adapt_batches = build_canonical_batches(adapt_df, batch_size)
+    kl_batches = (
+        build_canonical_batches(kl_df, batch_size)
+        if ((suta_cfg.kl_weight > 0.0 or suta_cfg.live_kl_weight > 0.0) and len(kl_df) > 0)
+        else []
+    )
 
-        for step_idx, b_idx in enumerate(a_order):
-            if step_idx % 20 == 0:
-                print(f"      [adapt] {step_idx * batch_size}/{len(adapt_df)} active clips...", flush=True)
-                gc.collect()
-                if device == "cuda" or (hasattr(device, "type") and device.type == "cuda"):
-                    torch.cuda.empty_cache()
-
-            bdf = adapt_df.iloc[b_idx * batch_size : (b_idx + 1) * batch_size]
-            audios = [load_and_resample_audio(pa, TARGET_SR)[0] for pa in bdf["filepath"]]
-            inp = processor(audios, sampling_rate=TARGET_SR, return_tensors="pt", padding=True, return_attention_mask=True)
-            iv, am = inp.input_values.to(device), inp.attention_mask.to(device)
-            info = suta_adapt_batch(model, optimizer, iv, am, suta_cfg, static_weights=static_weights)
-            del iv, am, inp, audios
-
-            if info.get("skipped", False):
-                skipped_batches += 1
+    def _load_batch_tensors(bdf: pd.DataFrame) -> tuple[torch.Tensor, torch.Tensor]:
+        audios = []
+        for _, r in bdf.iterrows():
+            cid = str(r["clip_id"])
+            if waveform_mem_cache is not None and cid in waveform_mem_cache:
+                audios.append(waveform_mem_cache[cid])
             else:
-                ent_losses.append(float(info["ent_loss"]))
-                mcc_losses.append(float(info["mcc_loss"]))
-                blank_ratios.append(float(info["blank_ratio"]))
+                wav = load_cached_waveform(cid, r["filepath"])
+                if waveform_mem_cache is not None:
+                    waveform_mem_cache[cid] = wav
+                audios.append(wav)
+        inp = processor(audios, sampling_rate=TARGET_SR, return_tensors="pt", padding=True, return_attention_mask=True)
+        return inp.input_values.to(device), inp.attention_mask.to(device)
 
-            if n_k > 0 and (step_idx % max(1, n_a // n_k) == 0) and kl_ptr < n_k:
-                kb_idx = k_order[kl_ptr]
-                kbdf = kl_df.iloc[kb_idx * batch_size : (kb_idx + 1) * batch_size]
-                kl_ptr += 1
-                kaudios = [load_and_resample_audio(pa, TARGET_SR)[0] for pa in kbdf["filepath"]]
-                kinp = processor(kaudios, sampling_rate=TARGET_SR, return_tensors="pt", padding=True, return_attention_mask=True)
-                kiv, kam = kinp.input_values.to(device), kinp.attention_mask.to(device)
-                with torch.no_grad():
-                    sl = static_model(kiv, attention_mask=kam).logits
-                    kol = get_ctc_output_lengths(static_model, kam, sl.shape[1], sl.shape[0])
-                    sp = F.softmax(sl, dim=-1)
-                    slp = F.log_softmax(sl, dim=-1)
-                    fidx = torch.arange(sl.shape[1], device=device).unsqueeze(0)
-                    vmk = fidx < kol.unsqueeze(1)
-                optimizer.zero_grad(set_to_none=True)
-                klogits = model(kiv, attention_mask=kam).logits
-                kl_l = (sp[vmk] * (slp[vmk] - F.log_softmax(klogits, dim=-1)[vmk])).sum(dim=-1).mean()
-                if torch.isfinite(kl_l):
-                    (suta_cfg.kl_weight * kl_l).backward()
-                    torch.nn.utils.clip_grad_norm_(
-                        [pr for pr in model.parameters() if pr.requires_grad],
-                        max_norm=suta_cfg.grad_clip_norm,
-                    )
-                    optimizer.step()
-                del kiv, kam, sl, klogits, kl_l, kinp, kaudios
-
-        return {
-            "total_batches": n_a,
-            "skipped_batches": skipped_batches,
-            "adapted_clips": int(len(adapt_df)),
-            "kl_preserved_clips": int(len(kl_df)),
-            "filtered_out_clips": int(len(scored_df) - len(adapt_df)),
-            "mean_ent_loss": float(np.mean(ent_losses)) if ent_losses else 0.0,
-            "mean_mcc_loss": float(np.mean(mcc_losses)) if mcc_losses else 0.0,
-            "mean_adapt_blank_ratio": float(np.mean(blank_ratios)) if blank_ratios else 0.0,
-        }
-
-    df_sorted = window_df.sort_values("duration_s").reset_index(drop=True)
-    ent_losses, mcc_losses, blank_ratios = [], [], []
+    ent_losses, mcc_losses, kl_losses, anchor_losses, blank_ratios = [], [], [], [], []
+    valid_frames_sum = blank_frames_sum = conf_blank_excl_sum = high_ent_excl_sum = selected_frames_sum = 0
     skipped_batches = 0
-    total_batches = 0
+    kl_batches_consumed: set[int] = set()
+    kl_steps_applied = 0
+    n_a = len(adapt_batches)
+    n_k = len(kl_batches)
 
-    for start in range(0, len(df_sorted), batch_size):
-        if start % 80 == 0:
-            print(f"      [adapt] {start}/{len(df_sorted)}...", flush=True)
+    # Ensure every single KL batch is consumed AND every adaptation batch gets KL protection
+    n_steps = max(n_a, n_k) if n_k > 0 else n_a
+    model.eval()
+
+    for step_idx in range(n_steps):
+        if step_idx % 20 == 0:
             gc.collect()
             if device.type == "cuda":
                 torch.cuda.empty_cache()
-        batch_df = df_sorted.iloc[start : start + batch_size]
-        audios = [load_and_resample_audio(p, TARGET_SR)[0] for p in batch_df["filepath"]]
-        inputs = processor(audios, sampling_rate=TARGET_SR, return_tensors="pt", padding=True, return_attention_mask=True)
-        in_vals = inputs.input_values.to(device)
-        attn_mask = inputs.attention_mask.to(device)
-        info = suta_adapt_batch(
-            model,
-            optimizer,
-            in_vals,
-            attn_mask,
-            suta_cfg,
+
+        a_idx = step_idx % n_a if n_a > 0 else None
+        k_idx = step_idx % n_k if n_k > 0 else None
+        if a_idx is None:
+            break
+
+        iv, am = _load_batch_tensors(adapt_batches[a_idx])
+        kiv = kam = None
+        if k_idx is not None:
+            kiv, kam = _load_batch_tensors(kl_batches[k_idx])
+            kl_batches_consumed.add(k_idx)
+            kl_steps_applied += 1
+
+        info = suta_adapt_joint_step(
+            model=model,
+            optimizer=optimizer,
+            input_values=iv,
+            attention_mask=am,
+            cfg=suta_cfg,
+            static_model=static_model,
             static_weights=static_weights,
+            kl_input_values=kiv,
+            kl_attention_mask=kam,
+            live_model=live_model,
         )
-        del in_vals, attn_mask, inputs, audios
-        total_batches += 1
+        del iv, am, kiv, kam
+
+        valid_frames_sum += int(info.get("n_valid_frames", 0))
+        blank_frames_sum += int(info.get("n_blank_pred_frames", 0))
+        conf_blank_excl_sum += int(info.get("n_conf_blank_excluded", 0))
+        high_ent_excl_sum += int(info.get("n_high_ent_excluded", 0))
+        selected_frames_sum += int(info.get("n_selected_phonetic_frames", 0))
+
         if info.get("skipped", False):
             skipped_batches += 1
         else:
             ent_losses.append(float(info["ent_loss"]))
             mcc_losses.append(float(info["mcc_loss"]))
+            kl_losses.append(float(info.get("kl_loss", 0.0)))
+            anchor_losses.append(float(info.get("anchor_loss", 0.0)))
             blank_ratios.append(float(info["blank_ratio"]))
 
     return {
-        "total_batches": total_batches,
-        "skipped_batches": skipped_batches,
+        "selection_policy": selection_policy,
+        "effective_tau_low": float(suta_cfg.tau_low),
+        "effective_tau_high": float(suta_cfg.tau_high),
+        "effective_tau_kl": float(suta_cfg.tau_kl),
+        "adapted_clips": int(len(adapt_df)),
+        "kl_preserved_clips": int(len(kl_df)),
+        "filtered_out_clips": int(len(window_df) - len(adapt_df)),
+        "adapt_batches_processed": int(n_steps),
+        "kl_batches_total": int(n_k),
+        "kl_batches_unique_consumed": int(len(kl_batches_consumed)),
+        "kl_steps_applied": int(kl_steps_applied),
+        "skipped_batches": int(skipped_batches),
         "mean_ent_loss": float(np.mean(ent_losses)) if ent_losses else 0.0,
         "mean_mcc_loss": float(np.mean(mcc_losses)) if mcc_losses else 0.0,
+        "mean_kl_loss": float(np.mean(kl_losses)) if kl_losses else 0.0,
+        "mean_anchor_loss": float(np.mean(anchor_losses)) if anchor_losses else 0.0,
         "mean_adapt_blank_ratio": float(np.mean(blank_ratios)) if blank_ratios else 0.0,
+        "n_valid_frames": valid_frames_sum,
+        "n_blank_pred_frames": blank_frames_sum,
+        "n_conf_blank_excluded": conf_blank_excl_sum,
+        "n_high_ent_excluded": high_ent_excl_sum,
+        "n_selected_phonetic_frames": selected_frames_sum,
     }
 
 
-def run_suta_experiment(
-    manifest_df: pd.DataFrame,
-    ref_map: dict[str, str],
-    suta_cfg: SutaConfig | None = None,
-    artifacts_dir: Path = ARTIFACTS_DIR,
-    use_cache: bool = True,
-) -> dict[str, Any]:
-    """Run Ungated SUTA (CTTA) across K=4 stream windows."""
-    if suta_cfg is None:
-        suta_cfg = SutaConfig()
+def _effective_lr(suta_cfg: SutaConfig, current_lr: float, window_idx: int) -> float:
+    if suta_cfg.lr_schedule == "window_decay" and suta_cfg.lr_decay_power > 0.0:
+        return max(suta_cfg.min_lr, suta_cfg.lr / (float(window_idx) ** suta_cfg.lr_decay_power))
+    return max(suta_cfg.min_lr, current_lr)
 
-    stream_out = artifacts_dir / "suta_stream.csv"
-    sentinel_hist_out = artifacts_dir / "suta_sentinel_history.csv"
-    summary_out = artifacts_dir / "suta_windows.json"
 
-    if use_cache and stream_out.exists() and sentinel_hist_out.exists() and summary_out.exists():
-        with open(summary_out, "r", encoding="utf-8") as f:
-            return json.load(f)
+def run_static_arm(
+    model_id: str,
+    sentinel_df: pd.DataFrame,
+    test_df: pd.DataFrame,
+    stream_df: pd.DataFrame,
+    eval_bs: int,
+    blank_id: int,
+    run_dir: Path,
+    waveform_mem_cache: dict[str, np.ndarray],
+) -> tuple[dict[str, Any], pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Evaluate frozen Static Wav2Vec2-Base-960h with window-identical batch ordering."""
+    t0 = time.time()
+    device = get_default_device()
+    model, processor = load_wav2vec2_asr(model_id, device=device)
+    validate_blank_id(model, processor, blank_id)
 
+    sent_res = evaluate_model_on_clips(model, processor, sentinel_df, True, eval_bs, blank_id, waveform_mem_cache)
+    test_res = evaluate_model_on_clips(model, processor, test_df, True, eval_bs, blank_id, waveform_mem_cache)
+
+    # CRITICAL: Evaluate stream window-by-window with identical batching as continual arms
+    stream_parts = []
+    for w in sorted(stream_df["window"].unique().tolist()):
+        w_df = stream_df[stream_df["window"] == w]
+        stream_parts.append(evaluate_model_on_clips(model, processor, w_df, False, eval_bs, blank_id, waveform_mem_cache))
+    stream_res = pd.concat(stream_parts, ignore_index=True)
+
+    sent_res.to_csv(run_dir / "static_sentinel.csv", index=False)
+    test_res.to_csv(run_dir / "static_test.csv", index=False)
+    stream_res.to_csv(run_dir / "static_stream.csv", index=False)
+
+    summary = {
+        "arm": "Static",
+        "device": device,
+        "trainable_params": 0,
+        "sentinel_metrics": summarize_eval_df(sent_res),
+        "test_metrics": summarize_eval_df(test_res),
+        "stream_metrics": {
+            "n_clips": int(len(stream_res)),
+            "mean_entropy": float(stream_res["mean_entropy"].mean()),
+            "mean_blank_ratio": float(stream_res["blank_ratio"].mean()),
+        },
+        "peak_memory": _get_peak_memory_mb(device),
+        "runtime_s": round(time.time() - t0, 2),
+    }
+    del model, processor
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    return summary, sent_res, test_res, stream_res
+
+
+def run_adaptive_arm(
+    arm_key: str,
+    arm_label: str,
+    model_id: str,
+    suta_cfg: SutaConfig,
+    dsg_cfg: DsgConfig | None,
+    use_dsg_gate: bool,
+    sentinel_df: pd.DataFrame,
+    test_df: pd.DataFrame,
+    stream_df: pd.DataFrame,
+    static_sentinel_df: pd.DataFrame,
+    static_test_df: pd.DataFrame,
+    eval_bs: int,
+    adapt_bs: int,
+    eval_test_every_window: bool,
+    run_dir: Path,
+    waveform_mem_cache: dict[str, np.ndarray],
+) -> tuple[dict[str, Any], pd.DataFrame, pd.DataFrame]:
+    """Run one continual adaptation arm (Ungated SUTA, UA-SUTA, or UA-DSG-CTTA)."""
     t0 = time.time()
     torch.manual_seed(42)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(42)
         torch.backends.cudnn.deterministic = True
+
     device = get_default_device()
-    model, processor = load_wav2vec2_asr(DEFAULT_ASR_MODEL, device=device, local_files_only=True)
-    eval_bs = 8
-    trainable_names = freeze_except_layernorm(model)
+    model, processor = load_wav2vec2_asr(model_id, device=device)
+    validate_blank_id(model, processor, suta_cfg.blank_id)
+
+    trainable_names = freeze_except_layernorm(model, max_layer=suta_cfg.max_layernorm_layer)
     static_snap = snapshot_trainable_state(model, trainable_names)
+
+    # Immutable frozen Static teacher model (NEVER overwritten with live weights)
+    static_model = None
+    static_teacher_snap = None
+    if suta_cfg.kl_weight > 0.0:
+        static_model, _ = load_wav2vec2_asr(model_id, device=device)
+        for p in static_model.parameters():
+            p.requires_grad = False
+        static_model.eval()
+        static_teacher_snap = snapshot_trainable_state(static_model, trainable_names)
+
     optimizer = torch.optim.AdamW(
         [p for p in model.parameters() if p.requires_grad],
         lr=suta_cfg.lr,
         weight_decay=suta_cfg.weight_decay,
     )
 
-    sentinel_df = manifest_df[manifest_df["split"] == "sentinel"]
-    stream_df = manifest_df[manifest_df["split"] == "stream"]
+    live_sentinel_df = static_sentinel_df.copy()
     windows = sorted(stream_df["window"].unique().tolist())
+    current_lr = suta_cfg.lr
+    accepted_count = 0
 
-    stream_records = []
-    sentinel_records = []
-    window_logs = []
+    stream_records: list[pd.DataFrame] = []
+    sentinel_records: list[pd.DataFrame] = []
+    test_records: list[pd.DataFrame] = []
+    window_logs: list[dict[str, Any]] = []
 
     for w in windows:
         w_t0 = time.time()
         w_df = stream_df[stream_df["window"] == w]
 
-        # 1. Prequential transcription before adaptation
-        pre_res = evaluate_model_on_clips(model, processor, w_df, ref_map=None, batch_size=eval_bs)
+        # 1. Prequential transcription BEFORE adaptation
+        pre_res = evaluate_model_on_clips(
+            model, processor, w_df, False, eval_bs, suta_cfg.blank_id, waveform_mem_cache
+        )
         stream_records.append(pre_res)
 
-        # 2. Ungated SUTA adaptation on unlabelled window
-        adapt_info = _adapt_model_on_window(model, processor, optimizer, w_df, suta_cfg, batch_size=4)
+        # 2. Snapshot live model + optimizer state for transactional rollback
+        live_snap = snapshot_trainable_state(model, trainable_names, optimizer=optimizer)
+        eff_lr = _effective_lr(suta_cfg, current_lr, int(w))
+        for pg in optimizer.param_groups:
+            pg["lr"] = eff_lr
 
-        # 3. Evaluate updated model on Sentinel Panel
-        sent_res = evaluate_model_on_clips(model, processor, sentinel_df, ref_map=ref_map, batch_size=eval_bs)
-        sent_res["after_window"] = int(w)
-        sentinel_records.append(sent_res)
+        # Verify immutable static anchor before adaptation
+        if static_model is not None and static_teacher_snap is not None:
+            verify_static_anchor_immutable(static_model, static_teacher_snap)
+
+        # 3. Adapt candidate model using static anchor theta_0 (never live weights)
+        adapt_info = _adapt_model_on_window(
+            model=model,
+            processor=processor,
+            optimizer=optimizer,
+            window_df=w_df,
+            suta_cfg=suta_cfg,
+            batch_size=adapt_bs,
+            static_model=static_model,
+            static_weights=static_snap["weights"],
+            scored_pre_df=pre_res,
+            waveform_mem_cache=waveform_mem_cache,
+        )
+
+        # Verify immutable static anchor after adaptation
+        if static_model is not None and static_teacher_snap is not None:
+            verify_static_anchor_immutable(static_model, static_teacher_snap)
+
+        # 4. Canary Sentinel evaluation (needed at every window when DSG gating or full tracking; final window otherwise)
+        cand_sentinel_df: pd.DataFrame | None = None
+        gate_res: dict[str, Any] | None = None
+        if use_dsg_gate and dsg_cfg is not None:
+            cand_sentinel_df = evaluate_model_on_clips(
+                model, processor, sentinel_df, True, eval_bs, suta_cfg.blank_id, waveform_mem_cache
+            )
+            gate_res = evaluate_dsg_gate(static_sentinel_df, live_sentinel_df, cand_sentinel_df, cfg=dsg_cfg)
+            if gate_res["accepted"]:
+                accepted_count += 1
+                live_sentinel_df = cand_sentinel_df.copy()
+                decision = "ACCEPT"
+            else:
+                restore_trainable_state(model, live_snap, optimizer=optimizer)
+                decision = "REJECT (ROLLBACK)"
+                if suta_cfg.lr_schedule == "rollback_backoff":
+                    current_lr = max(suta_cfg.min_lr, eff_lr * suta_cfg.rollback_lr_backoff)
+        else:
+            accepted_count += 1
+            if eval_test_every_window or int(w) == windows[-1]:
+                cand_sentinel_df = evaluate_model_on_clips(
+                    model, processor, sentinel_df, True, eval_bs, suta_cfg.blank_id, waveform_mem_cache
+                )
+                live_sentinel_df = cand_sentinel_df.copy()
+            decision = "UNGATED_ACCEPT"
+
+        sent_summary: dict[str, Any] | None = None
+        if use_dsg_gate or cand_sentinel_df is not None:
+            live_sent_copy = live_sentinel_df.copy()
+            live_sent_copy["after_window"] = int(w)
+            sentinel_records.append(live_sent_copy)
+            sent_summary = summarize_eval_df(live_sentinel_df)
+
+        # 5. Evaluate on Unseen Held-Out Test Set (strictly read-only reporting!)
+        test_summary: dict[str, Any] | None = None
+        if eval_test_every_window or int(w) == windows[-1]:
+            cand_test_df = evaluate_model_on_clips(
+                model, processor, test_df, True, eval_bs, suta_cfg.blank_id, waveform_mem_cache
+            )
+            cand_test_df["after_window"] = int(w)
+            test_records.append(cand_test_df)
+            test_summary = summarize_eval_df(cand_test_df)
 
         drift = compute_parameter_drift(model, static_snap)
-        sent_summary = summarize_sentinel_df(sent_res)
-        window_logs.append({
+        w_log: dict[str, Any] = {
             "window": int(w),
+            "decision": decision,
+            "accepted": decision != "REJECT (ROLLBACK)",
+            "effective_lr": float(eff_lr),
             "n_stream_clips": int(len(w_df)),
             "stream_mean_entropy": float(pre_res["mean_entropy"].mean()),
             "stream_mean_blank_ratio": float(pre_res["blank_ratio"].mean()),
             "adapt_info": adapt_info,
             "sentinel_metrics": sent_summary,
+            "test_metrics": test_summary,
             "param_drift_l2": float(drift),
             "window_runtime_s": round(time.time() - w_t0, 2),
-        })
-
-    pd.concat(stream_records, ignore_index=True).to_csv(stream_out, index=False)
-    pd.concat(sentinel_records, ignore_index=True).to_csv(sentinel_hist_out, index=False)
-
-    result = {
-        "arm": "Ungated SUTA (CTTA)",
-        "trainable_params": sum(p.numel() for p in model.parameters() if p.requires_grad),
-        "windows": window_logs,
-        "final_sentinel": window_logs[-1]["sentinel_metrics"],
-        "total_runtime_s": round(time.time() - t0, 2),
-    }
-    with open(summary_out, "w", encoding="utf-8") as f:
-        json.dump(result, f, indent=2)
-    return result
-
-
-def run_ua_dsg_experiment(
-    manifest_df: pd.DataFrame,
-    ref_map: dict[str, str],
-    suta_cfg: SutaConfig | None = None,
-    dsg_cfg: DsgConfig | None = None,
-    artifacts_dir: Path = ARTIFACTS_DIR,
-    use_cache: bool = True,
-) -> dict[str, Any]:
-    """Run Our Approach: UA-DSG-CTTA across K=4 stream windows with transactional rollback."""
-    if suta_cfg is None:
-        suta_cfg = SutaConfig()
-    if dsg_cfg is None:
-        dsg_cfg = DsgConfig()
-
-    stream_out = artifacts_dir / "ua_dsg_stream.csv"
-    sentinel_hist_out = artifacts_dir / "ua_dsg_sentinel_history.csv"
-    gate_log_out = artifacts_dir / "ua_dsg_gate_log.json"
-
-    if use_cache and stream_out.exists() and sentinel_hist_out.exists() and gate_log_out.exists():
-        with open(gate_log_out, "r", encoding="utf-8") as f:
-            return json.load(f)
-
-    t0 = time.time()
-    torch.manual_seed(42)
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(42)
-        torch.backends.cudnn.deterministic = True
-    device = get_default_device()
-    static_sentinel_path = artifacts_dir / "static_sentinel.csv"
-    if not static_sentinel_path.exists():
-        raise RuntimeError("Run Static baseline first so static_sentinel.csv exists.")
-    static_sentinel_df = pd.read_csv(static_sentinel_path)
-    live_sentinel_df = static_sentinel_df.copy()
-
-    model, processor = load_wav2vec2_asr(DEFAULT_ASR_MODEL, device=device, local_files_only=True)
-    static_model = None
-    if suta_cfg.tau_low > 0.0 or suta_cfg.kl_weight > 0.0:
-        static_model, _ = load_wav2vec2_asr(DEFAULT_ASR_MODEL, device=device, local_files_only=True)
-        for p in static_model.parameters():
-            p.requires_grad = False
-        static_model.eval()
-    eval_bs = 8
-    adapt_bs = 4
-    trainable_names = freeze_except_layernorm(model, max_layer=suta_cfg.max_layernorm_layer)
-    static_snap = snapshot_trainable_state(model, trainable_names)
-    optimizer = torch.optim.AdamW(
-        [p for p in model.parameters() if p.requires_grad],
-        lr=suta_cfg.lr,
-        weight_decay=suta_cfg.weight_decay,
-    )
-
-    sentinel_df = manifest_df[manifest_df["split"] == "sentinel"]
-    stream_df = manifest_df[manifest_df["split"] == "stream"]
-    windows = sorted(stream_df["window"].unique().tolist())
-
-    stream_records = []
-    sentinel_records = []
-    gate_logs = []
-    accepted_count = 0
-
-    for w in windows:
-        w_t0 = time.time()
-        w_df = stream_df[stream_df["window"] == w]
-        print(f"    [Window {w}/{len(windows)}] Running on {device} (eval_bs={eval_bs}, adapt_bs={adapt_bs})...", flush=True)
-
-        # 1. Live model transcribes incoming window BEFORE adaptation
-        pre_res = evaluate_model_on_clips(model, processor, w_df, ref_map=None, batch_size=eval_bs)
-        stream_records.append(pre_res)
-
-        # 2. Snapshot live model + optimizer state for transactional rollback & live anchoring
-        live_snap = snapshot_trainable_state(model, trainable_names, optimizer=optimizer)
-        if static_model is not None:
-            restore_trainable_state(static_model, live_snap, optimizer=None)
-        if suta_cfg.lr_decay_power > 0.0:
-            w_lr = suta_cfg.lr / (float(w) ** suta_cfg.lr_decay_power)
-            for pg in optimizer.param_groups:
-                pg["lr"] = w_lr
-
-        # 3. Generate Shadow Candidate via Utility-Aware Live-Anchored SUTA on unlabelled window
-        adapt_info = _adapt_model_on_window(
-            model,
-            processor,
-            optimizer,
-            w_df,
-            suta_cfg,
-            batch_size=adapt_bs,
-            static_weights=live_snap["weights"],
-            static_model=static_model,
-            scored_pre_df=pre_res,
-            window_idx=int(w),
+        }
+        if gate_res is not None:
+            w_log["gate_evaluation"] = gate_res
+        window_logs.append(w_log)
+        sent_str = f"{sent_summary['overall_wer']*100:.2f}%" if sent_summary is not None else "deferred"
+        print(
+            f"    [{arm_label}] W{w}/{len(windows)} {decision} | "
+            f"Sentinel WER={sent_str} | "
+            f"Drift={drift:.4f} | {w_log['window_runtime_s']:.1f}s",
+            flush=True,
         )
 
-        # 4. Evaluate Shadow Candidate on Speaker/Cluster-Disjoint Sentinel Panel
-        cand_sentinel_df = evaluate_model_on_clips(model, processor, sentinel_df, ref_map=ref_map, batch_size=eval_bs)
+    stream_all = pd.concat(stream_records, ignore_index=True)
+    sent_all = pd.concat(sentinel_records, ignore_index=True)
+    test_all = pd.concat(test_records, ignore_index=True)
+    final_test_df = test_records[-1]
 
-        # 5. Run Disparity Safety Gate (DSG)
-        gate_res = evaluate_dsg_gate(static_sentinel_df, live_sentinel_df, cand_sentinel_df, cfg=dsg_cfg)
+    stream_all.to_csv(run_dir / f"{arm_key}_stream.csv", index=False)
+    sent_all.to_csv(run_dir / f"{arm_key}_sentinel_history.csv", index=False)
+    test_all.to_csv(run_dir / f"{arm_key}_test_history.csv", index=False)
 
-        if gate_res["accepted"]:
-            # Commit candidate as new live model
-            accepted_count += 1
-            live_sentinel_df = cand_sentinel_df.copy()
-            decision = "ACCEPT"
-        else:
-            # Exact transactional rollback of model weights & optimizer state
-            restore_trainable_state(model, live_snap, optimizer=optimizer)
-            decision = "REJECT (ROLLBACK)"
-
-        live_sent_copy = live_sentinel_df.copy()
-        live_sent_copy["after_window"] = int(w)
-        sentinel_records.append(live_sent_copy)
-
-        drift = compute_parameter_drift(model, static_snap)
-        gate_logs.append({
-            "window": int(w),
-            "decision": decision,
-            "accepted": bool(gate_res["accepted"]),
-            "n_stream_clips": int(len(w_df)),
-            "stream_mean_entropy": float(pre_res["mean_entropy"].mean()),
-            "stream_mean_blank_ratio": float(pre_res["blank_ratio"].mean()),
-            "adapt_info": adapt_info,
-            "gate_evaluation": gate_res,
-            "live_sentinel_metrics": summarize_sentinel_df(live_sentinel_df),
-            "param_drift_l2": float(drift),
-            "window_runtime_s": round(time.time() - w_t0, 2),
-        })
-
-    pd.concat(stream_records, ignore_index=True).to_csv(stream_out, index=False)
-    pd.concat(sentinel_records, ignore_index=True).to_csv(sentinel_hist_out, index=False)
-
-    result = {
-        "arm": "UA-DSG-CTTA (Ours)",
+    summary = {
+        "arm": arm_label,
+        "arm_key": arm_key,
+        "device": device,
         "trainable_params": sum(p.numel() for p in model.parameters() if p.requires_grad),
         "accepted_windows": accepted_count,
         "total_windows": len(windows),
         "acceptance_rate": accepted_count / max(1, len(windows)),
-        "windows": gate_logs,
-        "final_sentinel": gate_logs[-1]["live_sentinel_metrics"],
+        "windows": window_logs,
+        "final_sentinel": window_logs[-1]["sentinel_metrics"],
+        "final_test": window_logs[-1]["test_metrics"],
+        "peak_memory": _get_peak_memory_mb(device),
         "total_runtime_s": round(time.time() - t0, 2),
     }
-    with open(gate_log_out, "w", encoding="utf-8") as f:
-        json.dump(result, f, indent=2)
-    return result
+    del model, processor, static_model, optimizer
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    return summary, stream_all, final_test_df
+
+
+def verify_t0_pre_adaptation_equivalence(
+    static_stream_df: pd.DataFrame,
+    arm_streams: dict[str, pd.DataFrame],
+) -> dict[str, int]:
+    """Verify Window-1 (t=0, before any gradient update) predictions match bit-for-bit across all arms."""
+    w1_static = static_stream_df[static_stream_df["window"] == 1].sort_values("clip_id").reset_index(drop=True)
+    mismatches: dict[str, int] = {}
+    for arm_name, df in arm_streams.items():
+        w1_arm = df[df["window"] == 1].sort_values("clip_id").reset_index(drop=True)
+        if not (w1_static["clip_id"].values == w1_arm["clip_id"].values).all():
+            raise AssertionError(f"W1 clip_id order mismatch for {arm_name}")
+        n_diff = int((w1_static["hyp"].fillna("") != w1_arm["hyp"].fillna("")).sum())
+        mismatches[arm_name] = n_diff
+        if n_diff != 0:
+            raise AssertionError(f"t=0 pre-adaptation mismatch in {arm_name}: {n_diff} clips differ from Static!")
+    return mismatches
+
+
+def run_profile_suite(
+    profile_name: str = "cpu_pilot",
+    config_path: str | Path | None = None,
+    use_cache: bool = True,
+) -> dict[str, Any]:
+    """Run all 4 comparable arms, CI contrasts, and optional stress/supplementary suites."""
+    cfg = load_experiment_config(config_path)
+    prof = cfg["profiles"][profile_name]
+    run_id = prof["run_id"]
+    run_dir = RESULTS_DIR / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    summary_json = run_dir / "suite_summary.json"
+    if use_cache and summary_json.exists():
+        with open(summary_json, "r", encoding="utf-8") as f:
+            return json.load(f)
+
+    if not tracemalloc.is_tracing():
+        tracemalloc.start()
+
+    model_id = cfg["model"]["model_id"]
+    blank_id = int(cfg["model"]["blank_id"])
+    eval_bs = int(prof["eval_batch_size"])
+    adapt_bs = int(prof["adapt_batch_size"])
+    n_bootstrap = int(prof["n_bootstrap"])
+    eval_test_every = bool(prof.get("eval_test_every_window", False))
+    stream_seeds = list(prof.get("stream_seeds", [42]))
+
+    # 1. Build conversation/speaker-disjoint Canary Sentinel & Unseen Held-Out Test
+    sentinel_df, test_df, edacc_inv = build_edacc_partitions(cfg, profile_name, run_dir, use_cache=use_cache)
+
+    suta_base_cfg = _suta_cfg_from_dict(cfg["suta_baseline"])
+    ua_suta_cfg = _suta_cfg_from_dict(cfg["ua_suta"])
+    dsg_cfg = _dsg_cfg_from_dict(cfg["dsg"], n_bootstrap=n_bootstrap)
+    # Use disk .npy cache directly on CPU to keep process RAM low; keep RAM cache on CUDA
+    waveform_mem_cache: dict[str, np.ndarray] | None = {} if get_default_device() == "cuda" else None
+
+    seed_results: list[dict[str, Any]] = []
+    for seed in stream_seeds:
+        seed_dir = run_dir / f"seed_{seed}"
+        seed_dir.mkdir(parents=True, exist_ok=True)
+        stream_df, stream_meta = build_unlabelled_stream_manifest(
+            cfg, profile_name, run_dir, stream_seed=int(seed), use_cache=use_cache
+        )
+        disjoint_checks = verify_partition_disjointness(sentinel_df, test_df, stream_df, cfg)
+
+        print(f"\n=== Running Profile={profile_name} | Seed={seed} | Disjointness={disjoint_checks} ===", flush=True)
+        static_sum, static_sent_df, static_test_df, static_stream_df = run_static_arm(
+            model_id, sentinel_df, test_df, stream_df, eval_bs, blank_id, seed_dir, waveform_mem_cache
+        )
+        ungated_sum, ungated_stream_df, ungated_test_df = run_adaptive_arm(
+            "ungated_suta", "Ungated SUTA", model_id, suta_base_cfg, None, False,
+            sentinel_df, test_df, stream_df, static_sent_df, static_test_df,
+            eval_bs, adapt_bs, eval_test_every, seed_dir, waveform_mem_cache,
+        )
+        uasuta_sum, uasuta_stream_df, uasuta_test_df = run_adaptive_arm(
+            "ua_suta_nogate", "UA-SUTA (No Gate)", model_id, ua_suta_cfg, None, False,
+            sentinel_df, test_df, stream_df, static_sent_df, static_test_df,
+            eval_bs, adapt_bs, eval_test_every, seed_dir, waveform_mem_cache,
+        )
+        uadsg_sum, uadsg_stream_df, uadsg_test_df = run_adaptive_arm(
+            "ua_dsg_ctta", "UA-DSG-CTTA (Full)", model_id, ua_suta_cfg, dsg_cfg, True,
+            sentinel_df, test_df, stream_df, static_sent_df, static_test_df,
+            eval_bs, adapt_bs, eval_test_every, seed_dir, waveform_mem_cache,
+        )
+
+        t0_eq = verify_t0_pre_adaptation_equivalence(
+            static_stream_df,
+            {
+                "Ungated SUTA": ungated_stream_df,
+                "UA-SUTA (No Gate)": uasuta_stream_df,
+                "UA-DSG-CTTA (Full)": uadsg_stream_df,
+            },
+        )
+
+        # Speaker-clustered paired CIs strictly on Unseen Held-Out Test Set
+        contrasts = {
+            "UA_DSG_vs_Static": summarize_paired_contrast(uadsg_test_df, static_test_df, n_bootstrap=n_bootstrap, seed=42),
+            "UA_DSG_vs_UngatedSUTA": summarize_paired_contrast(uadsg_test_df, ungated_test_df, n_bootstrap=n_bootstrap, seed=42),
+            "UA_DSG_vs_UA_SUTA_NoGate": summarize_paired_contrast(uadsg_test_df, uasuta_test_df, n_bootstrap=n_bootstrap, seed=42),
+            "UA_SUTA_vs_Static": summarize_paired_contrast(uasuta_test_df, static_test_df, n_bootstrap=n_bootstrap, seed=42),
+            "UngatedSUTA_vs_Static": summarize_paired_contrast(ungated_test_df, static_test_df, n_bootstrap=n_bootstrap, seed=42),
+        }
+
+        seed_payload = {
+            "stream_seed": int(seed),
+            "stream_metadata": stream_meta,
+            "disjoint_checks": disjoint_checks,
+            "t0_pre_adaptation_mismatches": t0_eq,
+            "arms": {
+                "static": static_sum,
+                "ungated_suta": ungated_sum,
+                "ua_suta_nogate": uasuta_sum,
+                "ua_dsg_ctta": uadsg_sum,
+            },
+            "heldout_test_contrasts": contrasts,
+        }
+        with open(seed_dir / "seed_results.json", "w", encoding="utf-8") as f:
+            json.dump(seed_payload, f, indent=2)
+        seed_results.append(seed_payload)
+
+    # Separate Acoustic Stress Experiment (L2-ARCTIC + corrupted shifts)
+    stress_results: dict[str, Any] | None = None
+    if prof.get("run_stress_test", False):
+        max_phase = 36 if profile_name == "cpu_pilot" else None
+        stress_df = build_acoustic_stress_stream(cfg, max_clips_per_phase=max_phase)
+        if len(stress_df) > 0:
+            stress_dir = run_dir / "acoustic_stress"
+            stress_dir.mkdir(parents=True, exist_ok=True)
+            base_seed_dir = run_dir / f"seed_{stream_seeds[0]}"
+            s_sent = pd.read_csv(base_seed_dir / "static_sentinel.csv")
+            s_test = pd.read_csv(base_seed_dir / "static_test.csv")
+            st_ungated, _, st_ungated_test = run_adaptive_arm(
+                "stress_ungated_suta", "Stress: Ungated SUTA", model_id, suta_base_cfg, None, False,
+                sentinel_df, test_df, stress_df, s_sent, s_test,
+                eval_bs, adapt_bs, True, stress_dir, waveform_mem_cache,
+            )
+            st_uasuta, _, st_uasuta_test = run_adaptive_arm(
+                "stress_ua_suta", "Stress: UA-SUTA (No Gate)", model_id, ua_suta_cfg, None, False,
+                sentinel_df, test_df, stress_df, s_sent, s_test,
+                eval_bs, adapt_bs, True, stress_dir, waveform_mem_cache,
+            )
+            st_uadsg, _, st_uadsg_test = run_adaptive_arm(
+                "stress_ua_dsg", "Stress: UA-DSG-CTTA (Full)", model_id, ua_suta_cfg, dsg_cfg, True,
+                sentinel_df, test_df, stress_df, s_sent, s_test,
+                eval_bs, adapt_bs, True, stress_dir, waveform_mem_cache,
+            )
+            stress_results = {
+                "note": "Separate non-stationary acoustic stress stream (L2-ARCTIC -> moderate noise -> babble -> reverb -> severe noise -> recovery), evaluated on Unseen EDACC Held-Out Test.",
+                "n_stress_clips": int(len(stress_df)),
+                "arms": {
+                    "ungated_suta": st_ungated,
+                    "ua_suta_nogate": st_uasuta,
+                    "ua_dsg_ctta": st_uadsg,
+                },
+                "contrasts_vs_static": {
+                    "ungated_suta": summarize_paired_contrast(st_ungated_test, s_test, n_bootstrap=n_bootstrap, seed=42),
+                    "ua_suta_nogate": summarize_paired_contrast(st_uasuta_test, s_test, n_bootstrap=n_bootstrap, seed=42),
+                    "ua_dsg_ctta": summarize_paired_contrast(st_uadsg_test, s_test, n_bootstrap=n_bootstrap, seed=42),
+                },
+            }
+
+    # Optional Supplementary Cross-Corpus Evaluation (reported strictly by corpus_src)
+    supp_westbrook: dict[str, Any] | None = None
+    if prof.get("run_westbrook_supp", False):
+        wb_df = load_westbrook_supplementary_df(cfg)
+        if len(wb_df) > 0:
+            device = get_default_device()
+            m_st, proc = load_wav2vec2_asr(model_id, device=device)
+            wb_res = evaluate_model_on_clips(m_st, proc, wb_df, True, eval_bs, blank_id, waveform_mem_cache)
+            supp_westbrook = {
+                c: summarize_eval_df(cdf)
+                for c, cdf in wb_res.groupby("corpus_src")
+            }
+
+    supp_dialects: dict[str, Any] | None = None
+    if prof.get("run_dialects_supp", False):
+        edial_df = load_dialects_supplementary_df(cfg)
+        if len(edial_df) > 0:
+            device = get_default_device()
+            m_st, proc = load_wav2vec2_asr(model_id, device=device)
+            edial_res = evaluate_model_on_clips(m_st, proc, edial_df, True, eval_bs, blank_id, waveform_mem_cache)
+            supp_dialects = summarize_eval_df(edial_res)
+
+    suite = {
+        "profile": profile_name,
+        "run_id": run_id,
+        "edacc_inventory": edacc_inv,
+        "seed_results": seed_results,
+        "acoustic_stress": stress_results,
+        "supplementary_westbrook_by_corpus": supp_westbrook,
+        "supplementary_english_dialects": supp_dialects,
+    }
+    with open(summary_json, "w", encoding="utf-8") as f:
+        json.dump(suite, f, indent=2)
+    return suite

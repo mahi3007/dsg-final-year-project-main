@@ -1,0 +1,547 @@
+{
+  "source": "edinburghcstr/edacc",
+  "profile": "cpu_pilot",
+  "hf_total_rows": 19137,
+  "hf_val_test_speaker_overlap": 0,
+  "hf_val_test_conv_overlap": 0,
+  "excluded_exposed_edacc_speakers": [
+    "EDACC-C04-A",
+    "EDACC-C05-A",
+    "EDACC-C07-B",
+    "EDACC-C08-A",
+    "EDACC-C09-A",
+    "EDACC-C09-B",
+    "EDACC-C21-A",
+    "EDACC-C21-B",
+    "EDACC-C23-A",
+    "EDACC-C26-A",
+    "EDACC-C27-B",
+    "EDACC-C32-B",
+    "EDACC-C47-B",
+    "EDACC-C50-A",
+    "EDACC-C50-B",
+    "EDACC-C53-B",
+    "EDACC-C54-A",
+    "EDACC-C61-A",
+    "EDACC-C61-B",
+    "EDACC-C62-B",
+    "EDACC-C63-A",
+    "EDACC-C67-A"
+  ],
+  "excluded_exposed_edacc_conversations": [
+    "EDACC-C04",
+    "EDACC-C05",
+    "EDACC-C07",
+    "EDACC-C08",
+    "EDACC-C09",
+    "EDACC-C21",
+    "EDACC-C23",
+    "EDACC-C26",
+    "EDACC-C27",
+    "EDACC-C32",
+    "EDACC-C47",
+    "EDACC-C50",
+    "EDACC-C53",
+    "EDACC-C54",
+    "EDACC-C61",
+    "EDACC-C62",
+    "EDACC-C63",
+    "EDACC-C67"
+  ],
+  "eligible_pool_total": {
+    "clips": 9106,
+    "speakers": 82,
+    "conversations": 41,
+    "by_stratum": {
+      "ExpandingCircle_L2": {
+        "clips": 4203,
+        "speakers": 40,
+        "conversations": 25
+      },
+      "OuterCircle_English": {
+        "clips": 2995,
+        "speakers": 18,
+        "conversations": 10
+      },
+      "UK_British_Isles": {
+        "clips": 827,
+        "speakers": 10,
+        "conversations": 9
+      },
+      "US_Mainstream": {
+        "clips": 1081,
+        "speakers": 14,
+        "conversations": 13
+      }
+    },
+    "by_raw_accent": {
+      "Brazilian": {
+        "clips": 69,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Bulgarian": {
+        "clips": 154,
+        "speakers": 3,
+        "conversations": 2
+      },
+      "Catalan": {
+        "clips": 52,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Chinese": {
+        "clips": 403,
+        "speakers": 4,
+        "conversations": 3
+      },
+      "Dutch": {
+        "clips": 69,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Eastern European": {
+        "clips": 630,
+        "speakers": 3,
+        "conversations": 2
+      },
+      "Egyptian": {
+        "clips": 324,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "European": {
+        "clips": 110,
+        "speakers": 2,
+        "conversations": 2
+      },
+      "French": {
+        "clips": 47,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "German": {
+        "clips": 46,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Ghanain English": {
+        "clips": 146,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Indian English": {
+        "clips": 325,
+        "speakers": 2,
+        "conversations": 2
+      },
+      "Indonesian": {
+        "clips": 149,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Indonesian English": {
+        "clips": 199,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Israeli": {
+        "clips": 241,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Italian": {
+        "clips": 301,
+        "speakers": 4,
+        "conversations": 3
+      },
+      "Jamaican English": {
+        "clips": 544,
+        "speakers": 6,
+        "conversations": 3
+      },
+      "Japanese": {
+        "clips": 98,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Kenyan English": {
+        "clips": 805,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Latin": {
+        "clips": 56,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Lithuanian": {
+        "clips": 453,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Mainstream US English": {
+        "clips": 1081,
+        "speakers": 14,
+        "conversations": 13
+      },
+      "Nigerian English": {
+        "clips": 987,
+        "speakers": 5,
+        "conversations": 3
+      },
+      "Scottish English": {
+        "clips": 219,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "South African English": {
+        "clips": 188,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Southern British English": {
+        "clips": 608,
+        "speakers": 8,
+        "conversations": 8
+      },
+      "Spanish": {
+        "clips": 416,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Vietnamese": {
+        "clips": 386,
+        "speakers": 6,
+        "conversations": 3
+      }
+    }
+  },
+  "eligible_pool_profile": {
+    "clips": 4492,
+    "speakers": 54,
+    "conversations": 27,
+    "by_stratum": {
+      "ExpandingCircle_L2": {
+        "clips": 1792,
+        "speakers": 24,
+        "conversations": 16
+      },
+      "OuterCircle_English": {
+        "clips": 1492,
+        "speakers": 15,
+        "conversations": 8
+      },
+      "UK_British_Isles": {
+        "clips": 697,
+        "speakers": 8,
+        "conversations": 7
+      },
+      "US_Mainstream": {
+        "clips": 511,
+        "speakers": 7,
+        "conversations": 7
+      }
+    },
+    "by_raw_accent": {
+      "Bulgarian": {
+        "clips": 21,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Catalan": {
+        "clips": 52,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Chinese": {
+        "clips": 122,
+        "speakers": 4,
+        "conversations": 3
+      },
+      "Dutch": {
+        "clips": 69,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Eastern European": {
+        "clips": 170,
+        "speakers": 3,
+        "conversations": 2
+      },
+      "Egyptian": {
+        "clips": 324,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "European": {
+        "clips": 110,
+        "speakers": 2,
+        "conversations": 2
+      },
+      "German": {
+        "clips": 46,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Ghanain English": {
+        "clips": 146,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Indian English": {
+        "clips": 316,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Indonesian English": {
+        "clips": 199,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Italian": {
+        "clips": 165,
+        "speakers": 3,
+        "conversations": 2
+      },
+      "Jamaican English": {
+        "clips": 514,
+        "speakers": 6,
+        "conversations": 3
+      },
+      "Japanese": {
+        "clips": 98,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Kenyan English": {
+        "clips": 129,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Mainstream US English": {
+        "clips": 511,
+        "speakers": 7,
+        "conversations": 7
+      },
+      "Nigerian English": {
+        "clips": 199,
+        "speakers": 3,
+        "conversations": 2
+      },
+      "Scottish English": {
+        "clips": 219,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "South African English": {
+        "clips": 188,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Southern British English": {
+        "clips": 478,
+        "speakers": 6,
+        "conversations": 6
+      },
+      "Spanish": {
+        "clips": 416,
+        "speakers": 2,
+        "conversations": 1
+      }
+    }
+  },
+  "canary_sentinel": {
+    "clips": 146,
+    "speakers": 32,
+    "conversations": 16,
+    "by_stratum": {
+      "ExpandingCircle_L2": {
+        "clips": 39,
+        "speakers": 15,
+        "conversations": 10
+      },
+      "OuterCircle_English": {
+        "clips": 38,
+        "speakers": 7,
+        "conversations": 4
+      },
+      "UK_British_Isles": {
+        "clips": 31,
+        "speakers": 5,
+        "conversations": 5
+      },
+      "US_Mainstream": {
+        "clips": 38,
+        "speakers": 5,
+        "conversations": 5
+      }
+    },
+    "by_raw_accent": {
+      "Bulgarian": {
+        "clips": 4,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Chinese": {
+        "clips": 9,
+        "speakers": 3,
+        "conversations": 2
+      },
+      "Eastern European": {
+        "clips": 4,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "European": {
+        "clips": 2,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "German": {
+        "clips": 3,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Ghanain English": {
+        "clips": 4,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Indian English": {
+        "clips": 8,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Indonesian English": {
+        "clips": 5,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Italian": {
+        "clips": 7,
+        "speakers": 3,
+        "conversations": 2
+      },
+      "Jamaican English": {
+        "clips": 13,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Mainstream US English": {
+        "clips": 38,
+        "speakers": 5,
+        "conversations": 5
+      },
+      "Nigerian English": {
+        "clips": 13,
+        "speakers": 3,
+        "conversations": 2
+      },
+      "Southern British English": {
+        "clips": 31,
+        "speakers": 5,
+        "conversations": 5
+      },
+      "Spanish": {
+        "clips": 5,
+        "speakers": 2,
+        "conversations": 1
+      }
+    }
+  },
+  "test_heldout": {
+    "clips": 192,
+    "speakers": 22,
+    "conversations": 11,
+    "by_stratum": {
+      "ExpandingCircle_L2": {
+        "clips": 49,
+        "speakers": 9,
+        "conversations": 6
+      },
+      "OuterCircle_English": {
+        "clips": 47,
+        "speakers": 8,
+        "conversations": 4
+      },
+      "UK_British_Isles": {
+        "clips": 48,
+        "speakers": 3,
+        "conversations": 2
+      },
+      "US_Mainstream": {
+        "clips": 48,
+        "speakers": 2,
+        "conversations": 2
+      }
+    },
+    "by_raw_accent": {
+      "Catalan": {
+        "clips": 5,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Chinese": {
+        "clips": 6,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Dutch": {
+        "clips": 6,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Eastern European": {
+        "clips": 13,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Egyptian": {
+        "clips": 10,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "European": {
+        "clips": 5,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Jamaican English": {
+        "clips": 24,
+        "speakers": 4,
+        "conversations": 2
+      },
+      "Japanese": {
+        "clips": 4,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Kenyan English": {
+        "clips": 11,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Mainstream US English": {
+        "clips": 48,
+        "speakers": 2,
+        "conversations": 2
+      },
+      "Scottish English": {
+        "clips": 27,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "South African English": {
+        "clips": 12,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Southern British English": {
+        "clips": 21,
+        "speakers": 1,
+        "conversations": 1
+      }
+    }
+  }
+}

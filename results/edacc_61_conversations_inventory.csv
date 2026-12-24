@@ -1,0 +1,62 @@
+conv_id,hf_split,total_rows,valid_clips_ge3w,speakers_and_accents,strata,exposure_status,in_cpu_pilot_shards,cpu_pilot_assignment,full_gpu_assignment
+EDACC-C01,validation,201,128,EDACC-C01-A(Italian->ExpandingCircle_L2) | EDACC-C01-B(Italian->ExpandingCircle_L2),ExpandingCircle_L2,ELIGIBLE,True,canary_sentinel,canary_sentinel
+EDACC-C02,test,147,97,EDACC-C02-A(Eastern European->ExpandingCircle_L2) | EDACC-C02-B(Mainstream US English->US_Mainstream),ExpandingCircle_L2+US_Mainstream,ELIGIBLE,True,canary_sentinel,canary_sentinel
+EDACC-C03,validation,111,83,EDACC-C03-A(Mainstream US English->US_Mainstream) | EDACC-C03-B(Southern British English->UK_British_Isles),UK_British_Isles+US_Mainstream,ELIGIBLE,False,OMITTED_NON_PILOT_SHARD,test_heldout
+EDACC-C04,validation,168,129,EDACC-C04-A(Latin American->ExpandingCircle_L2) | EDACC-C04-B(Southern British English->UK_British_Isles),ExpandingCircle_L2+UK_British_Isles,EXCLUDED_EXPOSED (exposed_spk=EDACC-C04-A),False,EXCLUDED,EXCLUDED
+EDACC-C05,test,542,343,EDACC-C05-A(Romanian->ExpandingCircle_L2) | EDACC-C05-B(Indian English->OuterCircle_English),ExpandingCircle_L2+OuterCircle_English,EXCLUDED_EXPOSED (exposed_spk=EDACC-C05-A),True,EXCLUDED,EXCLUDED
+EDACC-C06,validation,173,144,EDACC-C06-A(Southern British English->UK_British_Isles) | EDACC-C06-B(Mainstream US English->US_Mainstream),UK_British_Isles+US_Mainstream,ELIGIBLE,True,canary_sentinel,canary_sentinel
+EDACC-C07,validation,262,155,EDACC-C07-A(Mainstream US English->US_Mainstream) | EDACC-C07-B(European->ExpandingCircle_L2),ExpandingCircle_L2+US_Mainstream,EXCLUDED_EXPOSED (exposed_spk=EDACC-C07-B),True,EXCLUDED,EXCLUDED
+EDACC-C08,test,200,149,EDACC-C08-A(Scottish English->UK_British_Isles) | EDACC-C08-B(Scottish English->UK_British_Isles),UK_British_Isles,EXCLUDED_EXPOSED (exposed_spk=EDACC-C08-A),True,EXCLUDED,EXCLUDED
+EDACC-C09,validation,373,248,EDACC-C09-A(Indian English->OuterCircle_English) | EDACC-C09-B(Indian English->OuterCircle_English),OuterCircle_English,"EXCLUDED_EXPOSED (exposed_spk=EDACC-C09-A,EDACC-C09-B)",True,EXCLUDED,EXCLUDED
+EDACC-C10,test,95,73,EDACC-C10-A(Don't know->None) | EDACC-C10-B(Don't know->None),EXCLUDED,EXCLUDED_ACCENT_DONT_KNOW,True,EXCLUDED,EXCLUDED
+EDACC-C11,validation,145,101,EDACC-C11-A(German->ExpandingCircle_L2) | EDACC-C11-B(Southern British English->UK_British_Isles),ExpandingCircle_L2+UK_British_Isles,ELIGIBLE,True,canary_sentinel,canary_sentinel
+EDACC-C13,validation,197,137,EDACC-C13-A(European->ExpandingCircle_L2) | EDACC-C13-B(Dutch->ExpandingCircle_L2),ExpandingCircle_L2,ELIGIBLE,True,test_heldout,test_heldout
+EDACC-C14,validation,275,180,EDACC-C14-A(Mainstream US English->US_Mainstream) | EDACC-C14-B(Japanese->ExpandingCircle_L2),ExpandingCircle_L2+US_Mainstream,ELIGIBLE,True,test_heldout,test_heldout
+EDACC-C16,validation,447,292,EDACC-C16-A(Chinese->ExpandingCircle_L2) | EDACC-C16-B(Chinese->ExpandingCircle_L2),ExpandingCircle_L2,ELIGIBLE,True,canary_sentinel,canary_sentinel
+EDACC-C17,validation,209,150,EDACC-C17-A(Mainstream US English->US_Mainstream) | EDACC-C17-B(Southern British English->UK_British_Isles),UK_British_Isles+US_Mainstream,ELIGIBLE,False,OMITTED_NON_PILOT_SHARD,test_heldout
+EDACC-C18,validation,55,47,EDACC-C18-A(French->ExpandingCircle_L2) | EDACC-C18-B(French->ExpandingCircle_L2),ExpandingCircle_L2,ELIGIBLE,False,OMITTED_NON_PILOT_SHARD,test_heldout
+EDACC-C19,test,86,59,EDACC-C19-A(Chinese->ExpandingCircle_L2) | EDACC-C19-B(Mainstream US English->US_Mainstream),ExpandingCircle_L2+US_Mainstream,ELIGIBLE,True,canary_sentinel,canary_sentinel
+EDACC-C20,test,164,114,EDACC-C20-A(Catalan->ExpandingCircle_L2) | EDACC-C20-B(Mainstream US English->US_Mainstream),ExpandingCircle_L2+US_Mainstream,ELIGIBLE,True,test_heldout,test_heldout
+EDACC-C21,test,188,149,EDACC-C21-A(Spanish->ExpandingCircle_L2) | EDACC-C21-B(Spanish->ExpandingCircle_L2),ExpandingCircle_L2,"EXCLUDED_EXPOSED (exposed_spk=EDACC-C21-A,EDACC-C21-B)",True,EXCLUDED,EXCLUDED
+EDACC-C22,validation,431,264,EDACC-C22-A(Mainstream US English->US_Mainstream) | EDACC-C22-B(Bulgarian->ExpandingCircle_L2),ExpandingCircle_L2+US_Mainstream,ELIGIBLE,False,OMITTED_NON_PILOT_SHARD,canary_sentinel
+EDACC-C23,validation,598,418,EDACC-C23-A(Spanish->ExpandingCircle_L2) | EDACC-C23-B(Catalan->ExpandingCircle_L2),ExpandingCircle_L2,EXCLUDED_EXPOSED (exposed_spk=EDACC-C23-A),False,EXCLUDED,EXCLUDED
+EDACC-C24,validation,586,448,EDACC-C24-A(Don't know->None) | EDACC-C24-B(Don't know->None),EXCLUDED,EXCLUDED_ACCENT_DONT_KNOW,False,EXCLUDED,EXCLUDED
+EDACC-C25,test,23,21,EDACC-C25-A(Bulgarian->ExpandingCircle_L2) | EDACC-C25-B(Bulgarian->ExpandingCircle_L2),ExpandingCircle_L2,ELIGIBLE,True,canary_sentinel,canary_sentinel
+EDACC-C26,test,88,78,EDACC-C26-A(Latin American->ExpandingCircle_L2) | EDACC-C26-B(Latin American->ExpandingCircle_L2),ExpandingCircle_L2,EXCLUDED_EXPOSED (exposed_spk=EDACC-C26-A),False,EXCLUDED,EXCLUDED
+EDACC-C27,test,155,101,EDACC-C27-A(French->ExpandingCircle_L2) | EDACC-C27-B(Spanish->ExpandingCircle_L2),ExpandingCircle_L2,EXCLUDED_EXPOSED (exposed_spk=EDACC-C27-B),False,EXCLUDED,EXCLUDED
+EDACC-C28,test,132,89,EDACC-C28-A(European->ExpandingCircle_L2) | EDACC-C28-B(Mainstream US English->US_Mainstream),ExpandingCircle_L2+US_Mainstream,ELIGIBLE,True,canary_sentinel,canary_sentinel
+EDACC-C29,test,1103,788,EDACC-C29-A(Nigerian English->OuterCircle_English) | EDACC-C29-B(Nigerian English->OuterCircle_English),OuterCircle_English,ELIGIBLE,False,OMITTED_NON_PILOT_SHARD,canary_sentinel
+EDACC-C30,validation,862,569,EDACC-C30-A(Eastern European->ExpandingCircle_L2) | EDACC-C30-B(Eastern European->ExpandingCircle_L2),ExpandingCircle_L2,ELIGIBLE,True,test_heldout,test_heldout
+EDACC-C31,test,274,197,EDACC-C31-A(Mainstream US English->US_Mainstream) | EDACC-C31-B(Mainstream US English->US_Mainstream),US_Mainstream,ELIGIBLE,False,OMITTED_NON_PILOT_SHARD,test_heldout
+EDACC-C32,validation,490,375,EDACC-C32-A(Southern British English->UK_British_Isles) | EDACC-C32-B(Southern British English->UK_British_Isles),UK_British_Isles,EXCLUDED_EXPOSED (exposed_spk=EDACC-C32-B),True,EXCLUDED,EXCLUDED
+EDACC-C33,validation,504,357,EDACC-C33-A(Southern British English->UK_British_Isles) | EDACC-C33-B(Mainstream US English->US_Mainstream),UK_British_Isles+US_Mainstream,ELIGIBLE,True,canary_sentinel,canary_sentinel
+EDACC-C34,test,21,16,EDACC-C34-A(Indian English->OuterCircle_English) | EDACC-C34-B(Mainstream US English->US_Mainstream),OuterCircle_English+US_Mainstream,ELIGIBLE,False,OMITTED_NON_PILOT_SHARD,test_heldout
+EDACC-C35,test,1157,805,EDACC-C35-A(Kenyan English->OuterCircle_English) | EDACC-C35-B(Kenyan English->OuterCircle_English),OuterCircle_English,ELIGIBLE,True,test_heldout,test_heldout
+EDACC-C36,test,707,462,EDACC-C36-A(Indian English->OuterCircle_English) | EDACC-C36-B(Ghanain English->OuterCircle_English),OuterCircle_English,ELIGIBLE,True,canary_sentinel,canary_sentinel
+EDACC-C37,test,613,416,EDACC-C37-A(Spanish->ExpandingCircle_L2) | EDACC-C37-B(Spanish->ExpandingCircle_L2),ExpandingCircle_L2,ELIGIBLE,True,canary_sentinel,canary_sentinel
+EDACC-C38,test,578,453,EDACC-C38-A(Lithuanian->ExpandingCircle_L2) | EDACC-C38-B(Lithuanian->ExpandingCircle_L2),ExpandingCircle_L2,ELIGIBLE,False,OMITTED_NON_PILOT_SHARD,test_heldout
+EDACC-C39,validation,324,199,EDACC-C39-A(Indonesian English->ExpandingCircle_L2) | EDACC-C39-B(Indonesian English->ExpandingCircle_L2),ExpandingCircle_L2,ELIGIBLE,True,canary_sentinel,canary_sentinel
+EDACC-C40,validation,469,324,EDACC-C40-A(Egyptian->ExpandingCircle_L2) | EDACC-C40-B(Egyptian->ExpandingCircle_L2),ExpandingCircle_L2,ELIGIBLE,True,test_heldout,test_heldout
+EDACC-C41,test,202,178,EDACC-C41-A(Nigerian English->OuterCircle_English) | EDACC-C41-B(Southern British English->UK_British_Isles),OuterCircle_English+UK_British_Isles,ELIGIBLE,True,canary_sentinel,canary_sentinel
+EDACC-C42,test,168,136,EDACC-C42-A(Chinese->ExpandingCircle_L2) | EDACC-C42-B(Southern British English->UK_British_Isles),ExpandingCircle_L2+UK_British_Isles,ELIGIBLE,True,test_heldout,test_heldout
+EDACC-C43,validation,246,188,EDACC-C43-A(South African English->OuterCircle_English) | EDACC-C43-B(South African English->OuterCircle_English),OuterCircle_English,ELIGIBLE,True,test_heldout,test_heldout
+EDACC-C44,validation,87,69,EDACC-C44-A(Southern British English->UK_British_Isles) | EDACC-C44-B(Italian->ExpandingCircle_L2),ExpandingCircle_L2+UK_British_Isles,ELIGIBLE,True,canary_sentinel,canary_sentinel
+EDACC-C45,test,153,111,EDACC-C45-A(Nigerian English->OuterCircle_English) | EDACC-C45-B(Nigerian English->OuterCircle_English),OuterCircle_English,ELIGIBLE,True,canary_sentinel,canary_sentinel
+EDACC-C46,validation,248,219,EDACC-C46-A(Scottish English->UK_British_Isles) | EDACC-C46-B(Scottish English->UK_British_Isles),UK_British_Isles,ELIGIBLE,True,test_heldout,test_heldout
+EDACC-C47,test,225,151,EDACC-C47-A(Irish English->ExpandingCircle_L2) | EDACC-C47-B(Irish English->ExpandingCircle_L2),ExpandingCircle_L2,EXCLUDED_EXPOSED (exposed_spk=EDACC-C47-B),True,EXCLUDED,EXCLUDED
+EDACC-C48,test,89,70,EDACC-C48-A(Jamaican English->OuterCircle_English) | EDACC-C48-B(Jamaican English->OuterCircle_English),OuterCircle_English,ELIGIBLE,True,test_heldout,test_heldout
+EDACC-C49,validation,295,230,EDACC-C49-A(Jamaican English->OuterCircle_English) | EDACC-C49-B(Jamaican English->OuterCircle_English),OuterCircle_English,ELIGIBLE,True,canary_sentinel,canary_sentinel
+EDACC-C50,validation,525,417,EDACC-C50-A(Irish English->ExpandingCircle_L2) | EDACC-C50-B(Irish English->ExpandingCircle_L2),ExpandingCircle_L2,"EXCLUDED_EXPOSED (exposed_spk=EDACC-C50-A,EDACC-C50-B)",True,EXCLUDED,EXCLUDED
+EDACC-C52,test,369,244,EDACC-C52-A(Jamaican English->OuterCircle_English) | EDACC-C52-B(Jamaican English->OuterCircle_English),OuterCircle_English,ELIGIBLE,True,test_heldout,test_heldout
+EDACC-C53,validation,243,176,EDACC-C53-A(Italian->ExpandingCircle_L2) | EDACC-C53-B(Italian->ExpandingCircle_L2),ExpandingCircle_L2,EXCLUDED_EXPOSED (exposed_spk=EDACC-C53-B),False,EXCLUDED,EXCLUDED
+EDACC-C54,validation,228,147,EDACC-C54-A(Italian->ExpandingCircle_L2) | EDACC-C54-B(Mainstream US English->US_Mainstream),ExpandingCircle_L2+US_Mainstream,EXCLUDED_EXPOSED (exposed_spk=EDACC-C54-A),False,EXCLUDED,EXCLUDED
+EDACC-C55,validation,194,125,EDACC-C55-A(Latin->ExpandingCircle_L2) | EDACC-C55-B(Brazilian->ExpandingCircle_L2),ExpandingCircle_L2,ELIGIBLE,False,OMITTED_NON_PILOT_SHARD,canary_sentinel
+EDACC-C57,test,542,377,EDACC-C57-A(Italian->ExpandingCircle_L2) | EDACC-C57-B(Israeli->ExpandingCircle_L2),ExpandingCircle_L2,ELIGIBLE,False,OMITTED_NON_PILOT_SHARD,test_heldout
+EDACC-C58,validation,185,119,EDACC-C58-A(Vietnamese->ExpandingCircle_L2) | EDACC-C58-B(Vietnamese->ExpandingCircle_L2),ExpandingCircle_L2,ELIGIBLE,False,OMITTED_NON_PILOT_SHARD,canary_sentinel
+EDACC-C59,test,123,104,EDACC-C59-A(Vietnamese->ExpandingCircle_L2) | EDACC-C59-B(Vietnamese->ExpandingCircle_L2),ExpandingCircle_L2,ELIGIBLE,False,OMITTED_NON_PILOT_SHARD,test_heldout
+EDACC-C60,test,242,163,EDACC-C60-A(Vietnamese->ExpandingCircle_L2) | EDACC-C60-B(Vietnamese->ExpandingCircle_L2),ExpandingCircle_L2,ELIGIBLE,False,OMITTED_NON_PILOT_SHARD,test_heldout
+EDACC-C61,validation,439,249,EDACC-C61-A(Irish English->ExpandingCircle_L2) | EDACC-C61-B(Irish English->ExpandingCircle_L2),ExpandingCircle_L2,"EXCLUDED_EXPOSED (exposed_spk=EDACC-C61-A,EDACC-C61-B)",False,EXCLUDED,EXCLUDED
+EDACC-C62,validation,278,170,EDACC-C62-A(Vietnamese->ExpandingCircle_L2) | EDACC-C62-B(Vietnamese->ExpandingCircle_L2),ExpandingCircle_L2,EXCLUDED_EXPOSED (exposed_spk=EDACC-C62-B),False,EXCLUDED,EXCLUDED
+EDACC-C63,test,254,169,EDACC-C63-A(Irish English->ExpandingCircle_L2) | EDACC-C63-B(Mainstream US English->US_Mainstream),ExpandingCircle_L2+US_Mainstream,EXCLUDED_EXPOSED (exposed_spk=EDACC-C63-A),False,EXCLUDED,EXCLUDED
+EDACC-C64,test,431,281,EDACC-C64-A(Mainstream US English->US_Mainstream) | EDACC-C64-B(Indonesian->ExpandingCircle_L2),ExpandingCircle_L2+US_Mainstream,ELIGIBLE,False,OMITTED_NON_PILOT_SHARD,test_heldout
+EDACC-C67,test,218,157,EDACC-C67-A(Vietnamese->ExpandingCircle_L2) | EDACC-C67-B(Vietnamese->ExpandingCircle_L2),ExpandingCircle_L2,EXCLUDED_EXPOSED (exposed_spk=EDACC-C67-A),False,EXCLUDED,EXCLUDED

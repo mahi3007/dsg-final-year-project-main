@@ -1,5 +1,7 @@
-# Large raw audio corpus (1.47 GB, 39,993 files)
+# Large raw audio corpus (1.47 GB, 39,993 files) and decoded waveform cache
 dsg_ctta_audio_only/
+results/audio_cache_16k/
+results/edacc_metadata_inventory.parquet
 
 # Python cache and virtual environments
 __pycache__/

@@ -1,4 +1,4 @@
-"""Model loading, LayerNorm parameter isolation, and transactional state rollback."""
+"""Model loading, blank-ID validation, LayerNorm isolation, and transactional state rollback."""
 
 from __future__ import annotations
 
@@ -36,11 +36,23 @@ def _resolve_local_hf_snapshot(model_id: str) -> str:
 def load_wav2vec2_asr(
     model_id: str = DEFAULT_ASR_MODEL,
     device: str | None = None,
-    local_files_only: bool = True,
+    local_files_only: bool | None = None,
 ) -> tuple[Wav2Vec2ForCTC, Wav2Vec2Processor]:
-    """Load a pretrained Wav2Vec2 CTC model and processor."""
+    """Load a pretrained Wav2Vec2 CTC model and processor, using cache when available."""
     if device is None:
         device = get_default_device()
+    if local_files_only is None:
+        # Prefer local cache when already downloaded (offline-safe), fall back to HF download on Colab/Kaggle
+        try:
+            resolved_id = _resolve_local_hf_snapshot(model_id)
+            processor = Wav2Vec2Processor.from_pretrained(resolved_id, local_files_only=True)
+            model = Wav2Vec2ForCTC.from_pretrained(resolved_id, local_files_only=True)
+            model.to(device)
+            model.eval()
+            return model, processor
+        except Exception:
+            local_files_only = False
+
     resolved_id = _resolve_local_hf_snapshot(model_id) if local_files_only else model_id
     processor = Wav2Vec2Processor.from_pretrained(resolved_id, local_files_only=local_files_only)
     model = Wav2Vec2ForCTC.from_pretrained(resolved_id, local_files_only=local_files_only)
@@ -49,16 +61,23 @@ def load_wav2vec2_asr(
     return model, processor
 
 
+def validate_blank_id(model: torch.nn.Module, processor: Any, blank_id: int) -> int:
+    """Validate that configured CTC blank_id matches the loaded model and tokenizer."""
+    model_pad = getattr(getattr(model, "config", None), "pad_token_id", None)
+    tok = getattr(processor, "tokenizer", None)
+    tok_pad = getattr(tok, "pad_token_id", None) if tok is not None else None
+    if model_pad is not None and int(model_pad) != int(blank_id):
+        raise ValueError(f"Configured blank_id={blank_id} mismatches model.config.pad_token_id={model_pad}")
+    if tok_pad is not None and int(tok_pad) != int(blank_id):
+        raise ValueError(f"Configured blank_id={blank_id} mismatches tokenizer.pad_token_id={tok_pad}")
+    return int(blank_id)
+
+
 def freeze_except_layernorm(
     model: torch.nn.Module,
     max_layer: int | None = None,
 ) -> list[str]:
-    """Freeze all parameters except LayerNorm weights and biases; return trainable names.
-
-    When ``max_layer`` is provided, only ``feature_projection`` LayerNorms and
-    ``encoder.layers.0..max_layer`` LayerNorms remain trainable, preserving upper
-    orthographic/semantic representations against pseudo-label drift.
-    """
+    """Freeze all parameters except LayerNorm weights and biases; return trainable names."""
     trainable_names: list[str] = []
     for name, param in model.named_parameters():
         is_ln = "layer_norm" in name
@@ -86,7 +105,7 @@ def snapshot_trainable_state(
     trainable_names: list[str],
     optimizer: torch.optim.Optimizer | None = None,
 ) -> dict[str, Any]:
-    """Capture an immutable CPU/device snapshot of trainable parameters and optimizer state."""
+    """Capture an immutable detached snapshot of trainable parameters and optimizer state."""
     name_set = set(trainable_names)
     weights = {
         name: param.detach().clone()
@@ -125,6 +144,17 @@ def compute_parameter_drift(
                 diff = param.detach() - weights[name].to(param.device)
                 sq_sum += float((diff * diff).sum().item())
     return float(sq_sum ** 0.5)
+
+
+def verify_static_anchor_immutable(
+    static_model: torch.nn.Module,
+    static_snapshot: dict[str, Any],
+) -> float:
+    """Assert frozen static_model parameters have zero drift from theta_0."""
+    drift = compute_parameter_drift(static_model, static_snapshot)
+    if drift > 1e-7:
+        raise AssertionError(f"Immutable static_model anchor mutated! L2 drift={drift:.8f}")
+    return drift
 
 
 def get_ctc_output_lengths(

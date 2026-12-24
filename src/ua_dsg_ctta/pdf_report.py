@@ -1,4 +1,4 @@
-"""Generate the final-year B.Tech Capstone Results PDF using ReportLab."""
+"""Generate publication-grade PDF report from versioned results/<run_id>/ outputs."""
 
 from __future__ import annotations
 
@@ -6,24 +6,16 @@ import json
 from pathlib import Path
 from typing import Any
 
+import matplotlib.pyplot as plt
+import numpy as np
+import seaborn as sns
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
-from reportlab.platypus import (
-    Image,
-    PageBreak,
-    Paragraph,
-    SimpleDocTemplate,
-    Spacer,
-    Table,
-    TableStyle,
-)
+from reportlab.platypus import Image, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-ARTIFACTS_DIR = PROJECT_ROOT / "artifacts"
-REPORTS_DIR = PROJECT_ROOT / "reports"
+from .data import RESULTS_DIR
 
 
 def _table_style() -> TableStyle:
@@ -32,242 +24,247 @@ def _table_style() -> TableStyle:
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.whitesmoke),
         ("ALIGN", (0, 0), (-1, -1), "CENTER"),
         ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-        ("FONTSIZE", (0, 0), (-1, 0), 9),
-        ("BOTTOMPADDING", (0, 0), (-1, 0), 7),
-        ("TOPPADDING", (0, 0), (-1, 0), 7),
+        ("FONTSIZE", (0, 0), (-1, 0), 8.5),
+        ("BOTTOMPADDING", (0, 0), (-1, 0), 6),
+        ("TOPPADDING", (0, 0), (-1, 0), 6),
         ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#F8FAFC")),
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F1F5F9")]),
         ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
-        ("FONTSIZE", (0, 1), (-1, -1), 8.5),
-        ("TOPPADDING", (0, 1), (-1, -1), 5),
-        ("BOTTOMPADDING", (0, 1), (-1, -1), 5),
+        ("FONTSIZE", (0, 1), (-1, -1), 8),
+        ("TOPPADDING", (0, 1), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 1), (-1, -1), 4),
     ])
 
 
-def generate_final_results_pdf(
-    artifacts_dir: Path = ARTIFACTS_DIR,
-    output_pdf: Path = REPORTS_DIR / "UA_DSG_CTTA_Final_Results_Report.pdf",
+def generate_run_results_pdf(
+    run_dir: Path,
+    output_pdf: Path | None = None,
 ) -> Path:
-    """Build the comprehensive Final Results PDF from saved experiment artifacts."""
-    output_pdf.parent.mkdir(parents=True, exist_ok=True)
+    """Compile PDF report from results/<run_id>/suite_summary.json."""
+    summary_path = run_dir / "suite_summary.json"
+    with open(summary_path, "r", encoding="utf-8") as f:
+        suite = json.load(f)
 
-    with open(artifacts_dir / "data_summary.json", "r", encoding="utf-8") as f:
-        data_sum = json.load(f)
-    with open(artifacts_dir / "static_summary.json", "r", encoding="utf-8") as f:
-        static_sum = json.load(f)
-    with open(artifacts_dir / "suta_windows.json", "r", encoding="utf-8") as f:
-        suta_sum = json.load(f)
-    with open(artifacts_dir / "ua_dsg_gate_log.json", "r", encoding="utf-8") as f:
-        dsg_sum = json.load(f)
+    if output_pdf is None:
+        output_pdf = run_dir / f"UA_DSG_CTTA_{suite['run_id']}_Report.pdf"
+    output_pdf.parent.mkdir(parents=True, exist_ok=True)
 
     doc = SimpleDocTemplate(
         str(output_pdf),
         pagesize=A4,
-        rightMargin=0.65 * inch,
-        leftMargin=0.65 * inch,
-        topMargin=0.65 * inch,
-        bottomMargin=0.65 * inch,
+        rightMargin=0.55 * inch,
+        leftMargin=0.55 * inch,
+        topMargin=0.55 * inch,
+        bottomMargin=0.55 * inch,
     )
-
     styles = getSampleStyleSheet()
-    title_style = ParagraphStyle(
-        "ProjectTitle",
-        parent=styles["Title"],
-        fontSize=16,
-        leading=20,
-        textColor=colors.HexColor("#1B365D"),
-        spaceAfter=10,
-    )
-    h1_style = ParagraphStyle(
-        "H1",
-        parent=styles["Heading1"],
-        fontSize=13,
-        leading=16,
-        textColor=colors.HexColor("#1B365D"),
-        spaceBefore=12,
-        spaceAfter=6,
-    )
-    body_style = ParagraphStyle(
-        "Body",
-        parent=styles["Normal"],
-        fontSize=9.5,
-        leading=13.5,
-        spaceAfter=6,
-    )
-    note_style = ParagraphStyle(
-        "Note",
-        parent=styles["Normal"],
-        fontSize=8.5,
-        leading=12,
-        textColor=colors.HexColor("#334155"),
-        backColor=colors.HexColor("#F1F5F9"),
-        borderPadding=6,
-        spaceAfter=8,
-    )
+    title_style = ParagraphStyle("T", parent=styles["Title"], fontSize=15, leading=19, textColor=colors.HexColor("#1B365D"), spaceAfter=8)
+    h1_style = ParagraphStyle("H1", parent=styles["Heading1"], fontSize=12, leading=15, textColor=colors.HexColor("#1B365D"), spaceBefore=10, spaceAfter=5)
+    body_style = ParagraphStyle("B", parent=styles["Normal"], fontSize=9, leading=13, spaceAfter=5)
+    note_style = ParagraphStyle("N", parent=styles["Normal"], fontSize=8.5, leading=11.5, textColor=colors.HexColor("#334155"), backColor=colors.HexColor("#F1F5F9"), borderPadding=6, spaceAfter=6)
 
     story: list[Any] = []
+    inv = suite["edacc_inventory"]
+    sr = suite["seed_results"][0]
+    arms = sr["arms"]
 
-    # --- Cover / Header ---
+    story.append(Paragraph(f"UA-DSG-CTTA TECHNICAL EVALUATION REPORT ({suite['run_id']})", title_style))
     story.append(Paragraph(
-        "<b>EXPERIMENTAL RESULTS REPORT</b>",
-        ParagraphStyle("TopTag", parent=styles["Normal"], fontSize=10, alignment=1, textColor=colors.HexColor("#8B0000")),
-    ))
-    story.append(Spacer(1, 6))
-    story.append(Paragraph(
-        "UTILITY-AWARE DISPARITY-SAFE CONTINUAL TEST-TIME ADAPTATION FOR ACCENT-ROBUST AUTOMATIC SPEECH RECOGNITION",
-        title_style,
-    ))
-    story.append(Paragraph(
-        "<b>Department of Computer Science &amp; Engineering</b><br/>"
-        "S.R.K.R. Engineering College (Autonomous), Bhimavaram (2023–2027)<br/>"
-        "<b>Team:</b> Addepalli Rajitha [23B91A6104], Gudipalli Venkata Akhil Kumar [23B91A6157], "
-        "Chikkala Sri Vinayak [23B91A6125], Durga Satya Saatwik [23B91A6142]<br/>"
-        "<b>Guide:</b> Sri. L. V. Srinivas, Assistant Professor",
-        ParagraphStyle("Meta", parent=styles["Normal"], fontSize=9.5, leading=14, alignment=1),
-    ))
-    story.append(Spacer(1, 12))
-
-    # --- 1. Experimental Setup & Data Provenance ---
-    story.append(Paragraph("1. Experimental Setup &amp; Dataset Provenance (2,000 Clips)", h1_style))
-    story.append(Paragraph(
-        f"We evaluated three ASR deployment arms across <b>{data_sum['selected_clips']:,}</b> validated English speech clips. "
-        f"The <b>{data_sum['sentinel_clips']}-clip Sentinel Panel</b> is curated deterministically (seed={data_sum['seed']}) "
-        f"from <b>westbrook/English_Accent_DataSet</b> (VCTK, EDACC, and VoxPopuli) with <b>real human ground-truth transcripts</b> "
-        f"and <b>real self-reported accent labels</b> balanced across five accent strata "
-        f"(<i>American</i>, <i>English</i>, <i>Irish</i>, <i>Scottish</i>, and <i>L2_NonNative</i>; 80 clips/accent). "
-        f"The <b>{data_sum['stream_clips']}-clip Adaptation Stream</b> (<i>K={data_sum['windows']}</i> sequential windows, "
-        f"400 unlabelled clips/window) comes from Common Voice 27.0 (<i>dsg_ctta_audio_only/cohort3_reconciled_assets</i>). "
-        f"All models use the pretrained <b>facebook/wav2vec2-base-960h</b> CTC backbone (94.4M total parameters; "
-        f"<b>{suta_sum['trainable_params']:,}</b> trainable LayerNorm parameters in Ungated SUTA, 0.043%; "
-        f"<b>{dsg_sum['trainable_params']:,}</b> lower-layer LayerNorm parameters in UA-DSG-CTTA, 0.021%).",
+        f"<b>Profile:</b> {suite['profile']} | <b>Primary Labelled Corpus:</b> {inv['source']} (conversation-disjoint) | "
+        f"<b>Stream:</b> {sr['stream_metadata']['source']} ({sr['stream_metadata']['selected_stream_clips']} clips, seed={sr['stream_seed']})",
         body_style,
     ))
     story.append(Paragraph(
-        "<b>Evaluation Rigor &amp; Disjointness Note:</b> The Sentinel Panel is 100% speaker- and corpus-disjoint from the "
-        "unlabelled Common Voice 27 adaptation stream, uses verified human reference transcriptions (no pseudo/silver labels), "
-        "and evaluates accent fairness directly on real accent cohorts alongside reference-free CTC uncertainty metrics. "
-        "UA-DSG-CTTA further applies packed per-utterance entropy-band filtering with interleaved Static-KL preservation "
-        "on confident utterances to protect clean speech while adapting LayerNorm to accented speech.",
+        f"<b>Disjointness Verification:</b> Canary Sentinel ({inv['canary_sentinel']['clips']} clips, {inv['canary_sentinel']['speakers']} speakers, "
+        f"{inv['canary_sentinel']['conversations']} convs) vs. Unseen Held-Out Test ({inv['test_heldout']['clips']} clips, {inv['test_heldout']['speakers']} speakers, "
+        f"{inv['test_heldout']['conversations']} convs). Speaker overlap=0, conversation overlap=0, exposed EDACC convs excluded={len(inv['excluded_exposed_edacc_conversations'])}. "
+        f"t=0 pre-adaptation mismatch={sr['t0_pre_adaptation_mismatches']}.",
         note_style,
     ))
 
-    # --- 2. Overall Comparison Table ---
-    story.append(Paragraph("2. Overall Comparison: Static vs. Ungated SUTA vs. UA-DSG-CTTA", h1_style))
-
-    st_m = static_sum["sentinel_metrics"]
-    su_m = suta_sum["final_sentinel"]
-    ds_m = dsg_sum["final_sentinel"]
-
-    comp_data = [
-        ["Method / Arm", "Sentinel WER", "Disparity (D)", "Mean Entropy", "Blank Ratio", "Param Drift (L2)", "Gate Accept"],
-        [
-            "Static (Wav2Vec2-Base)",
-            f"{st_m['overall_wer']*100:.2f}%",
-            f"{st_m['disparity']*100:.2f}%",
-            f"{st_m['mean_entropy']:.4f}",
-            f"{st_m['mean_blank_ratio']*100:.2f}%",
-            "0.0000",
-            "N/A (Frozen)",
-        ],
-        [
-            "Ungated SUTA (CTTA)",
-            f"{su_m['overall_wer']*100:.2f}%",
-            f"{su_m['disparity']*100:.2f}%",
-            f"{su_m['mean_entropy']:.4f}",
-            f"{su_m['mean_blank_ratio']*100:.2f}%",
-            f"{suta_sum['windows'][-1]['param_drift_l2']:.4f}",
-            "4 / 4 (Ungated)",
-        ],
-        [
-            "UA-DSG-CTTA (Ours)",
-            f"{ds_m['overall_wer']*100:.2f}%",
-            f"{ds_m['disparity']*100:.2f}%",
-            f"{ds_m['mean_entropy']:.4f}",
-            f"{ds_m['mean_blank_ratio']*100:.2f}%",
-            f"{dsg_sum['windows'][-1]['param_drift_l2']:.4f}",
-            f"{dsg_sum['accepted_windows']} / {dsg_sum['total_windows']}",
-        ],
-    ]
-    t_comp = Table(comp_data, colWidths=[1.65*inch, 0.9*inch, 0.9*inch, 0.9*inch, 0.85*inch, 0.95*inch, 0.95*inch])
-    t_comp.setStyle(_table_style())
-    story.append(t_comp)
-    story.append(Spacer(1, 10))
-
-    # --- 3. Stratum-wise WER Breakdown ---
-    story.append(Paragraph("3. Per-Stratum Sentinel WER Breakdown", h1_style))
-    strata = sorted(st_m["stratum_wers"].keys())
-    strat_data = [["Stratum", "Static WER", "Ungated SUTA WER", "UA-DSG-CTTA WER", "Ours vs. Static", "Ours vs. SUTA"]]
-    for g in strata:
-        w_st = st_m["stratum_wers"][g] * 100
-        w_su = su_m["stratum_wers"][g] * 100
-        w_ds = ds_m["stratum_wers"][g] * 100
-        strat_data.append([
-            g,
-            f"{w_st:.2f}%",
-            f"{w_su:.2f}%",
-            f"{w_ds:.2f}%",
-            f"{w_ds - w_st:+.2f}%",
-            f"{w_ds - w_su:+.2f}%",
+    # 1. Held-Out Test Headline Table
+    story.append(Paragraph("1. Unseen Held-Out Test Results (Speaker & Conversation Disjoint)", h1_style))
+    comp_rows = [["Arm", "Test WER", "Worst Grp", "Best Grp", "Disparity D", "Blank Ratio", "Drift L2", "Runtime"]]
+    for key, label in [("static", "Static"), ("ungated_suta", "Ungated SUTA"), ("ua_suta_nogate", "UA-SUTA (No Gate)"), ("ua_dsg_ctta", "UA-DSG-CTTA (Full)")]:
+        a = arms[key]
+        tm = a["final_test"] if key != "static" else a["test_metrics"]
+        drift = 0.0 if key == "static" else a["windows"][-1]["param_drift_l2"]
+        rt = a["runtime_s"] if key == "static" else a["total_runtime_s"]
+        comp_rows.append([
+            label,
+            f"{tm['overall_wer']*100:.2f}%",
+            f"{tm['worst_group_wer']*100:.2f}%",
+            f"{tm['best_group_wer']*100:.2f}%",
+            f"{tm['disparity']*100:.2f}%",
+            f"{tm['mean_blank_ratio']*100:.2f}%",
+            f"{drift:.4f}",
+            f"{rt:.1f}s",
         ])
-    t_strat = Table(strat_data, colWidths=[1.1*inch, 1.05*inch, 1.25*inch, 1.25*inch, 1.15*inch, 1.15*inch])
-    t_strat.setStyle(_table_style())
-    story.append(t_strat)
-    story.append(Spacer(1, 10))
+    t = Table(comp_rows, colWidths=[1.4*inch, 0.72*inch, 0.75*inch, 0.75*inch, 0.75*inch, 0.75*inch, 0.68*inch, 0.65*inch])
+    t.setStyle(_table_style())
+    story.append(t)
+    story.append(Spacer(1, 8))
 
-    # --- 4. Embedded Plots ---
-    plot1 = artifacts_dir / "fig_comparison_overview.png"
-    plot2 = artifacts_dir / "fig_window_trajectories.png"
-    if plot1.exists() or plot2.exists():
-        story.append(PageBreak())
-        story.append(Paragraph("4. Visual Comparison &amp; Continual Adaptation Trajectories", h1_style))
-        if plot1.exists():
-            story.append(Image(str(plot1), width=6.8 * inch, height=3.2 * inch))
-            story.append(Spacer(1, 8))
-        if plot2.exists():
-            story.append(Image(str(plot2), width=6.8 * inch, height=3.2 * inch))
-            story.append(Spacer(1, 8))
+    # 2. Per-Stratum Breakdown on Held-Out Test
+    story.append(Paragraph("2. Per-Accent Stratum WER on Unseen Held-Out Test", h1_style))
+    strata = sorted(arms["static"]["test_metrics"]["stratum_wers"].keys())
+    st_rows = [["Stratum (Spk / Clips)", "Static", "Ungated SUTA", "UA-SUTA", "UA-DSG-CTTA"]]
+    sp_counts = arms["static"]["test_metrics"]["stratum_speaker_counts"]
+    cl_counts = arms["static"]["test_metrics"]["stratum_clip_counts"]
+    for g in strata:
+        st_rows.append([
+            f"{g} ({sp_counts[g]}s / {cl_counts[g]}c)",
+            f"{arms['static']['test_metrics']['stratum_wers'][g]*100:.2f}%",
+            f"{arms['ungated_suta']['final_test']['stratum_wers'][g]*100:.2f}%",
+            f"{arms['ua_suta_nogate']['final_test']['stratum_wers'][g]*100:.2f}%",
+            f"{arms['ua_dsg_ctta']['final_test']['stratum_wers'][g]*100:.2f}%",
+        ])
+    t_st = Table(st_rows, colWidths=[2.2*inch, 1.0*inch, 1.05*inch, 1.05*inch, 1.15*inch])
+    t_st.setStyle(_table_style())
+    story.append(t_st)
+    story.append(Spacer(1, 8))
 
-    # --- 5. DSG Window-by-Window Audit ---
-    story.append(Paragraph("5. Disparity Safety Gate (DSG) Window-by-Window Audit (M=8, 99.375% UCB)", h1_style))
-    gate_data = [["Window", "Decision", "Cand WER", "Live WER", "Cand Disp.", "Event A", "Event B", "Event C", "Event D"]]
-    for wlog in dsg_sum["windows"]:
+    # 3. Speaker-Clustered Paired Confidence Intervals
+    story.append(Paragraph("3. Speaker-Clustered Paired 95% CIs on Unseen Held-Out Test", h1_style))
+    ci_rows = [["Contrast", "Delta WER (95% CI)", "p (worse)", "Delta Disparity (95% CI)", "Delta Worst Grp (95% CI)"]]
+    for cname, cdata in sr["heldout_test_contrasts"].items():
+        w = cdata["overall_wer_diff"]
+        d = cdata["disparity_diff"]
+        wg = cdata["worst_group_diff"]
+        ci_rows.append([
+            cname,
+            f"[{w['ci_low']*100:+.2f}, {w['ci_high']*100:+.2f}]%",
+            f"{w['p_one_sided_worse']:.3f}",
+            f"[{d['ci_low']*100:+.2f}, {d['ci_high']*100:+.2f}]%",
+            f"[{wg['ci_low']*100:+.2f}, {wg['ci_high']*100:+.2f}]%",
+        ])
+    t_ci = Table(ci_rows, colWidths=[1.75*inch, 1.4*inch, 0.7*inch, 1.35*inch, 1.35*inch])
+    t_ci.setStyle(_table_style())
+    story.append(t_ci)
+    story.append(Spacer(1, 8))
+
+    # 4. DSG Canary Window Log
+    story.append(Paragraph("4. UA-DSG-CTTA Window-by-Window Canary Gate & Rollback History", h1_style))
+    g_rows = [["Win", "Decision", "Cand WER", "Live WER", "Cand Disp", "LR", "Drift L2", "Rejection Reason"]]
+    for wlog in arms["ua_dsg_ctta"]["windows"]:
         g = wlog["gate_evaluation"]
-        gate_data.append([
+        reason = "; ".join(g["rejection_reasons"]) if g["rejection_reasons"] else "All checks passed"
+        g_rows.append([
             f"W{wlog['window']}",
             wlog["decision"],
             f"{g['wer_cand']*100:.2f}%",
             f"{g['wer_live']*100:.2f}%",
             f"{g['disparity_cand']*100:.2f}%",
-            "PASS" if g["pass_event_a"] else "FAIL",
-            "PASS" if g["pass_event_b"] else "FAIL",
-            "PASS" if g["pass_event_c"] else "FAIL",
-            "PASS" if g["pass_event_d"] else "FAIL",
+            f"{wlog['effective_lr']:.1e}",
+            f"{wlog['param_drift_l2']:.4f}",
+            reason[:48],
         ])
-    t_gate = Table(gate_data, colWidths=[0.6*inch, 1.35*inch, 0.78*inch, 0.78*inch, 0.82*inch, 0.65*inch, 0.65*inch, 0.65*inch, 0.65*inch])
-    t_gate.setStyle(_table_style())
-    story.append(t_gate)
-    story.append(Spacer(1, 10))
+    t_g = Table(g_rows, colWidths=[0.4*inch, 1.15*inch, 0.65*inch, 0.65*inch, 0.68*inch, 0.6*inch, 0.62*inch, 1.75*inch])
+    t_g.setStyle(_table_style())
+    story.append(t_g)
 
-    # --- 6. Conclusion ---
-    story.append(Paragraph("6. Summary &amp; Conclusion", h1_style))
-    story.append(Paragraph(
-        f"Across 2,000 speech clips (400 real-accent Sentinel clips with human transcripts, 1,600 unlabelled Stream clips across 4 windows), "
-        f"the Static Wav2Vec2-Base-960h model achieved <b>{st_m['overall_wer']*100:.2f}%</b> Sentinel WER with <b>{st_m['disparity']*100:.2f}%</b> "
-        f"cross-accent disparity. Ungated SUTA achieved <b>{su_m['overall_wer']*100:.2f}%</b> WER and "
-        f"<b>{su_m['disparity']*100:.2f}%</b> disparity with parameter drift <b>{suta_sum['windows'][-1]['param_drift_l2']:.4f}</b>. "
-        f"Our proposed UA-DSG-CTTA controller combined entropy-filtered adaptation and Static-KL preservation with multiplicity-adjusted "
-        f"(M=8, alpha=0.05, 99.375% UCB) paired bootstrap checks on the real-accent Sentinel Panel, accepting "
-        f"<b>{dsg_sum['accepted_windows']}/{dsg_sum['total_windows']}</b> updates and achieving "
-        f"<b>{ds_m['overall_wer']*100:.2f}%</b> WER with <b>{ds_m['disparity']*100:.2f}%</b> disparity "
-        f"and parameter drift <b>{dsg_sum['windows'][-1]['param_drift_l2']:.4f}</b>. "
-        f"In the evaluated 4-window configuration, UA-DSG-CTTA outperformed Static on both overall WER "
-        f"({(ds_m['overall_wer']-st_m['overall_wer'])*100:+.2f} pp) and cross-accent disparity "
-        f"({(ds_m['disparity']-st_m['disparity'])*100:+.2f} pp), achieved the lowest disparity across all three arms "
-        f"({(ds_m['disparity']-su_m['disparity'])*100:+.2f} pp vs. Ungated SUTA), and preserved CTC entropy and blank ratio "
-        f"with substantially lower parameter drift than Ungated SUTA, while Ungated SUTA obtained a slightly lower final "
-        f"pooled WER ({su_m['overall_wer']*100:.2f}% vs. {ds_m['overall_wer']*100:.2f}%).",
-        body_style,
-    ))
+    # Optional Acoustic Stress Summary
+    if suite.get("acoustic_stress"):
+        story.append(PageBreak())
+        story.append(Paragraph("5. Separate Acoustic Stress Stream Results (Unseen EDACC Held-Out Test)", h1_style))
+        s_arms = suite["acoustic_stress"]["arms"]
+        s_rows = [["Stress Phase / Window", "Ungated Test WER", "UA-SUTA Test WER", "UA-DSG Test WER", "DSG Decision"]]
+        for i in range(len(s_arms["ungated_suta"]["windows"])):
+            wu = s_arms["ungated_suta"]["windows"][i]
+            wa = s_arms["ua_suta_nogate"]["windows"][i]
+            wd = s_arms["ua_dsg_ctta"]["windows"][i]
+            s_rows.append([
+                f"W{wu['window']}",
+                f"{wu['test_metrics']['overall_wer']*100:.2f}%",
+                f"{wa['test_metrics']['overall_wer']*100:.2f}%",
+                f"{wd['test_metrics']['overall_wer']*100:.2f}%",
+                wd["decision"],
+            ])
+        t_s = Table(s_rows, colWidths=[1.3*inch, 1.25*inch, 1.25*inch, 1.25*inch, 1.4*inch])
+        t_s.setStyle(_table_style())
+        story.append(t_s)
+
+    for fig_name in ["fig_heldout_comparison.png", "fig_stress_trajectory.png"]:
+        fp = run_dir / fig_name
+        if fp.exists():
+            story.append(Spacer(1, 8))
+            story.append(Image(str(fp), width=6.6 * inch, height=2.9 * inch))
 
     doc.build(story)
     return output_pdf
+
+
+def plot_suite_figures(suite: dict[str, Any], run_dir: Path) -> None:
+    """Save held-out comparison and optional stress trajectory figures under run_dir."""
+    sns.set_theme(style="whitegrid")
+    sr = suite["seed_results"][0]
+    arms = sr["arms"]
+
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.8))
+    arm_order = [
+        ("static", "Static"),
+        ("ungated_suta", "Ungated SUTA"),
+        ("ua_suta_nogate", "UA-SUTA (No Gate)"),
+        ("ua_dsg_ctta", "UA-DSG-CTTA"),
+    ]
+    strata = sorted(arms["static"]["test_metrics"]["stratum_wers"].keys())
+    x = np.arange(len(strata))
+    width = 0.2
+    palette = ["#475569", "#D97706", "#2563EB", "#059669"]
+
+    for idx, (k, label) in enumerate(arm_order):
+        tm = arms[k]["test_metrics"] if k == "static" else arms[k]["final_test"]
+        vals = [tm["stratum_wers"][g] * 100.0 for g in strata]
+        axes[0].bar(x + (idx - 1.5) * width, vals, width, label=label, color=palette[idx])
+
+    axes[0].set_xticks(x)
+    axes[0].set_xticklabels(strata, rotation=15, ha="right")
+    axes[0].set_ylabel("Unseen Held-Out WER (%)")
+    axes[0].set_title("Per-Stratum WER on Unseen EDACC Held-Out Test")
+    axes[0].legend(fontsize=8)
+
+    labels = [lbl for _, lbl in arm_order]
+    overall = [
+        (arms[k]["test_metrics"] if k == "static" else arms[k]["final_test"])["overall_wer"] * 100.0
+        for k, _ in arm_order
+    ]
+    disp = [
+        (arms[k]["test_metrics"] if k == "static" else arms[k]["final_test"])["disparity"] * 100.0
+        for k, _ in arm_order
+    ]
+    x2 = np.arange(len(labels))
+    axes[1].bar(x2 - 0.18, overall, 0.35, label="Overall WER (%)", color="#1B365D")
+    axes[1].bar(x2 + 0.18, disp, 0.35, label="Disparity D (%)", color="#DC2626")
+    axes[1].set_xticks(x2)
+    axes[1].set_xticklabels(labels, rotation=12, ha="right")
+    axes[1].set_ylabel("Percentage (%)")
+    axes[1].set_title("Held-Out Overall WER vs. Cross-Accent Disparity")
+    axes[1].legend(fontsize=8)
+    plt.tight_layout()
+    fig.savefig(run_dir / "fig_heldout_comparison.png", dpi=200, bbox_inches="tight")
+    plt.close(fig)
+
+    if suite.get("acoustic_stress"):
+        s_arms = suite["acoustic_stress"]["arms"]
+        st_wer = arms["static"]["test_metrics"]["overall_wer"] * 100.0
+        fig, axes = plt.subplots(1, 2, figsize=(13, 4.4))
+        w_labels = ["Init"] + [f"W{w['window']}" for w in s_arms["ungated_suta"]["windows"]]
+        for k, label, col, mk in [
+            ("ungated_suta", "Ungated SUTA", "#D97706", "o"),
+            ("ua_suta_nogate", "UA-SUTA (No Gate)", "#2563EB", "^"),
+            ("ua_dsg_ctta", "UA-DSG-CTTA", "#059669", "s"),
+        ]:
+            traj = [st_wer] + [w["test_metrics"]["overall_wer"] * 100.0 for w in s_arms[k]["windows"]]
+            drifts = [0.0] + [w["param_drift_l2"] for w in s_arms[k]["windows"]]
+            axes[0].plot(w_labels, traj, marker=mk, label=label, color=col, linewidth=2)
+            axes[1].plot(w_labels, drifts, marker=mk, label=label, color=col, linewidth=2)
+        axes[0].axhline(st_wer, linestyle="--", color="#475569", label="Static")
+        axes[0].set_title("Acoustic Stress Stream: Unseen Held-Out Test WER")
+        axes[0].set_ylabel("WER (%)")
+        axes[0].legend(fontsize=8)
+        axes[1].set_title("Acoustic Stress Stream: Parameter Drift (L2)")
+        axes[1].set_ylabel("||theta_live - theta_0||_2")
+        axes[1].legend(fontsize=8)
+        plt.tight_layout()
+        fig.savefig(run_dir / "fig_stress_trajectory.png", dpi=200, bbox_inches="tight")
+        plt.close(fig)

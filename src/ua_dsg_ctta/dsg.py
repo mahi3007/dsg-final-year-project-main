@@ -1,56 +1,46 @@
-"""Disparity Safety Gate (DSG) statistical controller for UA-DSG-CTTA."""
+"""Speaker-clustered Disparity Safety Gate (DSG) for UA-DSG-CTTA."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 import pandas as pd
 
-from .metrics import compute_disparity, pooled_wer_from_counts
-
-
-STRATA_ORDER = ["Stratum_0", "Stratum_1", "Stratum_2", "Stratum_3", "Stratum_4"]
+from .metrics import paired_speaker_cluster_bootstrap, pooled_wer_from_counts
 
 
 @dataclass
 class DsgConfig:
     alpha: float = 0.05
-    num_hypotheses: int = 8  # Event A, Event B, 5x Event C, Event D
-    n_bootstrap: int = 1000
+    n_bootstrap: int = 2000
     seed: int = 42
-    # Gate margins on 99.375% one-sided simultaneous UCB (calibrated for N=400 Sentinel)
-    margin_vs_static: float = 0.012   # Event A: point <= 0 AND UCB(WER_cand - WER_static) <= 1.2%
-    margin_vs_live: float = 0.012     # Event B: point <= 0 AND UCB(WER_cand - WER_live) <= 1.2%
-    margin_stratum_reg: float = 0.030 # Event C: UCB(WER_cand_g - WER_live_g) <= 3.0%
-    margin_stratum_point: float = 0.005 # Event C point guard: no stratum regresses > 0.5% WER vs live or static
-    margin_disparity: float = 0.035   # Event D: point <= 0 AND UCB(D_cand - D_live) <= 3.5%
+    margin_vs_static: float = 0.015
+    margin_vs_live: float = 0.015
+    margin_stratum_reg: float = 0.035
+    margin_stratum_point: float = 0.006
+    margin_worst_point: float = 0.006
+    margin_best_point: float = 0.005
+    margin_disparity: float = 0.035
 
-    @property
-    def adjusted_alpha(self) -> float:
-        return self.alpha / self.num_hypotheses
+    def num_hypotheses(self, n_strata: int) -> int:
+        # Overall vs Static, Overall vs Live, n_strata vs Live, n_strata vs Static, Disparity vs Live
+        return 2 + (2 * n_strata) + 1
 
-    @property
-    def ucb_percentile(self) -> float:
-        return 100.0 * (1.0 - self.adjusted_alpha)
+    def adjusted_alpha(self, n_strata: int) -> float:
+        return self.alpha / float(self.num_hypotheses(n_strata))
+
+    def ucb_percentile(self, n_strata: int) -> float:
+        return 100.0 * (1.0 - self.adjusted_alpha(n_strata))
 
 
-def _stratum_wers_from_arrays(
-    subs: np.ndarray,
-    dels: np.ndarray,
-    ins: np.ndarray,
-    refs: np.ndarray,
-    strata_idx: np.ndarray,
-    n_strata: int,
-) -> np.ndarray:
-    wers = np.zeros(n_strata, dtype=np.float64)
-    errs = subs + dels + ins
-    for g in range(n_strata):
-        mask = strata_idx == g
-        ref_sum = refs[mask].sum()
-        wers[g] = (errs[mask].sum() / ref_sum) if ref_sum > 0 else np.nan
-    return wers
+def _stratum_wers_from_df(df: pd.DataFrame, strata: list[str]) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for g in strata:
+        gdf = df[df["stratum"] == g]
+        out[g] = float(pooled_wer_from_counts(gdf["subs"], gdf["dels"], gdf["ins"], gdf["ref_words"]))
+    return out
 
 
 def evaluate_dsg_gate(
@@ -60,123 +50,129 @@ def evaluate_dsg_gate(
     cfg: DsgConfig | None = None,
     strata: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Run paired stratified bootstrap DSG evaluation on the Sentinel Panel.
+    """Run paired speaker-cluster stratified bootstrap DSG evaluation on Canary Sentinel.
 
-    All three DataFrames must share identical `clip_id` and `stratum` rows
-    (sorted canonically by `clip_id` for deterministic bootstrap).
-    Required columns: clip_id, stratum, subs, dels, ins, ref_words.
+    All three DataFrames must contain ``clip_id``, ``speaker_id``, ``stratum``,
+    ``subs``, ``dels``, ``ins``, and ``ref_words`` with identical aligned rows.
     """
     if cfg is None:
         cfg = DsgConfig()
     if strata is None:
-        strata = sorted(static_df["stratum"].unique().tolist())
+        strata = sorted(static_df["stratum"].astype(str).unique().tolist())
 
-    # Canonical sort for deterministic paired bootstrap
     s_df = static_df.sort_values("clip_id").reset_index(drop=True)
     l_df = live_df.sort_values("clip_id").reset_index(drop=True)
     c_df = cand_df.sort_values("clip_id").reset_index(drop=True)
 
-    assert (s_df["clip_id"].values == l_df["clip_id"].values).all(), "Static/Live clip_id mismatch"
-    assert (s_df["clip_id"].values == c_df["clip_id"].values).all(), "Static/Cand clip_id mismatch"
+    boot = paired_speaker_cluster_bootstrap(
+        {"static": s_df, "live": l_df, "cand": c_df},
+        strata=strata,
+        n_bootstrap=cfg.n_bootstrap,
+        seed=cfg.seed,
+    )
 
-    stratum_to_idx = {g: i for i, g in enumerate(strata)}
-    strata_idx = s_df["stratum"].map(stratum_to_idx).to_numpy(dtype=np.int64)
     n_strata = len(strata)
-
-    s_subs, s_dels, s_ins, s_refs = (
-        s_df["subs"].to_numpy(dtype=np.float64),
-        s_df["dels"].to_numpy(dtype=np.float64),
-        s_df["ins"].to_numpy(dtype=np.float64),
-        s_df["ref_words"].to_numpy(dtype=np.float64),
-    )
-    l_subs, l_dels, l_ins, l_refs = (
-        l_df["subs"].to_numpy(dtype=np.float64),
-        l_df["dels"].to_numpy(dtype=np.float64),
-        l_df["ins"].to_numpy(dtype=np.float64),
-        l_df["ref_words"].to_numpy(dtype=np.float64),
-    )
-    c_subs, c_dels, c_ins, c_refs = (
-        c_df["subs"].to_numpy(dtype=np.float64),
-        c_df["dels"].to_numpy(dtype=np.float64),
-        c_df["ins"].to_numpy(dtype=np.float64),
-        c_df["ref_words"].to_numpy(dtype=np.float64),
-    )
+    pct = cfg.ucb_percentile(n_strata)
+    m_hyp = cfg.num_hypotheses(n_strata)
+    adj_alpha = cfg.adjusted_alpha(n_strata)
 
     # Point estimates
-    wer_static = pooled_wer_from_counts(s_subs, s_dels, s_ins, s_refs)
-    wer_live = pooled_wer_from_counts(l_subs, l_dels, l_ins, l_refs)
-    wer_cand = pooled_wer_from_counts(c_subs, c_dels, c_ins, c_refs)
+    wer_static = float(pooled_wer_from_counts(s_df["subs"], s_df["dels"], s_df["ins"], s_df["ref_words"]))
+    wer_live = float(pooled_wer_from_counts(l_df["subs"], l_df["dels"], l_df["ins"], l_df["ref_words"]))
+    wer_cand = float(pooled_wer_from_counts(c_df["subs"], c_df["dels"], c_df["ins"], c_df["ref_words"]))
 
-    s_g_wers = _stratum_wers_from_arrays(s_subs, s_dels, s_ins, s_refs, strata_idx, n_strata)
-    l_g_wers = _stratum_wers_from_arrays(l_subs, l_dels, l_ins, l_refs, strata_idx, n_strata)
-    c_g_wers = _stratum_wers_from_arrays(c_subs, c_dels, c_ins, c_refs, strata_idx, n_strata)
+    s_g = _stratum_wers_from_df(s_df, strata)
+    l_g = _stratum_wers_from_df(l_df, strata)
+    c_g = _stratum_wers_from_df(c_df, strata)
 
-    d_static = float(np.nanmax(s_g_wers) - np.nanmin(s_g_wers))
-    d_live = float(np.nanmax(l_g_wers) - np.nanmin(l_g_wers))
-    d_cand = float(np.nanmax(c_g_wers) - np.nanmin(c_g_wers))
+    worst_static_g = max(s_g, key=s_g.get)
+    best_static_g = min(s_g, key=s_g.get)
+    worst_live_g = max(l_g, key=l_g.get)
+    best_live_g = min(l_g, key=l_g.get)
+    worst_static, best_static = s_g[worst_static_g], s_g[best_static_g]
+    worst_live, best_live = l_g[worst_live_g], l_g[best_live_g]
+    worst_cand, best_cand = max(c_g.values()), min(c_g.values())
 
-    # Paired stratified bootstrap
-    rng = np.random.default_rng(cfg.seed)
-    stratum_positions = [np.where(strata_idx == g)[0] for g in range(n_strata)]
+    d_static = float(worst_static - best_static)
+    d_live = float(worst_live - best_live)
+    d_cand = float(worst_cand - best_cand)
 
-    boot_diff_a = np.zeros(cfg.n_bootstrap, dtype=np.float64)
-    boot_diff_b = np.zeros(cfg.n_bootstrap, dtype=np.float64)
-    boot_diff_c = np.zeros((cfg.n_bootstrap, n_strata), dtype=np.float64)
-    boot_diff_d = np.zeros(cfg.n_bootstrap, dtype=np.float64)
+    # Bootstrap UCBs from paired speaker-cluster replicates
+    diff_a = boot["boot_overall"]["cand"] - boot["boot_overall"]["static"]
+    diff_b = boot["boot_overall"]["cand"] - boot["boot_overall"]["live"]
+    diff_d = boot["boot_disparity"]["cand"] - boot["boot_disparity"]["live"]
 
-    s_err = s_subs + s_dels + s_ins
-    l_err = l_subs + l_dels + l_ins
-    c_err = c_subs + c_dels + c_ins
+    ucb_a = float(np.nanpercentile(diff_a, pct))
+    ucb_b = float(np.nanpercentile(diff_b, pct))
+    ucb_d = float(np.nanpercentile(diff_d, pct))
 
-    for b in range(cfg.n_bootstrap):
-        sampled_indices = []
-        for pos in stratum_positions:
-            if len(pos) > 0:
-                sampled_indices.append(rng.choice(pos, size=len(pos), replace=True))
-        idx = np.concatenate(sampled_indices)
+    ucb_c_live: dict[str, float] = {}
+    ucb_c_static: dict[str, float] = {}
+    point_c_live: dict[str, float] = {}
+    point_c_static: dict[str, float] = {}
 
-        b_s_wer = s_err[idx].sum() / max(1.0, s_refs[idx].sum())
-        b_l_wer = l_err[idx].sum() / max(1.0, l_refs[idx].sum())
-        b_c_wer = c_err[idx].sum() / max(1.0, c_refs[idx].sum())
-
-        boot_diff_a[b] = b_c_wer - b_s_wer
-        boot_diff_b[b] = b_c_wer - b_l_wer
-
-        b_l_g = _stratum_wers_from_arrays(l_subs[idx], l_dels[idx], l_ins[idx], l_refs[idx], strata_idx[idx], n_strata)
-        b_c_g = _stratum_wers_from_arrays(c_subs[idx], c_dels[idx], c_ins[idx], c_refs[idx], strata_idx[idx], n_strata)
-
-        boot_diff_c[b, :] = b_c_g - b_l_g
-        b_d_live = float(np.nanmax(b_l_g) - np.nanmin(b_l_g))
-        b_d_cand = float(np.nanmax(b_c_g) - np.nanmin(b_c_g))
-        boot_diff_d[b] = b_d_cand - b_d_live
-
-    pct = cfg.ucb_percentile
-    ucb_a = float(np.percentile(boot_diff_a, pct))
-    ucb_b = float(np.percentile(boot_diff_b, pct))
-    ucb_c = [float(np.percentile(boot_diff_c[:, g], pct)) for g in range(n_strata)]
-    ucb_d = float(np.percentile(boot_diff_d, pct))
+    for i, g in enumerate(strata):
+        point_c_live[g] = float(c_g[g] - l_g[g])
+        point_c_static[g] = float(c_g[g] - s_g[g])
+        d_cl = boot["boot_strata"]["cand"][:, i] - boot["boot_strata"]["live"][:, i]
+        d_cs = boot["boot_strata"]["cand"][:, i] - boot["boot_strata"]["static"][:, i]
+        ucb_c_live[g] = float(np.nanpercentile(d_cl, pct))
+        ucb_c_static[g] = float(np.nanpercentile(d_cs, pct))
 
     point_a = float(wer_cand - wer_static)
     point_b = float(wer_cand - wer_live)
-    point_c = [float(c_g_wers[g] - l_g_wers[g]) for g in range(n_strata)]
-    point_c_static = [float(c_g_wers[g] - s_g_wers[g]) for g in range(n_strata)]
     point_d = float(d_cand - d_live)
+    point_worst_live = float(max(worst_cand - worst_live, c_g[worst_live_g] - l_g[worst_live_g]))
+    point_worst_static = float(max(worst_cand - worst_static, c_g[worst_static_g] - s_g[worst_static_g]))
+    point_best_live = float(max(best_cand - best_live, c_g[best_live_g] - l_g[best_live_g]))
+    point_best_static = float(max(best_cand - best_static, c_g[best_static_g] - s_g[best_static_g]))
 
     pass_a = (point_a <= 0.0) and (ucb_a <= cfg.margin_vs_static)
     pass_b = (point_b <= 0.0) and (ucb_b <= cfg.margin_vs_live)
-    pass_c = all(
-        (p <= cfg.margin_stratum_point) and (ps <= cfg.margin_stratum_point) and (u <= cfg.margin_stratum_reg)
-        for p, ps, u in zip(point_c, point_c_static, ucb_c)
+    pass_c_live = all(
+        (point_c_live[g] <= cfg.margin_stratum_point) and (ucb_c_live[g] <= cfg.margin_stratum_reg)
+        for g in strata
     )
+    pass_c_static = all(
+        (point_c_static[g] <= cfg.margin_stratum_point) and (ucb_c_static[g] <= cfg.margin_stratum_reg)
+        for g in strata
+    )
+    pass_worst = (point_worst_live <= cfg.margin_worst_point) and (point_worst_static <= cfg.margin_worst_point)
+    pass_best = (point_best_live <= cfg.margin_best_point) and (point_best_static <= cfg.margin_best_point)
     pass_d = (point_d <= 0.0) and (ucb_d <= cfg.margin_disparity)
 
-    accepted = bool(pass_a and pass_b and pass_c and pass_d)
+    rejection_reasons: list[str] = []
+    if not pass_a:
+        rejection_reasons.append(f"EventA_overall_vs_static (pt={point_a:+.4f}, ucb={ucb_a:+.4f})")
+    if not pass_b:
+        rejection_reasons.append(f"EventB_overall_vs_live (pt={point_b:+.4f}, ucb={ucb_b:+.4f})")
+    if not pass_c_live:
+        bad = [g for g in strata if point_c_live[g] > cfg.margin_stratum_point or ucb_c_live[g] > cfg.margin_stratum_reg]
+        rejection_reasons.append(f"EventC_stratum_vs_live ({bad})")
+    if not pass_c_static:
+        bad = [g for g in strata if point_c_static[g] > cfg.margin_stratum_point or ucb_c_static[g] > cfg.margin_stratum_reg]
+        rejection_reasons.append(f"EventC_stratum_vs_static ({bad})")
+    if not pass_worst:
+        rejection_reasons.append(f"WorstGroup_regression (vs_live={point_worst_live:+.4f}, vs_static={point_worst_static:+.4f})")
+    if not pass_best:
+        rejection_reasons.append(f"BestGroup_degradation (vs_live={point_best_live:+.4f}, vs_static={point_best_static:+.4f})")
+    if not pass_d:
+        rejection_reasons.append(f"EventD_disparity_vs_live (pt={point_d:+.4f}, ucb={ucb_d:+.4f})")
+
+    accepted = len(rejection_reasons) == 0
 
     return {
-        "accepted": accepted,
-        "wer_static": float(wer_static),
-        "wer_live": float(wer_live),
-        "wer_cand": float(wer_cand),
+        "accepted": bool(accepted),
+        "rejection_reasons": rejection_reasons,
+        "wer_static": wer_static,
+        "wer_live": wer_live,
+        "wer_cand": wer_cand,
+        "worst_group_static": float(worst_static),
+        "worst_group_live": float(worst_live),
+        "worst_group_cand": float(worst_cand),
+        "best_group_static": float(best_static),
+        "best_group_live": float(best_live),
+        "best_group_cand": float(best_cand),
         "disparity_static": d_static,
         "disparity_live": d_live,
         "disparity_cand": d_cand,
@@ -187,15 +183,25 @@ def evaluate_dsg_gate(
         "ucb_diff_vs_live": ucb_b,
         "pass_event_b": bool(pass_b),
         "stratum_names": strata,
-        "stratum_wer_static": {strata[g]: float(s_g_wers[g]) for g in range(n_strata)},
-        "stratum_wer_live": {strata[g]: float(l_g_wers[g]) for g in range(n_strata)},
-        "stratum_wer_cand": {strata[g]: float(c_g_wers[g]) for g in range(n_strata)},
-        "stratum_point_diff_vs_live": {strata[g]: point_c[g] for g in range(n_strata)},
-        "stratum_ucb_diff_vs_live": {strata[g]: ucb_c[g] for g in range(n_strata)},
-        "pass_event_c": bool(pass_c),
+        "stratum_speaker_counts": boot["speaker_counts"],
+        "stratum_clip_counts": boot["clip_counts"],
+        "stratum_wer_static": s_g,
+        "stratum_wer_live": l_g,
+        "stratum_wer_cand": c_g,
+        "stratum_point_diff_vs_live": point_c_live,
+        "stratum_ucb_diff_vs_live": ucb_c_live,
+        "stratum_point_diff_vs_static": point_c_static,
+        "stratum_ucb_diff_vs_static": ucb_c_static,
+        "pass_event_c": bool(pass_c_live and pass_c_static),
+        "pass_event_c_live": bool(pass_c_live),
+        "pass_event_c_static": bool(pass_c_static),
+        "pass_worst_group": bool(pass_worst),
+        "pass_best_group": bool(pass_best),
         "point_diff_disparity": point_d,
         "ucb_diff_disparity": ucb_d,
         "pass_event_d": bool(pass_d),
+        "num_hypotheses": m_hyp,
         "ucb_percentile": pct,
-        "adjusted_alpha": cfg.adjusted_alpha,
+        "adjusted_alpha": adj_alpha,
+        "n_bootstrap": int(cfg.n_bootstrap),
     }
