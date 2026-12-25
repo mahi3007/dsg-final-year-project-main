@@ -18,19 +18,27 @@ from reportlab.platypus import Image, PageBreak, Paragraph, SimpleDocTemplate, S
 from .data import RESULTS_DIR
 
 
+def _fmt_p(p_val: float) -> str:
+    """Format one-sided bootstrap p-values cleanly without printing misleading exact zeros."""
+    return "<0.001" if float(p_val) < 0.001 else f"{float(p_val):.3f}"
+
+
 def _table_style() -> TableStyle:
     return TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1B365D")),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.whitesmoke),
         ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-        ("FONTSIZE", (0, 0), (-1, 0), 8.5),
-        ("BOTTOMPADDING", (0, 0), (-1, 0), 6),
-        ("TOPPADDING", (0, 0), (-1, 0), 6),
+        ("FONTSIZE", (0, 0), (-1, 0), 8.0),
+        ("BOTTOMPADDING", (0, 0), (-1, 0), 5),
+        ("TOPPADDING", (0, 0), (-1, 0), 5),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
         ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#F8FAFC")),
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F1F5F9")]),
         ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
-        ("FONTSIZE", (0, 1), (-1, -1), 8),
+        ("FONTSIZE", (0, 1), (-1, -1), 7.8),
         ("TOPPADDING", (0, 1), (-1, -1), 4),
         ("BOTTOMPADDING", (0, 1), (-1, -1), 4),
     ])
@@ -52,16 +60,17 @@ def generate_run_results_pdf(
     doc = SimpleDocTemplate(
         str(output_pdf),
         pagesize=A4,
-        rightMargin=0.55 * inch,
-        leftMargin=0.55 * inch,
-        topMargin=0.55 * inch,
-        bottomMargin=0.55 * inch,
+        rightMargin=0.45 * inch,
+        leftMargin=0.45 * inch,
+        topMargin=0.50 * inch,
+        bottomMargin=0.50 * inch,
     )
     styles = getSampleStyleSheet()
-    title_style = ParagraphStyle("T", parent=styles["Title"], fontSize=15, leading=19, textColor=colors.HexColor("#1B365D"), spaceAfter=8)
-    h1_style = ParagraphStyle("H1", parent=styles["Heading1"], fontSize=12, leading=15, textColor=colors.HexColor("#1B365D"), spaceBefore=10, spaceAfter=5)
-    body_style = ParagraphStyle("B", parent=styles["Normal"], fontSize=9, leading=13, spaceAfter=5)
-    note_style = ParagraphStyle("N", parent=styles["Normal"], fontSize=8.5, leading=11.5, textColor=colors.HexColor("#334155"), backColor=colors.HexColor("#F1F5F9"), borderPadding=6, spaceAfter=6)
+    title_style = ParagraphStyle("T", parent=styles["Title"], fontSize=14.5, leading=18, textColor=colors.HexColor("#1B365D"), spaceAfter=6)
+    h1_style = ParagraphStyle("H1", parent=styles["Heading1"], fontSize=11.5, leading=14, textColor=colors.HexColor("#1B365D"), spaceBefore=9, spaceAfter=4)
+    body_style = ParagraphStyle("B", parent=styles["Normal"], fontSize=8.8, leading=12.5, spaceAfter=4)
+    note_style = ParagraphStyle("N", parent=styles["Normal"], fontSize=8.2, leading=11, textColor=colors.HexColor("#334155"), backColor=colors.HexColor("#F1F5F9"), borderPadding=5, spaceAfter=5)
+    cell_left_style = ParagraphStyle("CL", parent=styles["Normal"], fontSize=7.4, leading=9.4, alignment=0)
 
     story: list[Any] = []
     inv = suite["edacc_inventory"]
@@ -100,33 +109,35 @@ def generate_run_results_pdf(
             f"{drift:.4f}",
             f"{rt:.1f}s",
         ])
-    t = Table(comp_rows, colWidths=[1.4*inch, 0.72*inch, 0.75*inch, 0.75*inch, 0.75*inch, 0.75*inch, 0.68*inch, 0.65*inch])
+    t = Table(comp_rows, colWidths=[1.55*inch, 0.78*inch, 0.80*inch, 0.80*inch, 0.82*inch, 0.82*inch, 0.74*inch, 0.76*inch])
     t.setStyle(_table_style())
     story.append(t)
     story.append(Spacer(1, 8))
 
     # 2. Per-Stratum Breakdown on Held-Out Test
-    story.append(Paragraph("2. Per-Accent Stratum WER on Unseen Held-Out Test", h1_style))
+    story.append(Paragraph("2. Per-Stratum WER Across Linguistically Annotated EDACC Strata", h1_style))
     story.append(Paragraph(
-        "Note: The four EDACC strata are broad analytical groupings aggregating distinct linguist-annotated accents rather than single homogeneous accents.",
+        "Note: The four EDACC strata are broad linguistically annotated analytical groupings aggregating distinct accent labels rather than single homogeneous accents.",
         note_style,
     ))
     strata = sorted(arms["static"]["test_metrics"]["stratum_wers"].keys())
-    st_rows = [["Accent Stratum (Spk / Clips)", "Static", "Ungated SUTA", "UA-SUTA", "UA-DSG-CTTA"]]
+    st_rows = [["Linguistically Annotated Stratum (Conv / Spk / Clips)", "Static", "Ungated SUTA", "UA-SUTA", "UA-DSG-CTTA"]]
     sp_counts = arms["static"]["test_metrics"]["stratum_speaker_counts"]
     cl_counts = arms["static"]["test_metrics"]["stratum_clip_counts"]
     conv_counts = arms["static"]["test_metrics"].get("stratum_conversation_counts", {})
     for g in strata:
         unit_desc = f"{conv_counts[g]}d / {sp_counts[g]}s / {cl_counts[g]}c" if conv_counts else f"{sp_counts[g]}s / {cl_counts[g]}c"
         st_rows.append([
-            f"{g} ({unit_desc})",
+            Paragraph(f"{g} ({unit_desc})", cell_left_style),
             f"{arms['static']['test_metrics']['stratum_wers'][g]*100:.2f}%",
             f"{arms['ungated_suta']['final_test']['stratum_wers'][g]*100:.2f}%",
             f"{arms['ua_suta_nogate']['final_test']['stratum_wers'][g]*100:.2f}%",
             f"{arms['ua_dsg_ctta']['final_test']['stratum_wers'][g]*100:.2f}%",
         ])
-    t_st = Table(st_rows, colWidths=[2.3*inch, 0.98*inch, 1.02*inch, 1.02*inch, 1.13*inch])
-    t_st.setStyle(_table_style())
+    t_st = Table(st_rows, colWidths=[2.85*inch, 0.98*inch, 1.08*inch, 1.02*inch, 1.14*inch])
+    st_style = _table_style()
+    st_style.add("ALIGN", (0, 1), (0, -1), "LEFT")
+    t_st.setStyle(st_style)
     story.append(t_st)
     story.append(Spacer(1, 8))
 
@@ -139,15 +150,17 @@ def generate_run_results_pdf(
             wg = cdata["worst_group_diff"]
             bg = cdata["best_group_diff"]
             ci_rows.append([
-                cname,
+                Paragraph(cname, cell_left_style),
                 f"[{w['ci_low']*100:+.2f}, {w['ci_high']*100:+.2f}]%",
-                f"{w['p_one_sided_worse']:.3f}",
+                _fmt_p(w["p_one_sided_worse"]),
                 f"[{d['ci_low']*100:+.2f}, {d['ci_high']*100:+.2f}]%",
                 f"[{wg['ci_low']*100:+.2f}, {wg['ci_high']*100:+.2f}]%",
                 f"[{bg['ci_low']*100:+.2f}, {bg['ci_high']*100:+.2f}]%",
             ])
-        t_ci = Table(ci_rows, colWidths=[1.48*inch, 1.12*inch, 0.56*inch, 1.12*inch, 1.08*inch, 1.08*inch])
-        t_ci.setStyle(_table_style())
+        t_ci = Table(ci_rows, colWidths=[1.77*inch, 1.16*inch, 0.62*inch, 1.18*inch, 1.17*inch, 1.17*inch])
+        ci_style = _table_style()
+        ci_style.add("ALIGN", (0, 1), (0, -1), "LEFT")
+        t_ci.setStyle(ci_style)
         story.append(t_ci)
         story.append(Spacer(1, 8))
 
@@ -166,6 +179,7 @@ def generate_run_results_pdf(
         )
 
     if suite.get("multi_seed_aggregate") and suite["multi_seed_aggregate"].get("n_seeds", 1) > 1:
+        story.append(PageBreak())
         ms = suite["multi_seed_aggregate"]
         story.append(Paragraph(f"3c. Multi-Seed Summary ({ms['n_seeds']} Stream Seeds: {ms['stream_seeds']})", h1_style))
         ms_rows = [["Arm", "WER Mean +/- Std", "Min..Max WER", "Disp Mean +/- Std", "Worst Mean", "Best Mean"]]
@@ -179,7 +193,7 @@ def generate_run_results_pdf(
                 f"{st['worst_group_mean']*100:.2f}%",
                 f"{st['best_group_mean']*100:.2f}%",
             ])
-        t_ms = Table(ms_rows, colWidths=[1.35*inch, 1.25*inch, 1.15*inch, 1.2*inch, 0.75*inch, 0.75*inch])
+        t_ms = Table(ms_rows, colWidths=[1.45*inch, 1.35*inch, 1.25*inch, 1.32*inch, 0.85*inch, 0.85*inch])
         t_ms.setStyle(_table_style())
         story.append(t_ms)
         story.append(Spacer(1, 6))
@@ -189,7 +203,7 @@ def generate_run_results_pdf(
         )
 
     # 4. DSG Canary Window Log
-    story.append(Paragraph("4. UA-DSG-CTTA Window-by-Window Canary Gate & Rollback History", h1_style))
+    story.append(Paragraph("4. UA-DSG-CTTA Window-by-Window Canary Gate & Rollback History (Seed 42)", h1_style))
     g_rows = [["Win", "Decision", "Cand WER", "Live WER", "Cand Disp", "LR", "Drift L2", "Rejection Reason"]]
     for wlog in arms["ua_dsg_ctta"]["windows"]:
         g = wlog["gate_evaluation"]
@@ -202,10 +216,12 @@ def generate_run_results_pdf(
             f"{g['disparity_cand']*100:.2f}%",
             f"{wlog['effective_lr']:.1e}",
             f"{wlog['param_drift_l2']:.4f}",
-            reason[:48],
+            Paragraph(reason, cell_left_style),
         ])
-    t_g = Table(g_rows, colWidths=[0.4*inch, 1.15*inch, 0.65*inch, 0.65*inch, 0.68*inch, 0.6*inch, 0.62*inch, 1.75*inch])
-    t_g.setStyle(_table_style())
+    t_g = Table(g_rows, colWidths=[0.38*inch, 1.12*inch, 0.62*inch, 0.62*inch, 0.64*inch, 0.56*inch, 0.62*inch, 2.51*inch])
+    g_style = _table_style()
+    g_style.add("ALIGN", (7, 1), (7, -1), "LEFT")
+    t_g.setStyle(g_style)
     story.append(t_g)
 
     # Optional Acoustic Stress Summary
@@ -225,9 +241,48 @@ def generate_run_results_pdf(
                 f"{wd['test_metrics']['overall_wer']*100:.2f}%",
                 wd["decision"],
             ])
-        t_s = Table(s_rows, colWidths=[1.3*inch, 1.25*inch, 1.25*inch, 1.25*inch, 1.4*inch])
+        t_s = Table(s_rows, colWidths=[1.42*inch, 1.38*inch, 1.38*inch, 1.38*inch, 1.51*inch])
         t_s.setStyle(_table_style())
         story.append(t_s)
+
+    # Optional Supplementary Cross-Corpus Results (Reported Separately, Never Pooled)
+    if suite.get("supplementary_westbrook_by_corpus") or suite.get("supplementary_english_dialects"):
+        story.append(Paragraph("6. Supplementary Cross-Corpus Evaluations (Reported Separately, Zero Pooling)", h1_style))
+        supp_rows = [["Source Corpus / Split", "Sub-Group / Stratum", "Speakers", "Clips", "Static WER", "Blank Ratio"]]
+        if suite.get("supplementary_westbrook_by_corpus"):
+            for cname, cdata in sorted(suite["supplementary_westbrook_by_corpus"].items()):
+                supp_rows.append([
+                    Paragraph("westbrook/English_Accent_DataSet", cell_left_style),
+                    cname,
+                    str(cdata["stratum_speaker_counts"].get(cname, 0)),
+                    str(cdata["stratum_clip_counts"].get(cname, 0)),
+                    f"{cdata['overall_wer']*100:.2f}%",
+                    f"{cdata['mean_blank_ratio']*100:.2f}%",
+                ])
+        if suite.get("supplementary_english_dialects"):
+            ed = suite["supplementary_english_dialects"]
+            for sname in sorted(ed["stratum_wers"].keys()):
+                supp_rows.append([
+                    Paragraph("ylacombe/english_dialects", cell_left_style),
+                    sname,
+                    str(ed["stratum_speaker_counts"].get(sname, 0)),
+                    str(ed["stratum_clip_counts"].get(sname, 0)),
+                    f"{ed['stratum_wers'][sname]*100:.2f}%",
+                    "-",
+                ])
+            supp_rows.append([
+                Paragraph("ylacombe/english_dialects", cell_left_style),
+                "Pooled Overall",
+                str(sum(ed["stratum_speaker_counts"].values())),
+                str(sum(ed["stratum_clip_counts"].values())),
+                f"{ed['overall_wer']*100:.2f}%",
+                f"{ed['mean_blank_ratio']*100:.2f}%",
+            ])
+        t_supp = Table(supp_rows, colWidths=[2.10*inch, 1.45*inch, 0.80*inch, 0.72*inch, 1.00*inch, 1.00*inch])
+        supp_style = _table_style()
+        supp_style.add("ALIGN", (0, 1), (0, -1), "LEFT")
+        t_supp.setStyle(supp_style)
+        story.append(t_supp)
 
     for fig_name in ["fig_heldout_comparison.png", "fig_stress_trajectory.png"]:
         fp = run_dir / fig_name
