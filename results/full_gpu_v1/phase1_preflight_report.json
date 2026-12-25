@@ -1,0 +1,356 @@
+{
+  "status": "PHASE_1_PASSED",
+  "gpu_name": "Tesla T4",
+  "gpu_count": 2,
+  "model_id": "facebook/wav2vec2-base-960h",
+  "model_commit": "unknown",
+  "cv27_total_mp3": 18975,
+  "cv27_unexposed_available": 17375,
+  "eligible_edacc_conversations": 41,
+  "eligible_edacc_clips": 9106,
+  "canary": {
+    "clips": 775,
+    "speakers": 40,
+    "conversations": 20,
+    "by_stratum": {
+      "ExpandingCircle_L2": {
+        "clips": 192,
+        "speakers": 20,
+        "conversations": 13
+      },
+      "OuterCircle_English": {
+        "clips": 194,
+        "speakers": 9,
+        "conversations": 5
+      },
+      "UK_British_Isles": {
+        "clips": 188,
+        "speakers": 5,
+        "conversations": 5
+      },
+      "US_Mainstream": {
+        "clips": 201,
+        "speakers": 6,
+        "conversations": 6
+      }
+    },
+    "by_raw_accent": {
+      "Brazilian": {
+        "clips": 10,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Bulgarian": {
+        "clips": 17,
+        "speakers": 3,
+        "conversations": 2
+      },
+      "Chinese": {
+        "clips": 33,
+        "speakers": 3,
+        "conversations": 2
+      },
+      "Eastern European": {
+        "clips": 12,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "European": {
+        "clips": 6,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "German": {
+        "clips": 10,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Ghanain English": {
+        "clips": 15,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Indian English": {
+        "clips": 31,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Indonesian English": {
+        "clips": 23,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Italian": {
+        "clips": 34,
+        "speakers": 3,
+        "conversations": 2
+      },
+      "Jamaican English": {
+        "clips": 51,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Latin": {
+        "clips": 14,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Mainstream US English": {
+        "clips": 201,
+        "speakers": 6,
+        "conversations": 6
+      },
+      "Nigerian English": {
+        "clips": 97,
+        "speakers": 5,
+        "conversations": 3
+      },
+      "Southern British English": {
+        "clips": 188,
+        "speakers": 5,
+        "conversations": 5
+      },
+      "Spanish": {
+        "clips": 19,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Vietnamese": {
+        "clips": 14,
+        "speakers": 2,
+        "conversations": 1
+      }
+    }
+  },
+  "test_heldout": {
+    "clips": 944,
+    "speakers": 42,
+    "conversations": 21,
+    "by_stratum": {
+      "ExpandingCircle_L2": {
+        "clips": 226,
+        "speakers": 20,
+        "conversations": 12
+      },
+      "OuterCircle_English": {
+        "clips": 255,
+        "speakers": 9,
+        "conversations": 5
+      },
+      "UK_British_Isles": {
+        "clips": 240,
+        "speakers": 5,
+        "conversations": 4
+      },
+      "US_Mainstream": {
+        "clips": 223,
+        "speakers": 8,
+        "conversations": 7
+      }
+    },
+    "by_raw_accent": {
+      "Catalan": {
+        "clips": 9,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Chinese": {
+        "clips": 13,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Dutch": {
+        "clips": 13,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Eastern European": {
+        "clips": 30,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Egyptian": {
+        "clips": 20,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "European": {
+        "clips": 13,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "French": {
+        "clips": 15,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Indian English": {
+        "clips": 3,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Indonesian": {
+        "clips": 11,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Israeli": {
+        "clips": 14,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Italian": {
+        "clips": 9,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Jamaican English": {
+        "clips": 114,
+        "speakers": 4,
+        "conversations": 2
+      },
+      "Japanese": {
+        "clips": 10,
+        "speakers": 1,
+        "conversations": 1
+      },
+      "Kenyan English": {
+        "clips": 72,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Lithuanian": {
+        "clips": 23,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Mainstream US English": {
+        "clips": 223,
+        "speakers": 8,
+        "conversations": 7
+      },
+      "Scottish English": {
+        "clips": 104,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "South African English": {
+        "clips": 66,
+        "speakers": 2,
+        "conversations": 1
+      },
+      "Southern British English": {
+        "clips": 136,
+        "speakers": 3,
+        "conversations": 3
+      },
+      "Vietnamese": {
+        "clips": 46,
+        "speakers": 4,
+        "conversations": 2
+      }
+    }
+  },
+  "stress_clips_total": 720,
+  "stream_checks": {
+    "42": {
+      "meta": {
+        "source": "local_cv27_cohort3_unexposed",
+        "parity_status": "exact_cv27_unexposed",
+        "stream_seed": 42,
+        "available_unexposed_pool": 17375,
+        "selected_stream_clips": 3200,
+        "excluded_exposed_clip_count": 1600,
+        "n_windows": 8,
+        "clips_per_window": 400,
+        "excluded_during_scan": {
+          "duration_out_of_range": 17
+        },
+        "metadata_limitation": "Exact unexposed Common Voice 27 cohort3 audio pool resolved; strictly excluded all 1600 exposed stream clip_ids from artifacts/manifest_2000.csv."
+      },
+      "disjoint_checks": {
+        "sentinel_vs_test_clip_overlap": 0,
+        "sentinel_vs_test_speaker_overlap": 0,
+        "sentinel_vs_test_conv_overlap": 0,
+        "sentinel_vs_exposed_speaker_overlap": 0,
+        "test_vs_exposed_speaker_overlap": 0,
+        "sentinel_vs_exposed_conv_overlap": 0,
+        "test_vs_exposed_conv_overlap": 0,
+        "stream_vs_exposed_clip_overlap": 0,
+        "stream_has_ref_column": 0,
+        "sentinel_empty_refs": 0,
+        "test_empty_refs": 0,
+        "sentinel_missing_conv_id": 0,
+        "test_missing_conv_id": 0,
+        "sentinel_missing_speaker_id": 0,
+        "test_missing_speaker_id": 0
+      }
+    },
+    "101": {
+      "meta": {
+        "source": "local_cv27_cohort3_unexposed",
+        "parity_status": "exact_cv27_unexposed",
+        "stream_seed": 101,
+        "available_unexposed_pool": 17375,
+        "selected_stream_clips": 3200,
+        "excluded_exposed_clip_count": 1600,
+        "n_windows": 8,
+        "clips_per_window": 400,
+        "excluded_during_scan": {
+          "duration_out_of_range": 20
+        },
+        "metadata_limitation": "Exact unexposed Common Voice 27 cohort3 audio pool resolved; strictly excluded all 1600 exposed stream clip_ids from artifacts/manifest_2000.csv."
+      },
+      "disjoint_checks": {
+        "sentinel_vs_test_clip_overlap": 0,
+        "sentinel_vs_test_speaker_overlap": 0,
+        "sentinel_vs_test_conv_overlap": 0,
+        "sentinel_vs_exposed_speaker_overlap": 0,
+        "test_vs_exposed_speaker_overlap": 0,
+        "sentinel_vs_exposed_conv_overlap": 0,
+        "test_vs_exposed_conv_overlap": 0,
+        "stream_vs_exposed_clip_overlap": 0,
+        "stream_has_ref_column": 0,
+        "sentinel_empty_refs": 0,
+        "test_empty_refs": 0,
+        "sentinel_missing_conv_id": 0,
+        "test_missing_conv_id": 0,
+        "sentinel_missing_speaker_id": 0,
+        "test_missing_speaker_id": 0
+      }
+    },
+    "202": {
+      "meta": {
+        "source": "local_cv27_cohort3_unexposed",
+        "parity_status": "exact_cv27_unexposed",
+        "stream_seed": 202,
+        "available_unexposed_pool": 17375,
+        "selected_stream_clips": 3200,
+        "excluded_exposed_clip_count": 1600,
+        "n_windows": 8,
+        "clips_per_window": 400,
+        "excluded_during_scan": {
+          "duration_out_of_range": 22
+        },
+        "metadata_limitation": "Exact unexposed Common Voice 27 cohort3 audio pool resolved; strictly excluded all 1600 exposed stream clip_ids from artifacts/manifest_2000.csv."
+      },
+      "disjoint_checks": {
+        "sentinel_vs_test_clip_overlap": 0,
+        "sentinel_vs_test_speaker_overlap": 0,
+        "sentinel_vs_test_conv_overlap": 0,
+        "sentinel_vs_exposed_speaker_overlap": 0,
+        "test_vs_exposed_speaker_overlap": 0,
+        "sentinel_vs_exposed_conv_overlap": 0,
+        "test_vs_exposed_conv_overlap": 0,
+        "stream_vs_exposed_clip_overlap": 0,
+        "stream_has_ref_column": 0,
+        "sentinel_empty_refs": 0,
+        "test_empty_refs": 0,
+        "sentinel_missing_conv_id": 0,
+        "test_missing_conv_id": 0,
+        "sentinel_missing_speaker_id": 0,
+        "test_missing_speaker_id": 0
+      }
+    }
+  }
+}

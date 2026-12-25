@@ -1,0 +1,14 @@
+{
+  "source": "local_cv27_cohort3_unexposed",
+  "parity_status": "exact_cv27_unexposed",
+  "stream_seed": 202,
+  "available_unexposed_pool": 17375,
+  "selected_stream_clips": 3200,
+  "excluded_exposed_clip_count": 1600,
+  "n_windows": 8,
+  "clips_per_window": 400,
+  "excluded_during_scan": {
+    "duration_out_of_range": 22
+  },
+  "metadata_limitation": "Exact unexposed Common Voice 27 cohort3 audio pool resolved; strictly excluded all 1600 exposed stream clip_ids from artifacts/manifest_2000.csv."
+}

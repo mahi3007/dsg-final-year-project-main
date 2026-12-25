@@ -1,0 +1,721 @@
+clip_id,stratum,split,window,duration_s,corpus_src,hyp,mean_entropy,blank_ratio,mean_max_prob
+stress_w1_ABA_arctic_a0001,W1_L2_Clean,stress_stream,1,3.4053,l2_arctic_clean,author of the danger friend pil seals et cetera,0.3013632893562317,0.6235294342041016,0.8947423696517944
+stress_w1_ABA_arctic_a0002,W1_L2_Clean,stress_stream,1,3.5527,l2_arctic_clean,not it is herd you a gay som hall a toit or,0.5295282006263733,0.6779661178588867,0.8238293528556824
+stress_w1_ABA_arctic_a0003,W1_L2_Clean,stress_stream,1,3.5422,l2_arctic_clean,for tetaunted upon that evening e two man shook hands,0.20664003491401672,0.5625,0.9235946536064148
+stress_w1_ABA_arctic_a0004,W1_L2_Clean,stress_stream,1,2.7106,l2_arctic_clean,more but im i to see you again till,0.24343052506446838,0.5703703761100769,0.9166968464851379
+stress_w1_ABA_arctic_a0005,W1_L2_Clean,stress_stream,1,1.3633,l2_arctic_clean,will we ever forhead,0.30177778005599976,0.6567164063453674,0.9074972867965698
+stress_w1_ABA_arctic_a0006,W1_L2_Clean,stress_stream,1,3.2159,l2_arctic_clean,god bless em i ho hoans kan an for ever,0.3181825578212738,0.6937500238418579,0.8842703700065613
+stress_w1_ABA_arctic_a0007,W1_L2_Clean,stress_stream,1,3.1843,l2_arctic_clean,and you alway come to see it in a superlative degree,0.2175346165895462,0.544303834438324,0.9267420172691345
+stress_w1_ABA_arctic_a0008,W1_L2_Clean,stress_stream,1,2.3106,l2_arctic_clean,ere to a letter cane us in time,0.2815348505973816,0.6434782147407532,0.908351719379425
+stress_w1_ABA_arctic_a0009,W1_L2_Clean,stress_stream,1,3.3737,l2_arctic_clean,he turns sharply and vished ersan cross the table,0.23821669816970825,0.613095223903656,0.914512574672699
+stress_w1_ABA_arctic_a0010,W1_L2_Clean,stress_stream,1,3.5001,l2_arctic_clean,and paying a simgle hand in a ossile losing am,0.30875059962272644,0.6379310488700867,0.8997999429702759
+stress_w1_ASI_arctic_a0001,W1_L2_Clean,stress_stream,1,3.2351,l2_arctic_clean,arter of the danger trail philip steals exetra,0.18717269599437714,0.6024844646453857,0.9233971238136292
+stress_w1_ASI_arctic_a0002,W1_L2_Clean,stress_stream,1,3.8451,l2_arctic_clean,not at this particular cas tom apolosize at witmore,0.1432221233844757,0.6510416865348816,0.9415324926376343
+stress_w1_ASI_arctic_a0003,W1_L2_Clean,stress_stream,1,3.5651,l2_arctic_clean,for the twentieth time that evening the two men shook hands,0.07534758746623993,0.5056179761886597,0.9674680233001709
+stress_w1_ASI_arctic_a0004,W1_L2_Clean,stress_stream,1,2.825,l2_arctic_clean,lord but iam glad to see you again pil,0.09199235588312149,0.609929084777832,0.9629308581352234
+stress_w1_ASI_arctic_a0005,W1_L2_Clean,stress_stream,1,1.835,l2_arctic_clean,will we ever forget it,0.07707943767309189,0.6813187003135681,0.9714776873588562
+stress_w1_ASI_arctic_a0006,W1_L2_Clean,stress_stream,1,3.7451,l2_arctic_clean,god bless them i hope i'll go on seeing them forever,0.07982499897480011,0.5614973306655884,0.9664673209190369
+stress_w1_ASI_arctic_a0007,W1_L2_Clean,stress_stream,1,3.125,l2_arctic_clean,and you always want to see it in the suparletu degri,0.17172963917255402,0.5192307829856873,0.9405425786972046
+stress_w1_ASI_arctic_a0008,W1_L2_Clean,stress_stream,1,2.5851,l2_arctic_clean,gad you ware litter came just in time,0.1896209567785263,0.6124030947685242,0.9312736988067627
+stress_w1_ASI_arctic_a0009,W1_L2_Clean,stress_stream,1,3.5451,l2_arctic_clean,he turned sharply and facer grexon across the table,0.09902609139680862,0.5819209218025208,0.9635130763053894
+stress_w1_ASI_arctic_a0010,W1_L2_Clean,stress_stream,1,3.4551,l2_arctic_clean,i'm playing a single hand in what looks like a losing game,0.05723561719059944,0.49418604373931885,0.9779695272445679
+stress_w1_BJM_arctic_a0001,W1_L2_Clean,stress_stream,1,3.5164,l2_arctic_clean,ill turny ase head fou sea i,0.47625377774238586,0.8057142496109009,0.847562313079834
+stress_w1_BJM_arctic_a0002,W1_L2_Clean,stress_stream,1,4.1794,l2_arctic_clean,marker is wiin a gase how oseyes ew for,0.3756920099258423,0.754807710647583,0.8846069574356079
+stress_w1_BJM_arctic_a0003,W1_L2_Clean,stress_stream,1,3.8751,l2_arctic_clean,from teper hind at herning the rumage o paris,0.4280829131603241,0.7150259017944336,0.862863302230835
+stress_w1_BJM_arctic_a0004,W1_L2_Clean,stress_stream,1,3.0706,l2_arctic_clean,lord an majesty you a inkin,0.30343836545944214,0.7712418437004089,0.8995869159698486
+stress_w1_BJM_arctic_a0005,W1_L2_Clean,stress_stream,1,1.9946,l2_arctic_clean,meleder us onis,0.48319122195243835,0.8282828330993652,0.8472695350646973
+stress_w1_BJM_arctic_a0006,W1_L2_Clean,stress_stream,1,4.0708,l2_arctic_clean,gardeners hen i whop are you on seen them fairlar,0.29417625069618225,0.6995073556900024,0.8977521061897278
+stress_w1_BJM_arctic_a0007,W1_L2_Clean,stress_stream,1,3.3967,l2_arctic_clean,ad you on this work se his avoedmely,0.5501512885093689,0.7455621361732483,0.8231280446052551
+stress_w1_BJM_arctic_a0008,W1_L2_Clean,stress_stream,1,2.8099,l2_arctic_clean,gain youier came just in time,0.31098034977912903,0.6857143044471741,0.9011737704277039
+stress_w1_BJM_arctic_a0009,W1_L2_Clean,stress_stream,1,3.8533,l2_arctic_clean,he don't shop ye ar face gratson acozahi,0.3559834361076355,0.734375,0.8830074071884155
+stress_w1_BJM_arctic_a0010,W1_L2_Clean,stress_stream,1,3.7555,l2_arctic_clean,i ben e singe hand in morgusiru losing in,0.5062108039855957,0.7486631274223328,0.843396782875061
+stress_w1_BVT_arctic_a0001,W1_L2_Clean,stress_stream,1,3.6762,l2_arctic_clean,author of the dangery tril fillof seals et cetera,0.24379704892635345,0.6010928750038147,0.9143539667129517
+stress_w1_BVT_arctic_a0002,W1_L2_Clean,stress_stream,1,3.8353,l2_arctic_clean,and not at discrict newan a song a holidas foritmore,0.5302969217300415,0.6701570749282837,0.82719886302948
+stress_w1_BVT_arctic_a0003,W1_L2_Clean,stress_stream,1,3.8239,l2_arctic_clean,but the twentieth time that evening two men shook hands,0.15744268894195557,0.5315789580345154,0.9475215077400208
+stress_w1_BVT_arctic_a0004,W1_L2_Clean,stress_stream,1,2.9262,l2_arctic_clean,lord but i am glad to see you again fell,0.08450441062450409,0.5273972749710083,0.9752495288848877
+stress_w1_BVT_arctic_a0005,W1_L2_Clean,stress_stream,1,1.4717,l2_arctic_clean,will we have her forhead,0.2688618302345276,0.6164383292198181,0.9053533673286438
+stress_w1_BVT_arctic_a0006,W1_L2_Clean,stress_stream,1,3.4717,l2_arctic_clean,god osem i hooll go on kingan forever,0.2773963510990143,0.6878612637519836,0.8979911208152771
+stress_w1_BVT_arctic_a0007,W1_L2_Clean,stress_stream,1,3.4376,l2_arctic_clean,and you all way ond to see it in superliten degry,0.3311629891395569,0.584795355796814,0.8900909423828125
+stress_w1_BVT_arctic_a0008,W1_L2_Clean,stress_stream,1,2.4944,l2_arctic_clean,and youl letter came just in time,0.23212194442749023,0.6854838728904724,0.9234685897827148
+stress_w1_BVT_arctic_a0009,W1_L2_Clean,stress_stream,1,3.6421,l2_arctic_clean,he turned sharply and mazed frencs and oss the table,0.1637323945760727,0.6464088559150696,0.9452629089355469
+stress_w1_BVT_arctic_a0010,W1_L2_Clean,stress_stream,1,3.7785,l2_arctic_clean,i pay a single hand in wat mos ide losing aim,0.28982430696487427,0.6595744490623474,0.9003175497055054
+stress_w1_BWC_arctic_a0001,W1_L2_Clean,stress_stream,1,3.5945,l2_arctic_clean,author of an angia trail fill of seals et cetera,0.25686901807785034,0.597765326499939,0.9035659432411194
+stress_w1_BWC_arctic_a0002,W1_L2_Clean,stress_stream,1,3.7501,l2_arctic_clean,not his particular ay tom aholidi drew it more,0.3496362566947937,0.6363636255264282,0.8816232085227966
+stress_w1_BWC_arctic_a0003,W1_L2_Clean,stress_stream,1,3.7389,l2_arctic_clean,but at tonti a ter evening the two men shook hands,0.25177204608917236,0.5860214829444885,0.9164775609970093
+stress_w1_BWC_arctic_a0004,W1_L2_Clean,stress_stream,1,2.8612,l2_arctic_clean,ord but i'm glad to see you again fell,0.22839269042015076,0.5281689763069153,0.9310998916625977
+stress_w1_BWC_arctic_a0005,W1_L2_Clean,stress_stream,1,1.4389,l2_arctic_clean,wlowe novher for head,0.41008156538009644,0.6338028311729431,0.8568049073219299
+stress_w1_BWC_arctic_a0006,W1_L2_Clean,stress_stream,1,3.3945,l2_arctic_clean,god bloss him ive all go on seeing than forever,0.250985711812973,0.6094674468040466,0.9017086625099182
+stress_w1_BWC_arctic_a0007,W1_L2_Clean,stress_stream,1,3.3612,l2_arctic_clean,and you only come to see it in a superlitave degree,0.25505584478378296,0.57485032081604,0.9108685851097107
+stress_w1_BWC_arctic_a0008,W1_L2_Clean,stress_stream,1,2.4389,l2_arctic_clean,en your letter came just in time,0.14252887666225433,0.586776852607727,0.9539258480072021
+stress_w1_BWC_arctic_a0009,W1_L2_Clean,stress_stream,1,3.5611,l2_arctic_clean,he turned sharply and made frangs and across the table,0.14299029111862183,0.5593220591545105,0.9475473761558533
+stress_w1_BWC_arctic_a0010,W1_L2_Clean,stress_stream,1,3.6945,l2_arctic_clean,i buying a single hand in what looks like a losing aim,0.15170854330062866,0.5597826242446899,0.9494786858558655
+stress_w1_DTW_arctic_a0001,W1_L2_Clean,stress_stream,1,3.3764,l2_arctic_clean,athor theagorcal full of seal said sara,0.41004857420921326,0.6785714626312256,0.8605210781097412
+stress_w1_DTW_arctic_a0002,W1_L2_Clean,stress_stream,1,3.8371,l2_arctic_clean,not his particular caste tom a as re more,0.33518895506858826,0.6701570749282837,0.8922837972640991
+stress_w1_DTW_arctic_a0003,W1_L2_Clean,stress_stream,1,3.6461,l2_arctic_clean,for the trier time f that evening te de mar shook hairs,0.3365432918071747,0.5879120826721191,0.8850220441818237
+stress_w1_DTW_arctic_a0004,W1_L2_Clean,stress_stream,1,2.5225,l2_arctic_clean,murd wet i'm glad to see you again tho,0.29133957624435425,0.5040000081062317,0.9051151871681213
+stress_w1_DTW_arctic_a0005,W1_L2_Clean,stress_stream,1,1.5899,l2_arctic_clean,o er oftrar,0.5503479838371277,0.8354430794715881,0.8270822763442993
+stress_w1_DTW_arctic_a0006,W1_L2_Clean,stress_stream,1,3.2641,l2_arctic_clean,god bless him i hope ill go as seen them for ever,0.297200471162796,0.5617284178733826,0.8921687602996826
+stress_w1_DTW_arctic_a0007,W1_L2_Clean,stress_stream,1,3.2191,l2_arctic_clean,and you always haught a sea as sperleo tury,0.4307030737400055,0.59375,0.8428679704666138
+stress_w1_DTW_arctic_a0008,W1_L2_Clean,stress_stream,1,2.5899,l2_arctic_clean,add your letter hin yes and time,0.20777298510074615,0.6356589198112488,0.9319911003112793
+stress_w1_DTW_arctic_a0009,W1_L2_Clean,stress_stream,1,3.4663,l2_arctic_clean,he turned sharply and face fers and rossedhal,0.324179083108902,0.647398829460144,0.8916870355606079
+stress_w1_DTW_arctic_a0010,W1_L2_Clean,stress_stream,1,3.6124,l2_arctic_clean,i'm puying a single head about we fakle is the game,0.3401883542537689,0.6055555939674377,0.8841733336448669
+stress_w1_EBVS_arctic_a0001,W1_L2_Clean,stress_stream,1,3.1106,l2_arctic_clean,author of the danger frail fills seals at suter,0.2669951319694519,0.5935483574867249,0.9118345975875854
+stress_w1_EBVS_arctic_a0002,W1_L2_Clean,stress_stream,1,3.2452,l2_arctic_clean,not at this pretty on ason i'll die vitmore,0.4191851317882538,0.6728395223617554,0.8691034913063049
+stress_w1_EBVS_arctic_a0003,W1_L2_Clean,stress_stream,1,3.2356,l2_arctic_clean,for the twentieth high that evening ands your hands,0.2303265482187271,0.5776397585868835,0.9187741875648499
+stress_w1_EBVS_arctic_a0004,W1_L2_Clean,stress_stream,1,2.476,l2_arctic_clean,lord but i'm glad to see you and ell,0.2109483778476715,0.5609756112098694,0.9214800000190735
+stress_w1_EBVS_arctic_a0005,W1_L2_Clean,stress_stream,1,1.2452,l2_arctic_clean,will we ever forhev,0.24246565997600555,0.596774160861969,0.9219492077827454
+stress_w1_EBVS_arctic_a0006,W1_L2_Clean,stress_stream,1,2.9376,l2_arctic_clean,god bless him ihogo an kina forever,0.2719819247722626,0.6917808055877686,0.9049931168556213
+stress_w1_EBVS_arctic_a0007,W1_L2_Clean,stress_stream,1,2.9087,l2_arctic_clean,and you always want st ins o a weary,0.4804976284503937,0.6620689630508423,0.8403927683830261
+stress_w1_EBVS_arctic_a0008,W1_L2_Clean,stress_stream,1,2.1106,l2_arctic_clean,gad you'll leant him just in time,0.3544933497905731,0.6190476417541504,0.890052318572998
+stress_w1_EBVS_arctic_a0009,W1_L2_Clean,stress_stream,1,3.0817,l2_arctic_clean,e turned sharply and gade friends across the table,0.25297805666923523,0.5947712659835815,0.9186598658561707
+stress_w1_EBVS_arctic_a0010,W1_L2_Clean,stress_stream,1,3.1972,l2_arctic_clean,i'm playing as he will hand yo o si losy name,0.4520656168460846,0.6603773236274719,0.8469071984291077
+stress_w1_ERMS_arctic_a0001,W1_L2_Clean,stress_stream,1,3.4588,l2_arctic_clean,offer of danger trail fos yels et cetera,0.38611912727355957,0.680232584476471,0.8706789016723633
+stress_w1_ERMS_arctic_a0002,W1_L2_Clean,stress_stream,1,3.8711,l2_arctic_clean,not at this pete oter haste tom of holidazer it more,0.3936406970024109,0.6683937907218933,0.8685024380683899
+stress_w1_ERMS_arctic_a0003,W1_L2_Clean,stress_stream,1,3.3042,l2_arctic_clean,through the tryunth time that evening she ranaged hans,0.3493517339229584,0.5060975551605225,0.8830586671829224
+stress_w1_ERMS_arctic_a0004,W1_L2_Clean,stress_stream,1,2.5826,l2_arctic_clean,larban lasirantel,0.3114607334136963,0.8359375,0.9155042767524719
+stress_w1_ERMS_arctic_a0005,W1_L2_Clean,stress_stream,1,1.531,l2_arctic_clean,luis ane ehanded,0.49545249342918396,0.75,0.8387042880058289
+stress_w1_ERMS_arctic_a0006,W1_L2_Clean,stress_stream,1,3.0568,l2_arctic_clean,had blessm i ooon sen and rare,0.4966552257537842,0.7368420958518982,0.8378887176513672
+stress_w1_ERMS_arctic_a0007,W1_L2_Clean,stress_stream,1,3.098,l2_arctic_clean,and your all i wance is o e eray,0.4597988426685333,0.6688311696052551,0.8518161773681641
+stress_w1_ERMS_arctic_a0008,W1_L2_Clean,stress_stream,1,2.3557,l2_arctic_clean,gaeri in tesintime,0.3842882812023163,0.811965823173523,0.8851619958877563
+stress_w1_ERMS_arctic_a0009,W1_L2_Clean,stress_stream,1,3.1907,l2_arctic_clean,he turned sharply and faced rosen rout the table,0.20837509632110596,0.5660377144813538,0.9252098202705383
+stress_w1_ERMS_arctic_a0010,W1_L2_Clean,stress_stream,1,3.1083,l2_arctic_clean,and laying single head in that wit side elosing ain,0.4782634675502777,0.5870967507362366,0.8340762257575989
+stress_w1_HCC_arctic_a0001,W1_L2_Clean,stress_stream,1,2.9461,l2_arctic_clean,author of the adacral foroseo sarah,0.41782864928245544,0.680272102355957,0.8643335103988647
+stress_w1_HCC_arctic_a0002,W1_L2_Clean,stress_stream,1,3.3481,l2_arctic_clean,not at this perticula hase om ah as we were,0.32129570841789246,0.6766467094421387,0.8924381732940674
+stress_w1_HCC_arctic_a0003,W1_L2_Clean,stress_stream,1,3.1814,l2_arctic_clean,for the twilliet time that evening you az yo yes,0.25886422395706177,0.5506329536437988,0.9142423272132874
+stress_w1_HCC_arctic_a0004,W1_L2_Clean,stress_stream,1,2.201,l2_arctic_clean,lord barmi see you again fell,0.3784017264842987,0.6972476840019226,0.8791730403900146
+stress_w1_HCC_arctic_a0005,W1_L2_Clean,stress_stream,1,1.3873,l2_arctic_clean,will we evertrgain,0.463759183883667,0.6521739363670349,0.8466452956199646
+stress_w1_HCC_arctic_a0006,W1_L2_Clean,stress_stream,1,2.8481,l2_arctic_clean,god bless him who ill go on seeing over ever,0.27748939394950867,0.5985915660858154,0.9074980020523071
+stress_w1_HCC_arctic_a0007,W1_L2_Clean,stress_stream,1,2.8088,l2_arctic_clean,and you always want to see as furly gree,0.4030430018901825,0.5428571701049805,0.8656759262084961
+stress_w1_HCC_arctic_a0008,W1_L2_Clean,stress_stream,1,2.2598,l2_arctic_clean,gad youlurking just in time,0.19436749815940857,0.660714328289032,0.9398431777954102
+stress_w1_HCC_arctic_a0009,W1_L2_Clean,stress_stream,1,3.0245,l2_arctic_clean,he turned sharply and fasor as at cross the hale,0.3082745373249054,0.59333336353302,0.8880634903907776
+stress_w1_HCC_arctic_a0010,W1_L2_Clean,stress_stream,1,3.1519,l2_arctic_clean,i'm playing his tile head while the slackos yen,0.3821432292461395,0.5732483863830566,0.880478024482727
+stress_w1_HJK_arctic_a0001,W1_L2_Clean,stress_stream,1,3.685,l2_arctic_clean,author of the danger trail philip steels et cetera,0.10109556466341019,0.5652173757553101,0.9617140293121338
+stress_w1_HJK_arctic_a0002,W1_L2_Clean,stress_stream,1,3.885,l2_arctic_clean,not it this particular case tom apologized gritmore,0.18622443079948425,0.6185566782951355,0.9345652461051941
+stress_w1_HJK_arctic_a0003,W1_L2_Clean,stress_stream,1,3.715,l2_arctic_clean,for the twentieth time that evening the two men shook hands,0.06914962828159332,0.49189189076423645,0.9722043871879578
+stress_w1_HJK_arctic_a0004,W1_L2_Clean,stress_stream,1,2.915,l2_arctic_clean,lord but i'm glad to see you again phill,0.11273695528507233,0.5793103575706482,0.9604765772819519
+stress_w1_HJK_arctic_a0005,W1_L2_Clean,stress_stream,1,1.815,l2_arctic_clean,will we ever forget it,0.06617181748151779,0.5666666626930237,0.9768344759941101
+stress_w1_HJK_arctic_a0006,W1_L2_Clean,stress_stream,1,3.475,l2_arctic_clean,god bless hem i hope i'll go on seeing them forever,0.07659348845481873,0.5375722646713257,0.9682987332344055
+stress_w1_HJK_arctic_a0007,W1_L2_Clean,stress_stream,1,3.395,l2_arctic_clean,and you always want to see it in a superlative degree,0.0819200649857521,0.47337278723716736,0.9685026407241821
+stress_w1_HJK_arctic_a0008,W1_L2_Clean,stress_stream,1,2.585,l2_arctic_clean,gag your letter he just in time,0.15457783639431,0.6356589198112488,0.943142294883728
+stress_w1_HJK_arctic_a0009,W1_L2_Clean,stress_stream,1,3.815,l2_arctic_clean,he turned sharply and faced frigen across the table,0.12069974839687347,0.5789473652839661,0.9569217562675476
+stress_w1_HJK_arctic_a0010,W1_L2_Clean,stress_stream,1,3.725,l2_arctic_clean,i'm playing a single hand in whatlooks like a losing game,0.22221264243125916,0.5698924660682678,0.9200836420059204
+stress_w1_HKK_arctic_a0001,W1_L2_Clean,stress_stream,1,3.05,l2_arctic_clean,author of nangical posiel cet zera,0.42845359444618225,0.6907894611358643,0.8664833903312683
+stress_w1_HKK_arctic_a0002,W1_L2_Clean,stress_stream,1,3.4136,l2_arctic_clean,night is her haste tome ol as yrit wark,0.4537220001220703,0.6647058725357056,0.8458338379859924
+stress_w1_HKK_arctic_a0003,W1_L2_Clean,stress_stream,1,2.9137,l2_arctic_clean,fot thei fine ot even was ron etlemen,0.6483238339424133,0.6896551847457886,0.7835556864738464
+stress_w1_HKK_arctic_a0004,W1_L2_Clean,stress_stream,1,2.2773,l2_arctic_clean,learn them i do aun el,0.3679240345954895,0.7433628439903259,0.8948013186454773
+stress_w1_HKK_arctic_a0005,W1_L2_Clean,stress_stream,1,1.3501,l2_arctic_clean,will you anta gan,0.6214649081230164,0.641791045665741,0.7966678738594055
+stress_w1_HKK_arctic_a0006,W1_L2_Clean,stress_stream,1,2.6955,l2_arctic_clean,god bless him i hop will go and see min orever,0.40346527099609375,0.5373134016990662,0.8638154864311218
+stress_w1_HKK_arctic_a0007,W1_L2_Clean,stress_stream,1,2.7319,l2_arctic_clean,and i on is routed the jury,0.342181533575058,0.6911764740943909,0.888796329498291
+stress_w1_HKK_arctic_a0008,W1_L2_Clean,stress_stream,1,2.0772,l2_arctic_clean,gat her on he does in kin,0.4087742269039154,0.6990291476249695,0.85738205909729
+stress_w1_HKK_arctic_a0009,W1_L2_Clean,stress_stream,1,2.8136,l2_arctic_clean,he turned sharply and fazed rise him abouve the hamo,0.2960836589336395,0.5142857432365417,0.8945422768592834
+stress_w1_HKK_arctic_a0010,W1_L2_Clean,stress_stream,1,2.7409,l2_arctic_clean,and ian till a handy that was sio isy game,0.6308884024620056,0.625,0.7798551917076111
+stress_w1_LDC_arctic_a0001,W1_L2_Clean,stress_stream,1,3.4948,l2_arctic_clean,aucer of the engis rail fos yails et cetera,0.3791598677635193,0.6264367699623108,0.8683485388755798
+stress_w1_LDC_arctic_a0002,W1_L2_Clean,stress_stream,1,3.9114,l2_arctic_clean,not this masar case tong on as yit were,0.373818576335907,0.6820513010025024,0.8800787925720215
+stress_w1_LDC_arctic_a0003,W1_L2_Clean,stress_stream,1,3.3386,l2_arctic_clean,through the triunt tie that evening the scenel shook hands,0.285207062959671,0.5301204919815063,0.9026535749435425
+stress_w1_LDC_arctic_a0004,W1_L2_Clean,stress_stream,1,2.6094,l2_arctic_clean,lar ban lasin anvil,0.4540495276451111,0.800000011920929,0.8554935455322266
+stress_w1_LDC_arctic_a0005,W1_L2_Clean,stress_stream,1,1.5469,l2_arctic_clean,will he as her head,0.5288580656051636,0.649350643157959,0.8237345218658447
+stress_w1_LDC_arctic_a0006,W1_L2_Clean,stress_stream,1,3.0886,l2_arctic_clean,ad blessom i hope o her on seeing never ever,0.3893716335296631,0.5974025726318359,0.8774198293685913
+stress_w1_LDC_arctic_a0007,W1_L2_Clean,stress_stream,1,3.1303,l2_arctic_clean,and you alays want to s is er litetery,0.40846946835517883,0.634615421295166,0.8585910201072693
+stress_w1_LDC_arctic_a0008,W1_L2_Clean,stress_stream,1,2.3802,l2_arctic_clean,ganer in just in time,0.334916889667511,0.7542372941970825,0.9033020734786987
+stress_w1_LDC_arctic_a0009,W1_L2_Clean,stress_stream,1,3.2239,l2_arctic_clean,he turned sharply and big resen round the hill,0.19090262055397034,0.518750011920929,0.9335538148880005
+stress_w1_LDC_arctic_a0010,W1_L2_Clean,stress_stream,1,3.1407,l2_arctic_clean,at langt single handed nat wa aosing ain,0.4248538017272949,0.6474359035491943,0.8606950044631958
+stress_w2_ABA_ABA_arctic_a0001_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.4053,corrupted_noise_moderate,author of the asucre coseals hi son,0.3816518187522888,0.7352941036224365,0.8778260946273804
+stress_w2_ABA_ABA_arctic_a0002_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.5527,corrupted_noise_moderate,not the pretty o gaze o oh ti nit more,0.5906654596328735,0.7514124512672424,0.8028119802474976
+stress_w2_ABA_ABA_arctic_a0003_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.5422,corrupted_noise_moderate,bor uponted upon that evening dena shook hands,0.27677276730537415,0.6477273106575012,0.912689208984375
+stress_w2_ABA_ABA_arctic_a0004_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.7106,corrupted_noise_moderate,more but on why see you gain no,0.30982810258865356,0.7185184955596924,0.8933635354042053
+stress_w2_ABA_ABA_arctic_a0005_noise_moderate,W2_Noise_Moderate,stress_stream,2,1.3633,corrupted_noise_moderate,wo we ead,0.37957963347435,0.8358208537101746,0.8709917068481445
+stress_w2_ABA_ABA_arctic_a0006_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.2159,corrupted_noise_moderate,god bessom i o ovoon gam an rim,0.5172935128211975,0.7750000357627869,0.8382673263549805
+stress_w2_ABA_ABA_arctic_a0007_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.1843,corrupted_noise_moderate,and youn on to see it in the supprose ree,0.538227379322052,0.689873456954956,0.8359147310256958
+stress_w2_ABA_ABA_arctic_a0008_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.3106,corrupted_noise_moderate,ad the letter canustin,0.45450159907341003,0.782608687877655,0.8673879504203796
+stress_w2_ABA_ABA_arctic_a0009_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.3737,corrupted_noise_moderate,be turned sharply and make asan cross the tane,0.3157968521118164,0.6547619104385376,0.8997372388839722
+stress_w2_ABA_ABA_arctic_a0010_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.5001,corrupted_noise_moderate,and baying a simgle hand oor side of losing gan,0.4374121427536011,0.6436781883239746,0.8526155948638916
+stress_w2_ASI_ASI_arctic_a0001_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.2351,corrupted_noise_moderate,arter of de danger tread philipstie sixtre,0.20960864424705505,0.6832298040390015,0.9279246926307678
+stress_w2_ASI_ASI_arctic_a0002_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.8451,corrupted_noise_moderate,not a this particular kiss tom apolla's eyes it witwot,0.27047690749168396,0.6770833730697632,0.9080084562301636
+stress_w2_ASI_ASI_arctic_a0003_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.5651,corrupted_noise_moderate,for of the twentieth time that evening the two men shook hands,0.1280919462442398,0.466292142868042,0.9564815759658813
+stress_w2_ASI_ASI_arctic_a0004_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.825,corrupted_noise_moderate,lark but i am glad to see you against him,0.13000832498073578,0.5744680762290955,0.9524561762809753
+stress_w2_ASI_ASI_arctic_a0005_noise_moderate,W2_Noise_Moderate,stress_stream,2,1.835,corrupted_noise_moderate,wit te yellow finketit,0.4013983905315399,0.7032967209815979,0.8683938980102539
+stress_w2_ASI_ASI_arctic_a0006_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.7451,corrupted_noise_moderate,god bless them i hope i go on seeing them fino on,0.210704505443573,0.625668466091156,0.9243019223213196
+stress_w2_ASI_ASI_arctic_a0007_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.125,corrupted_noise_moderate,and you always want to see it in the suporle du de gri,0.23770813643932343,0.557692289352417,0.9189655780792236
+stress_w2_ASI_ASI_arctic_a0008_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.5851,corrupted_noise_moderate,gad you are litter came just in time,0.13864101469516754,0.6124030947685242,0.9562197923660278
+stress_w2_ASI_ASI_arctic_a0009_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.5451,corrupted_noise_moderate,he turned charkey and facof graccen across the dawen,0.3541862964630127,0.6497175097465515,0.8814975619316101
+stress_w2_ASI_ASI_arctic_a0010_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.4551,corrupted_noise_moderate,i am playing a single hand in what looks like a losing gal,0.11913122236728668,0.5174418687820435,0.9579151272773743
+stress_w2_BJM_BJM_arctic_a0001_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.5164,corrupted_noise_moderate,auteml at treccx,0.2629851698875427,0.8799999952316284,0.9149194955825806
+stress_w2_BJM_BJM_arctic_a0002_noise_moderate,W2_Noise_Moderate,stress_stream,2,4.1794,corrupted_noise_moderate,orker dispriction is how uzi yefol,0.3651140332221985,0.7788462042808533,0.8863453269004822
+stress_w2_BJM_BJM_arctic_a0003_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.8751,corrupted_noise_moderate,on te mer i aeving the mange to pass,0.48700225353240967,0.787564754486084,0.8418315052986145
+stress_w2_BJM_BJM_arctic_a0004_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.0706,corrupted_noise_moderate,nor ran tats yougan,0.42783230543136597,0.8627451062202454,0.8568251132965088
+stress_w2_BJM_BJM_arctic_a0005_noise_moderate,W2_Noise_Moderate,stress_stream,2,1.9946,corrupted_noise_moderate,ri me a,0.40575990080833435,0.9292929172515869,0.886220395565033
+stress_w2_BJM_BJM_arctic_a0006_noise_moderate,W2_Noise_Moderate,stress_stream,2,4.0708,corrupted_noise_moderate,godes a o a morge,0.3532765805721283,0.9064038991928101,0.8901493549346924
+stress_w2_BJM_BJM_arctic_a0007_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.3967,corrupted_noise_moderate,and your hon is moty ina me,0.47122815251350403,0.8165680766105652,0.8571896553039551
+stress_w2_BJM_BJM_arctic_a0008_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.8099,corrupted_noise_moderate,get noted a gages you by,0.3586641252040863,0.7928571701049805,0.8918853402137756
+stress_w2_BJM_BJM_arctic_a0009_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.8533,corrupted_noise_moderate,he don't shall be a fa grison on,0.34817585349082947,0.7916666865348816,0.8873728513717651
+stress_w2_BJM_BJM_arctic_a0010_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.7555,corrupted_noise_moderate,i get you have you orter to let you s me ir,0.44912189245224,0.7112299799919128,0.8540614247322083
+stress_w2_BVT_BVT_arctic_a0001_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.6762,corrupted_noise_moderate,autor the day e tril little seal at seter,0.4317264258861542,0.7049180269241333,0.8610020875930786
+stress_w2_BVT_BVT_arctic_a0002_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.8353,corrupted_noise_moderate,an a tis ver huan eigtow ol an fa more,0.54619300365448,0.764397919178009,0.8228334188461304
+stress_w2_BVT_BVT_arctic_a0003_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.8239,corrupted_noise_moderate,but at twentieth tam that evening to man shook hands,0.25575587153434753,0.6000000238418579,0.9094627499580383
+stress_w2_BVT_BVT_arctic_a0004_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.9262,corrupted_noise_moderate,lord ti lie see you gain now,0.3085421323776245,0.7191780805587769,0.8988448977470398
+stress_w2_BVT_BVT_arctic_a0005_noise_moderate,W2_Noise_Moderate,stress_stream,2,1.4717,corrupted_noise_moderate,will we have it forhead,0.4767461121082306,0.6164383292198181,0.8387686014175415
+stress_w2_BVT_BVT_arctic_a0006_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.4717,corrupted_noise_moderate,a bosom hol all go on tinand granly,0.4307049810886383,0.7745664715766907,0.8575797080993652
+stress_w2_BVT_BVT_arctic_a0007_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.4376,corrupted_noise_moderate,and you all way gone to see it in su erlin an vigory,0.5384186506271362,0.6081871390342712,0.8118494749069214
+stress_w2_BVT_BVT_arctic_a0008_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.4944,corrupted_noise_moderate,and oher cagas det,0.4059710204601288,0.8387096524238586,0.8786029815673828
+stress_w2_BVT_BVT_arctic_a0009_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.6421,corrupted_noise_moderate,he turned sharply and made frandsan off the daye,0.25791844725608826,0.6519337296485901,0.9150217175483704
+stress_w2_BVT_BVT_arctic_a0010_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.7785,corrupted_noise_moderate,i pay a zingle hand o side losing game,0.37794575095176697,0.7180851101875305,0.8842372298240662
+stress_w2_BWC_BWC_arctic_a0001_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.5945,corrupted_noise_moderate,autor he anger tram little seals et cetera,0.4204838275909424,0.6927374005317688,0.8527635931968689
+stress_w2_BWC_BWC_arctic_a0002_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.7501,corrupted_noise_moderate,not this erular at to o igt witmore,0.48113134503364563,0.7486631274223328,0.8481782674789429
+stress_w2_BWC_BWC_arctic_a0003_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.7389,corrupted_noise_moderate,butat on it on that evening te men shook hands,0.26888853311538696,0.5967742204666138,0.9123843312263489
+stress_w2_BWC_BWC_arctic_a0004_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.8612,corrupted_noise_moderate,or a i s you el,0.35785356163978577,0.8802816867828369,0.8825928568840027
+stress_w2_BWC_BWC_arctic_a0005_noise_moderate,W2_Noise_Moderate,stress_stream,2,1.4389,corrupted_noise_moderate,luly ha her head,0.49980849027633667,0.7042253613471985,0.8468203544616699
+stress_w2_BWC_BWC_arctic_a0006_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.3945,corrupted_noise_moderate,od wassm i algo onseen an bred,0.4041597247123718,0.7810651063919067,0.8738784193992615
+stress_w2_BWC_BWC_arctic_a0007_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.3612,corrupted_noise_moderate,and mowing on to see it in sberlitant vigry,0.4420424699783325,0.6407185792922974,0.8564656972885132
+stress_w2_BWC_BWC_arctic_a0008_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.4389,corrupted_noise_moderate,a you letter came just in time,0.3110281229019165,0.6776859164237976,0.8984916806221008
+stress_w2_BWC_BWC_arctic_a0009_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.5611,corrupted_noise_moderate,he turned sharply and made frands and across the table,0.16960428655147552,0.5819209218025208,0.9406200647354126
+stress_w2_BWC_BWC_arctic_a0010_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.6945,corrupted_noise_moderate,and laying a single hand n wat wi sad o usi a,0.4372284710407257,0.6739130616188049,0.8560630083084106
+stress_w2_EBVS_EBVS_arctic_a0001_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.1106,corrupted_noise_moderate,author of the da pra oseal sa,0.33728671073913574,0.7612903118133545,0.8981959223747253
+stress_w2_EBVS_EBVS_arctic_a0002_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.2452,corrupted_noise_moderate,not of this particular haso all thy good ore,0.310477077960968,0.6666666865348816,0.8993439078330994
+stress_w2_EBVS_EBVS_arctic_a0003_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.2356,corrupted_noise_moderate,but the twentieth higher eing mans your hands,0.2803969085216522,0.6459627151489258,0.9151474833488464
+stress_w2_EBVS_EBVS_arctic_a0004_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.476,corrupted_noise_moderate,lord but i'm glast you,0.20997196435928345,0.7479674816131592,0.9377907514572144
+stress_w2_EBVS_EBVS_arctic_a0005_noise_moderate,W2_Noise_Moderate,stress_stream,2,1.2452,corrupted_noise_moderate,will we ever,0.23537838459014893,0.7258064150810242,0.9415497183799744
+stress_w2_EBVS_EBVS_arctic_a0006_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.9376,corrupted_noise_moderate,god bless him i wo go on keingin for ever,0.34683549404144287,0.6506849527359009,0.8875423073768616
+stress_w2_EBVS_EBVS_arctic_a0007_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.9087,corrupted_noise_moderate,and you always want sit in broaden mery,0.5444822907447815,0.6413792967796326,0.8237361907958984
+stress_w2_EBVS_EBVS_arctic_a0008_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.1106,corrupted_noise_moderate,gad youl an ange o,0.5111417770385742,0.8095238208770752,0.833756685256958
+stress_w2_EBVS_EBVS_arctic_a0009_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.0817,corrupted_noise_moderate,he turned charmly and ag person cross the dame,0.3618371784687042,0.601307213306427,0.8851799368858337
+stress_w2_EBVS_EBVS_arctic_a0010_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.1972,corrupted_noise_moderate,i'm playing a single haniaas y on name,0.36423492431640625,0.654088020324707,0.8894827961921692
+stress_w2_HCC_HCC_arctic_a0001_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.9461,corrupted_noise_moderate,auther the girl for she,0.3794117867946625,0.8027210831642151,0.8853779435157776
+stress_w2_HCC_HCC_arctic_a0002_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.3481,corrupted_noise_moderate,not at this particular case or or masurable,0.25432515144348145,0.6826347708702087,0.9214878082275391
+stress_w2_HCC_HCC_arctic_a0003_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.1814,corrupted_noise_moderate,for the twentiet time i evening y sur tis,0.3137630224227905,0.6392405033111572,0.8965349793434143
+stress_w2_HCC_HCC_arctic_a0004_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.201,corrupted_noise_moderate,lord ba ba you an o,0.4834591746330261,0.7614678740501404,0.8458433747291565
+stress_w2_HCC_HCC_arctic_a0005_noise_moderate,W2_Noise_Moderate,stress_stream,2,1.3873,corrupted_noise_moderate,will we oer,0.3963448107242584,0.7681159377098083,0.8768011927604675
+stress_w2_HCC_HCC_arctic_a0006_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.8481,corrupted_noise_moderate,god bless him wo all all she ne,0.2956753969192505,0.7464788556098938,0.9031073451042175
+stress_w2_HCC_HCC_arctic_a0007_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.8088,corrupted_noise_moderate,and you always want to see as fur e,0.558670163154602,0.6714285612106323,0.8299128413200378
+stress_w2_HCC_HCC_arctic_a0008_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.2598,corrupted_noise_moderate,gad word in jusen,0.4072062373161316,0.8392857313156128,0.8723440766334534
+stress_w2_HCC_HCC_arctic_a0009_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.0245,corrupted_noise_moderate,he turned sharply face er as across the hill,0.2392810881137848,0.6066666841506958,0.9231051802635193
+stress_w2_HCC_HCC_arctic_a0010_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.1519,corrupted_noise_moderate,on pluying a sol hen while the fatwasgan,0.44141897559165955,0.6878980994224548,0.8508588671684265
+stress_w2_LXC_LXC_arctic_a0001_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.6075,corrupted_noise_moderate,ather nanhal e feel far,0.3597923219203949,0.8166666626930237,0.8857354521751404
+stress_w2_LXC_LXC_arctic_a0002_noise_moderate,W2_Noise_Moderate,stress_stream,2,4.0376,corrupted_noise_moderate,ma i her he a i in or,0.38816407322883606,0.8457711338996887,0.8841125965118408
+stress_w2_LXC_LXC_arctic_a0003_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.4463,corrupted_noise_moderate,tut ti time ot you en hou o yet haven,0.604477047920227,0.7209302186965942,0.8055840134620667
+stress_w2_LXC_LXC_arctic_a0004_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.6936,corrupted_noise_moderate,yare tam i her and haw,0.39785298705101013,0.7761194109916687,0.8686710000038147
+stress_w2_LXC_LXC_arctic_a0005_noise_moderate,W2_Noise_Moderate,stress_stream,2,1.5968,corrupted_noise_moderate,joy ever taganit,0.497346967458725,0.746835470199585,0.8548848032951355
+stress_w2_LXC_LXC_arctic_a0006_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.1883,corrupted_noise_moderate,ante i i how ou againan,0.5037535429000854,0.8364779353141785,0.8437844514846802
+stress_w2_LXC_LXC_arctic_a0007_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.2313,corrupted_noise_moderate,and i a day far ae day,0.32376739382743835,0.8012422323226929,0.9036416411399841
+stress_w2_LXC_LXC_arctic_a0008_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.457,corrupted_noise_moderate,gagi e a you pi,0.5260865688323975,0.8360655307769775,0.8352593183517456
+stress_w2_LXC_LXC_arctic_a0009_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.3279,corrupted_noise_moderate,began shadmy and make great mor a he nal,0.5694910883903503,0.7048192620277405,0.8110090494155884
+stress_w2_LXC_LXC_arctic_a0010_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.242,corrupted_noise_moderate,and i aaan of ati a,0.5555353760719299,0.8571428656578064,0.827043890953064
+stress_w2_MBX_MBX_arctic_a0001_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.9954,corrupted_noise_moderate,ator day no seal sa,0.4757683277130127,0.8322147727012634,0.8579005599021912
+stress_w2_MBX_MBX_arctic_a0002_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.1251,corrupted_noise_moderate,not the pretor atom on a quit on,0.5168988704681396,0.75,0.8396287560462952
+stress_w2_MBX_MBX_arctic_a0003_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.1158,corrupted_noise_moderate,but teton he ton that evening de lan yhor hands,0.4457116723060608,0.6322580575942993,0.8450284004211426
+stress_w2_MBX_MBX_arctic_a0004_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.3843,corrupted_noise_moderate,lord ali se you can't tou,0.37722155451774597,0.7372881174087524,0.876246452331543
+stress_w2_MBX_MBX_arctic_a0005_noise_moderate,W2_Noise_Moderate,stress_stream,2,1.1991,corrupted_noise_moderate,wie,0.4034726321697235,0.9322034120559692,0.8790903687477112
+stress_w2_MBX_MBX_arctic_a0006_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.8287,corrupted_noise_moderate,at lost i hoolder on deen and bred,0.5393486022949219,0.7092198133468628,0.8313841819763184
+stress_w2_MBX_MBX_arctic_a0007_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.801,corrupted_noise_moderate,and lowing on to seit in superlatav digree,0.5595817565917969,0.6258993148803711,0.8088284730911255
+stress_w2_MBX_MBX_arctic_a0008_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.0324,corrupted_noise_moderate,and lurking us in,0.2020328938961029,0.7821782231330872,0.9478728771209717
+stress_w2_MBX_MBX_arctic_a0009_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.9676,corrupted_noise_moderate,he turned sharply and dade tresan acrosse the tal,0.34647929668426514,0.5743243098258972,0.8844689130783081
+stress_w2_MBX_MBX_arctic_a0010_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.0787,corrupted_noise_moderate,and buy a single hand oat bocycle is in e,0.5315678715705872,0.6666666865348816,0.8243986964225769
+stress_w2_TLX_TLX_arctic_a0001_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.685,corrupted_noise_moderate,ate hen yo car to year i better,0.5124441981315613,0.804347813129425,0.8420076966285706
+stress_w2_TLX_TLX_arctic_a0002_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.885,corrupted_noise_moderate,notit is magicuaa case tam upon that faber,0.42013052105903625,0.7319587469100952,0.866940975189209
+stress_w2_TLX_TLX_arctic_a0003_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.715,corrupted_noise_moderate,and if i get by that enan you manas your han,0.414734423160553,0.7135135531425476,0.8656672239303589
+stress_w2_TLX_TLX_arctic_a0004_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.915,corrupted_noise_moderate,you're don i to fee you again pil,0.38673585653305054,0.6551724076271057,0.8775191903114319
+stress_w2_TLX_TLX_arctic_a0005_noise_moderate,W2_Noise_Moderate,stress_stream,2,1.815,corrupted_noise_moderate,no ever forget it,0.33678993582725525,0.7333333492279053,0.8967422842979431
+stress_w2_TLX_TLX_arctic_a0006_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.475,corrupted_noise_moderate,di let him i ha other idea and forever,0.4202912151813507,0.7283236980438232,0.8670658469200134
+stress_w2_TLX_TLX_arctic_a0007_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.395,corrupted_noise_moderate,and yoring atity ans te etee e da,0.6267785429954529,0.7751479148864746,0.7995392680168152
+stress_w2_TLX_TLX_arctic_a0008_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.585,corrupted_noise_moderate,every letter in just in time,0.2688221037387848,0.7054263353347778,0.9139113426208496
+stress_w2_TLX_TLX_arctic_a0009_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.815,corrupted_noise_moderate,he turned sharply and ate treatin across the table,0.314594030380249,0.6473684310913086,0.9016488194465637
+stress_w2_TLX_TLX_arctic_a0010_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.725,corrupted_noise_moderate,and yin fir had in up e fitely again,0.5369729995727539,0.7634408473968506,0.8255094289779663
+stress_w2_YDCK_YDCK_arctic_a0001_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.4439,corrupted_noise_moderate,oter naneher perfiel etetera,0.44941380620002747,0.8011695742607117,0.8597512245178223
+stress_w2_YDCK_YDCK_arctic_a0002_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.6308,corrupted_noise_moderate,now e dieer a atan ar hat dalir,0.5636313557624817,0.8011050224304199,0.8159804940223694
+stress_w2_YDCK_YDCK_arctic_a0003_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.4719,corrupted_noise_moderate,but if i did find out in ye met you han,0.3880127966403961,0.710982620716095,0.8743525147438049
+stress_w2_YDCK_YDCK_arctic_a0004_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.7243,corrupted_noise_moderate,lore ti i he gan you,0.41871267557144165,0.7851851582527161,0.8710328340530396
+stress_w2_YDCK_YDCK_arctic_a0005_noise_moderate,W2_Noise_Moderate,stress_stream,2,1.6963,corrupted_noise_moderate,lotea y a,0.5951098799705505,0.8571428656578064,0.8114331960678101
+stress_w2_YDCK_YDCK_arctic_a0006_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.2477,corrupted_noise_moderate,guy let him at wo o ge ine and ever,0.4738836884498596,0.7037037014961243,0.8455269932746887
+stress_w2_YDCK_YDCK_arctic_a0007_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.1729,corrupted_noise_moderate,and godi mi ban a er,0.5350298285484314,0.8481012582778931,0.8446072340011597
+stress_w2_YDCK_YDCK_arctic_a0008_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.4159,corrupted_noise_moderate,annular let me hi,0.4188772439956665,0.8250000476837158,0.864695131778717
+stress_w2_YDCK_YDCK_arctic_a0009_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.5654,corrupted_noise_moderate,he turned sharty and pake dreaten off the tail,0.4166613817214966,0.6685393452644348,0.869909942150116
+stress_w2_YDCK_YDCK_arctic_a0010_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.4813,corrupted_noise_moderate,and by a your he yu a,0.5344654321670532,0.8439306020736694,0.8347699046134949
+stress_w2_ZHAA_ZHAA_arctic_a0001_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.5095,corrupted_noise_moderate,offer n tfer fo year e fever,0.46180760860443115,0.8171428442001343,0.8549532294273376
+stress_w2_ZHAA_ZHAA_arctic_a0002_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.7,corrupted_noise_moderate,no i did der di der his harm ar li didner,0.506385326385498,0.7228261232376099,0.8429891467094421
+stress_w2_ZHAA_ZHAA_arctic_a0003_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.5381,corrupted_noise_moderate,but if i had find at he mat you hand,0.43322238326072693,0.7386363744735718,0.8584763407707214
+stress_w2_ZHAA_ZHAA_arctic_a0004_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.7762,corrupted_noise_moderate,moy but my dear,0.30178436636924744,0.8550724983215332,0.9122171401977539
+stress_w2_ZHAA_ZHAA_arctic_a0005_noise_moderate,W2_Noise_Moderate,stress_stream,2,1.7286,corrupted_noise_moderate,oe age,0.43817228078842163,0.895348846912384,0.8744545578956604
+stress_w2_ZHAA_ZHAA_arctic_a0006_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.3095,corrupted_noise_moderate,guy bletton i o a watin ebeer,0.519023060798645,0.8060605525970459,0.8363787531852722
+stress_w2_ZHAA_ZHAA_arctic_a0007_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.2333,corrupted_noise_moderate,and gol mifa o,0.5302440524101257,0.8881987929344177,0.8429775238037109
+stress_w2_ZHAA_ZHAA_arctic_a0008_noise_moderate,W2_Noise_Moderate,stress_stream,2,2.4619,corrupted_noise_moderate,agular ii,0.39357873797416687,0.9180327653884888,0.8882386088371277
+stress_w2_ZHAA_ZHAA_arctic_a0009_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.6333,corrupted_noise_moderate,he turned sharply an a aten off the table,0.3500627279281616,0.7127072215080261,0.8834238052368164
+stress_w2_ZHAA_ZHAA_arctic_a0010_noise_moderate,W2_Noise_Moderate,stress_stream,2,3.5476,corrupted_noise_moderate,i'm tying four and you r i oni,0.5428558588027954,0.7683615684509277,0.8305084109306335
+stress_w3_ABA_ABA_arctic_a0001_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.4053,corrupted_babble_moderate,author of the days are for pilseous esun,0.41036349534988403,0.6647058725357056,0.8698680400848389
+stress_w3_ABA_ABA_arctic_a0002_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.5527,corrupted_babble_moderate,not at is heard yo gay som all tha good on,0.4930397570133209,0.7288135886192322,0.8402730822563171
+stress_w3_ABA_ABA_arctic_a0003_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.5422,corrupted_babble_moderate,the ton you upon that evening deman shook hands,0.3339858055114746,0.6704545617103577,0.8894342184066772
+stress_w3_ABA_ABA_arctic_a0004_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.7106,corrupted_babble_moderate,more cutd i lie see you again thou,0.27138495445251465,0.614814817905426,0.9084921479225159
+stress_w3_ABA_ABA_arctic_a0005_babble_moderate,W3_Babble_Moderate,stress_stream,3,1.3633,corrupted_babble_moderate,where we have the head,0.266140878200531,0.5373134016990662,0.9007788300514221
+stress_w3_ABA_ABA_arctic_a0006_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.2159,corrupted_babble_moderate,god wes't ihoohoho skin and dyn,0.3460417091846466,0.7750000357627869,0.8785654306411743
+stress_w3_ABA_ABA_arctic_a0007_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.1843,corrupted_babble_moderate,and you on hart to see it in his ubroser tree,0.36229392886161804,0.6645569801330566,0.892604410648346
+stress_w3_ABA_ABA_arctic_a0008_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.3106,corrupted_babble_moderate,erd the letter came justin hom,0.3430849015712738,0.6695652008056641,0.8909990191459656
+stress_w3_ABA_ABA_arctic_a0009_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.3737,corrupted_babble_moderate,he turns outulin and gis cersan cross the tabe,0.3876855671405792,0.6547619104385376,0.8640393018722534
+stress_w3_ABA_ABA_arctic_a0010_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.5001,corrupted_babble_moderate,and poying single had osa whois maing,0.4473665654659271,0.7241379022598267,0.8575247526168823
+stress_w3_ASI_ASI_arctic_a0001_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.2351,corrupted_babble_moderate,artyr of the danger trad philipstine sexera,0.19058221578598022,0.6708074808120728,0.9344837069511414
+stress_w3_ASI_ASI_arctic_a0002_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.8451,corrupted_babble_moderate,not or this particular kiss domapola's eyes at bedwart,0.29153189063072205,0.6458333730697632,0.8966269493103027
+stress_w3_ASI_ASI_arctic_a0003_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.5651,corrupted_babble_moderate,for the twentieth time that evening the to men shook hands,0.16024404764175415,0.550561785697937,0.9449912905693054
+stress_w3_ASI_ASI_arctic_a0004_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.825,corrupted_babble_moderate,larg but i am glad to see you again fe,0.19465409219264984,0.6453900337219238,0.9373482465744019
+stress_w3_ASI_ASI_arctic_a0005_babble_moderate,W3_Babble_Moderate,stress_stream,3,1.835,corrupted_babble_moderate,wil we youer forgetit,0.38142597675323486,0.7472527623176575,0.8771089911460876
+stress_w3_ASI_ASI_arctic_a0006_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.7451,corrupted_babble_moderate,god bisdem i hope i go on seeing young feddo et,0.2659646272659302,0.6684492230415344,0.9052940011024475
+stress_w3_ASI_ASI_arctic_a0007_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.125,corrupted_babble_moderate,and you always want to see it in the supe letudigri,0.2862347364425659,0.5897436141967773,0.9119051694869995
+stress_w3_ASI_ASI_arctic_a0008_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.5851,corrupted_babble_moderate,gad you would lit that game just in time,0.23688846826553345,0.5891472697257996,0.9117248058319092
+stress_w3_ASI_ASI_arctic_a0009_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.5451,corrupted_babble_moderate,she turned charply and fierce of grixon across e dawon,0.2510814666748047,0.6384180784225464,0.9174982309341431
+stress_w3_ASI_ASI_arctic_a0010_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.4551,corrupted_babble_moderate,i am playing a single hand in what looks like a losing game,0.08226533979177475,0.4883720874786377,0.9695149064064026
+stress_w3_BJM_BJM_arctic_a0001_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.5164,corrupted_babble_moderate,altenefucisis,0.324748158454895,0.9085714221000671,0.9011401534080505
+stress_w3_BJM_BJM_arctic_a0002_babble_moderate,W3_Babble_Moderate,stress_stream,3,4.1794,corrupted_babble_moderate,longer is within is o as i'v ben bor,0.38498154282569885,0.7980769276618958,0.8788937926292419
+stress_w3_BJM_BJM_arctic_a0003_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.8751,corrupted_babble_moderate,for dear i har heman reman to haris,0.4005391597747803,0.782383382320404,0.8744222521781921
+stress_w3_BJM_BJM_arctic_a0004_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.0706,corrupted_babble_moderate,lor that sinulaton,0.3092183768749237,0.843137264251709,0.898726224899292
+stress_w3_BJM_BJM_arctic_a0005_babble_moderate,W3_Babble_Moderate,stress_stream,3,1.9946,corrupted_babble_moderate,as,0.37434884905815125,0.9696969985961914,0.8977568745613098
+stress_w3_BJM_BJM_arctic_a0006_babble_moderate,W3_Babble_Moderate,stress_stream,3,4.0708,corrupted_babble_moderate,godmisen i now i noor seen mae,0.41331586241722107,0.8325123190879822,0.8696438670158386
+stress_w3_BJM_BJM_arctic_a0007_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.3967,corrupted_babble_moderate,and you on his hortseekinis tnii,0.5375466346740723,0.7751479148864746,0.8316186666488647
+stress_w3_BJM_BJM_arctic_a0008_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.8099,corrupted_babble_moderate,dead oe ingesin e,0.4519428014755249,0.8500000238418579,0.863092839717865
+stress_w3_BJM_BJM_arctic_a0009_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.8533,corrupted_babble_moderate,he dosa tee fisvison osin,0.40477412939071655,0.8489583730697632,0.8767876625061035
+stress_w3_BJM_BJM_arctic_a0010_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.7555,corrupted_babble_moderate,i year missterhan you at you sa e wasin me,0.5818156003952026,0.7486631274223328,0.8163551092147827
+stress_w3_BVT_BVT_arctic_a0001_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.6762,corrupted_babble_moderate,auther the dasu fair pil ses at se,0.5255212783813477,0.7759562730789185,0.8394324779510498
+stress_w3_BVT_BVT_arctic_a0002_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.8353,corrupted_babble_moderate,and i discreton eg time all very flignar,0.5148240923881531,0.753926694393158,0.829453706741333
+stress_w3_BVT_BVT_arctic_a0003_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.8239,corrupted_babble_moderate,the twertieth in that evening te nensolk hands,0.36652737855911255,0.7052631974220276,0.8790097832679749
+stress_w3_BVT_BVT_arctic_a0004_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.9262,corrupted_babble_moderate,lord i'm glad to see you again felli,0.26631566882133484,0.602739691734314,0.9172574281692505
+stress_w3_BVT_BVT_arctic_a0005_babble_moderate,W3_Babble_Moderate,stress_stream,3,1.4717,corrupted_babble_moderate,gloomy adof haid,0.4695257842540741,0.7260273694992065,0.8425461053848267
+stress_w3_BVT_BVT_arctic_a0006_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.4717,corrupted_babble_moderate,gd blessom i hope all go on seeing an bredr,0.37308716773986816,0.6994219422340393,0.8757598400115967
+stress_w3_BVT_BVT_arctic_a0007_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.4376,corrupted_babble_moderate,and you always gont to say in scersen iry,0.39977890253067017,0.6900584697723389,0.8663139343261719
+stress_w3_BVT_BVT_arctic_a0008_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.4944,corrupted_babble_moderate,an o letter cane yes in time,0.5173666477203369,0.7580645084381104,0.8246795535087585
+stress_w3_BVT_BVT_arctic_a0009_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.6421,corrupted_babble_moderate,he dren shortly and vase person oster dame,0.4826802909374237,0.7403315305709839,0.8501853346824646
+stress_w3_BVT_BVT_arctic_a0010_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.7785,corrupted_babble_moderate,i eye a single heand in wha wo si lusa ain,0.3342422544956207,0.7180851101875305,0.8859343528747559
+stress_w3_BWC_BWC_arctic_a0001_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.5945,corrupted_babble_moderate,author of the nazy frail pile seals the son,0.2711900472640991,0.6536312699317932,0.9135977029800415
+stress_w3_BWC_BWC_arctic_a0002_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.7501,corrupted_babble_moderate,not his vretty mittle hay ton on tha gew it one,0.433793842792511,0.6577540040016174,0.8541648387908936
+stress_w3_BWC_BWC_arctic_a0003_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.7389,corrupted_babble_moderate,but that onli iteir evening thro theirso hens,0.4822796583175659,0.6881720423698425,0.836924135684967
+stress_w3_BWC_BWC_arctic_a0004_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.8612,corrupted_babble_moderate,or glad la see you again they'll,0.3375284969806671,0.6619718074798584,0.8903252482414246
+stress_w3_BWC_BWC_arctic_a0005_babble_moderate,W3_Babble_Moderate,stress_stream,3,1.4389,corrupted_babble_moderate,gloomy nd ot for head,0.4165232181549072,0.6197183132171631,0.8383375406265259
+stress_w3_BWC_BWC_arctic_a0006_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.3945,corrupted_babble_moderate,a ossim i o al go onseenan frever,0.48913055658340454,0.7751479148864746,0.8367612957954407
+stress_w3_BWC_BWC_arctic_a0007_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.3612,corrupted_babble_moderate,and most unsat and spirrited feury,0.29186055064201355,0.7664670944213867,0.9057913422584534
+stress_w3_BWC_BWC_arctic_a0008_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.4389,corrupted_babble_moderate,bad e letter came just in tine,0.32643988728523254,0.6859503984451294,0.8871684074401855
+stress_w3_BWC_BWC_arctic_a0009_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.5611,corrupted_babble_moderate,he turned shartly and gade parison cross the tavmen,0.2547915279865265,0.6440678238868713,0.9173809885978699
+stress_w3_BWC_BWC_arctic_a0010_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.6945,corrupted_babble_moderate,i lying a single hand not wit side losi name,0.3389921188354492,0.679347813129425,0.8851711750030518
+stress_w3_EBVS_EBVS_arctic_a0001_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.1106,corrupted_babble_moderate,author of the dager pray oe seals seve,0.3669235110282898,0.6580644845962524,0.8797227144241333
+stress_w3_EBVS_EBVS_arctic_a0002_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.2452,corrupted_babble_moderate,not of this prison bo ason al rid godmore,0.463018536567688,0.6975308656692505,0.8455556035041809
+stress_w3_EBVS_EBVS_arctic_a0003_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.2356,corrupted_babble_moderate,but the twentiet higher eig and your hands,0.3655746579170227,0.6832298040390015,0.8778455257415771
+stress_w3_EBVS_EBVS_arctic_a0004_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.476,corrupted_babble_moderate,mord but inless you ir to,0.2860744893550873,0.7560975551605225,0.8989270925521851
+stress_w3_EBVS_EBVS_arctic_a0005_babble_moderate,W3_Babble_Moderate,stress_stream,3,1.2452,corrupted_babble_moderate,will we ever fret,0.3279270529747009,0.6612902879714966,0.8889468908309937
+stress_w3_EBVS_EBVS_arctic_a0006_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.9376,corrupted_babble_moderate,god bless him i oo on hein thit rare,0.49237290024757385,0.6917808055877686,0.8321811556816101
+stress_w3_EBVS_EBVS_arctic_a0007_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.9087,corrupted_babble_moderate,and you always hov see is ronin hery,0.48717036843299866,0.7034482955932617,0.8444191813468933
+stress_w3_EBVS_EBVS_arctic_a0008_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.1106,corrupted_babble_moderate,gad relent him just his arm,0.3911374807357788,0.6571428775787354,0.8711217045783997
+stress_w3_EBVS_EBVS_arctic_a0009_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.0817,corrupted_babble_moderate,he turned shortly and thes pes in possity,0.38450756669044495,0.6797385811805725,0.8799721002578735
+stress_w3_EBVS_EBVS_arctic_a0010_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.1972,corrupted_babble_moderate,i'm playing as e had isi of his name,0.482644259929657,0.6918238997459412,0.8420813083648682
+stress_w3_HCC_HCC_arctic_a0001_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.9461,corrupted_babble_moderate,author of the igugal fas so as to si,0.5391680598258972,0.7006802558898926,0.8268663883209229
+stress_w3_HCC_HCC_arctic_a0002_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.3481,corrupted_babble_moderate,not at discosryal face no aers reor,0.5855012536048889,0.7485030293464661,0.8116682171821594
+stress_w3_HCC_HCC_arctic_a0003_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.1814,corrupted_babble_moderate,for the twentieth hir a evening yer joyus,0.3297056555747986,0.6835443377494812,0.8934109210968018
+stress_w3_HCC_HCC_arctic_a0004_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.201,corrupted_babble_moderate,lord barbau him t,0.474305659532547,0.7889907956123352,0.8400295376777649
+stress_w3_HCC_HCC_arctic_a0005_babble_moderate,W3_Babble_Moderate,stress_stream,3,1.3873,corrupted_babble_moderate,will we ourfar,0.34478864073753357,0.739130437374115,0.8911529779434204
+stress_w3_HCC_HCC_arctic_a0006_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.8481,corrupted_babble_moderate,god bless him who all go and see her for ever,0.3017788529396057,0.577464759349823,0.9004275798797607
+stress_w3_HCC_HCC_arctic_a0007_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.8088,corrupted_babble_moderate,and you always fassee is toin tro,0.5325474143028259,0.699999988079071,0.8201597929000854
+stress_w3_HCC_HCC_arctic_a0008_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.2598,corrupted_babble_moderate,gad noting esano,0.48061904311180115,0.8303571939468384,0.8523408770561218
+stress_w3_HCC_HCC_arctic_a0009_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.0245,corrupted_babble_moderate,he turned sharply viserous and woss te vail,0.3031517267227173,0.6133333444595337,0.8980379700660706
+stress_w3_HCC_HCC_arctic_a0010_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.1519,corrupted_babble_moderate,unplaying smo in while the sigt was ear,0.3533378541469574,0.6369426846504211,0.8839179277420044
+stress_w3_LXC_LXC_arctic_a0001_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.6075,corrupted_babble_moderate,otter gamy haw he stals can,0.4481441080570221,0.8055555820465088,0.8636289834976196
+stress_w3_LXC_LXC_arctic_a0002_babble_moderate,W3_Babble_Moderate,stress_stream,3,4.0376,corrupted_babble_moderate,ma is here heas come o has in,0.32173386216163635,0.7164179086685181,0.8974780440330505
+stress_w3_LXC_LXC_arctic_a0003_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.4463,corrupted_babble_moderate,ai ti i know te mae yonas,0.6366071701049805,0.819767415523529,0.7983265519142151
+stress_w3_LXC_LXC_arctic_a0004_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.6936,corrupted_babble_moderate,no an a se andwha,0.46256759762763977,0.8432835340499878,0.8596365451812744
+stress_w3_LXC_LXC_arctic_a0005_babble_moderate,W3_Babble_Moderate,stress_stream,3,1.5968,corrupted_babble_moderate,loy antha en,0.5689524412155151,0.8227848410606384,0.8202903866767883
+stress_w3_LXC_LXC_arctic_a0006_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.1883,corrupted_babble_moderate,at gus an i te hean in an an,0.5830833911895752,0.7735849022865295,0.8068948984146118
+stress_w3_LXC_LXC_arctic_a0007_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.2313,corrupted_babble_moderate,ani not se an spea,0.4584959149360657,0.8695652484893799,0.8627076745033264
+stress_w3_LXC_LXC_arctic_a0008_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.457,corrupted_babble_moderate,landi ran he has in tine,0.5053237080574036,0.7295081615447998,0.831682562828064
+stress_w3_LXC_LXC_arctic_a0009_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.3279,corrupted_babble_moderate,hes ain sudday and hes benin afer dinner,0.5136956572532654,0.6807228922843933,0.8294206857681274
+stress_w3_LXC_LXC_arctic_a0010_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.242,corrupted_babble_moderate,and i sawhow her elside heis eving,0.44441214203834534,0.6894410252571106,0.851246178150177
+stress_w3_MBX_MBX_arctic_a0001_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.9954,corrupted_babble_moderate,ater en esypram will seals te sen,0.4648232161998749,0.7382550239562988,0.8461871147155762
+stress_w3_MBX_MBX_arctic_a0002_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.1251,corrupted_babble_moderate,ni he prekido a tom al that i good boy,0.5219085216522217,0.692307710647583,0.8226936459541321
+stress_w3_MBX_MBX_arctic_a0003_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.1158,corrupted_babble_moderate,but the twentis high teir ennings you man sor hands,0.4766160845756531,0.625806450843811,0.8513025045394897
+stress_w3_MBX_MBX_arctic_a0004_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.3843,corrupted_babble_moderate,hord i last you ell,0.2894243001937866,0.7881355881690979,0.9136062860488892
+stress_w3_MBX_MBX_arctic_a0005_babble_moderate,W3_Babble_Moderate,stress_stream,3,1.1991,corrupted_babble_moderate,wil we fhead,0.5160958766937256,0.7288135886192322,0.8236390352249146
+stress_w3_MBX_MBX_arctic_a0006_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.8287,corrupted_babble_moderate,bless'm i hoall o ill seei at fren,0.5763673186302185,0.6879432201385498,0.8060820698738098
+stress_w3_MBX_MBX_arctic_a0007_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.801,corrupted_babble_moderate,and yoing ontsea and spirlited the gree,0.49284714460372925,0.6762589812278748,0.8392367959022522
+stress_w3_MBX_MBX_arctic_a0008_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.0324,corrupted_babble_moderate,and learnting yus in time,0.365105539560318,0.712871253490448,0.8739117980003357
+stress_w3_MBX_MBX_arctic_a0009_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.9676,corrupted_babble_moderate,returnd sarpen and his presin osent an,0.4284520745277405,0.7027027010917664,0.8485697507858276
+stress_w3_MBX_MBX_arctic_a0010_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.0787,corrupted_babble_moderate,and buy a single hand woar boks ide losing aim,0.4020947515964508,0.6274510025978088,0.8580513596534729
+stress_w3_TLX_TLX_arctic_a0001_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.685,corrupted_babble_moderate,arthur anensfair first sears et cetera,0.35817793011665344,0.739130437374115,0.8909175992012024
+stress_w3_TLX_TLX_arctic_a0002_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.885,corrupted_babble_moderate,now dismisse jehes some oasasd idnan,0.545756459236145,0.7731958627700806,0.8292328715324402
+stress_w3_TLX_TLX_arctic_a0003_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.715,corrupted_babble_moderate,for the side sie a an so mes your hands,0.5421676635742188,0.7513513565063477,0.8212303519248962
+stress_w3_TLX_TLX_arctic_a0004_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.915,corrupted_babble_moderate,nor than as see her gain ther,0.404139906167984,0.7655172348022461,0.8693243861198425
+stress_w3_TLX_TLX_arctic_a0005_babble_moderate,W3_Babble_Moderate,stress_stream,3,1.815,corrupted_babble_moderate,no er forges,0.33253931999206543,0.8222222328186035,0.8995144367218018
+stress_w3_TLX_TLX_arctic_a0006_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.475,corrupted_babble_moderate,gan bussom i hope all the wi see tem forever,0.3988913297653198,0.6705201864242554,0.8642934560775757
+stress_w3_TLX_TLX_arctic_a0007_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.395,corrupted_babble_moderate,and yies ana sa ane elismisgake,0.5086890459060669,0.7810651063919067,0.827182412147522
+stress_w3_TLX_TLX_arctic_a0008_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.585,corrupted_babble_moderate,badle tirecinsis in time,0.38064077496528625,0.7829457521438599,0.8715539574623108
+stress_w3_TLX_TLX_arctic_a0009_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.815,corrupted_babble_moderate,you tun sharl with is ted on coss te fal,0.5503209829330444,0.7631579041481018,0.823765754699707
+stress_w3_TLX_TLX_arctic_a0010_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.725,corrupted_babble_moderate,and i a sila hand in that will sid is again,0.38924193382263184,0.7096773982048035,0.8788081407546997
+stress_w3_YDCK_YDCK_arctic_a0001_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.4439,corrupted_babble_moderate,ofterle yoter firs ears a semrar,0.4875694513320923,0.7543859481811523,0.8409243822097778
+stress_w3_YDCK_YDCK_arctic_a0002_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.6308,corrupted_babble_moderate,nowi is as yo i a her sir olsitawar,0.5925447344779968,0.7845304012298584,0.8132186532020569
+stress_w3_YDCK_YDCK_arctic_a0003_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.4719,corrupted_babble_moderate,there's an i i as i net o a,0.5634447336196899,0.8265895843505859,0.8225173354148865
+stress_w3_YDCK_YDCK_arctic_a0004_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.7243,corrupted_babble_moderate,lord am i so ar tou,0.4499035179615021,0.7925925850868225,0.8671216368675232
+stress_w3_YDCK_YDCK_arctic_a0005_babble_moderate,W3_Babble_Moderate,stress_stream,3,1.6963,corrupted_babble_moderate,o there my ife,0.42435503005981445,0.761904776096344,0.8539688587188721
+stress_w3_YDCK_YDCK_arctic_a0006_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.2477,corrupted_babble_moderate,gad us him as ho a las and for ever,0.42540085315704346,0.7222222089767456,0.864635169506073
+stress_w3_YDCK_YDCK_arctic_a0007_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.1729,corrupted_babble_moderate,and vos asinas res ar,0.45745861530303955,0.841772198677063,0.8648853898048401
+stress_w3_YDCK_YDCK_arctic_a0008_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.4159,corrupted_babble_moderate,ga aesinfy,0.42772039771080017,0.9000000357627869,0.8775336146354675
+stress_w3_YDCK_YDCK_arctic_a0009_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.5654,corrupted_babble_moderate,he turne shity it histers and harses here,0.44140201807022095,0.7247191071510315,0.8569083213806152
+stress_w3_YDCK_YDCK_arctic_a0010_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.4813,corrupted_babble_moderate,and i a sie he therea sa ans,0.5570099353790283,0.8208092451095581,0.8263258337974548
+stress_w3_ZHAA_ZHAA_arctic_a0001_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.5095,corrupted_babble_moderate,arthur ene ter wo ens atsever,0.537865400314331,0.8114285469055176,0.8331948518753052
+stress_w3_ZHAA_ZHAA_arctic_a0002_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.7,corrupted_babble_moderate,not it is isie at his time was a sater,0.4397073984146118,0.75,0.8614727854728699
+stress_w3_ZHAA_ZHAA_arctic_a0003_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.5381,corrupted_babble_moderate,for the twine ti ansyour measore hands,0.4750590920448303,0.7443181872367859,0.8455188274383545
+stress_w3_ZHAA_ZHAA_arctic_a0004_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.7762,corrupted_babble_moderate,nor a ma se ther now,0.37417343258857727,0.8405797481536865,0.884048342704773
+stress_w3_ZHAA_ZHAA_arctic_a0005_babble_moderate,W3_Babble_Moderate,stress_stream,3,1.7286,corrupted_babble_moderate,only i not ny yet,0.3735697567462921,0.7209302186965942,0.8827645778656006
+stress_w3_ZHAA_ZHAA_arctic_a0006_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.3095,corrupted_babble_moderate,gan osim ho e ell see him for ever,0.3948218822479248,0.7212120890617371,0.8641886115074158
+stress_w3_ZHAA_ZHAA_arctic_a0007_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.2333,corrupted_babble_moderate,and yors must seeance her as i ma,0.4153676927089691,0.7515528202056885,0.8700152039527893
+stress_w3_ZHAA_ZHAA_arctic_a0008_babble_moderate,W3_Babble_Moderate,stress_stream,3,2.4619,corrupted_babble_moderate,there the lav an the centa,0.3814927935600281,0.7622950673103333,0.8793952465057373
+stress_w3_ZHAA_ZHAA_arctic_a0009_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.6333,corrupted_babble_moderate,he turned sharply and faced cristen across the few,0.2533806562423706,0.6685082912445068,0.9149500131607056
+stress_w3_ZHAA_ZHAA_arctic_a0010_babble_moderate,W3_Babble_Moderate,stress_stream,3,3.5476,corrupted_babble_moderate,and fanci at i ot the sie eten,0.48017755150794983,0.7966101765632629,0.8453919291496277
+stress_w4_ABA_ABA_arctic_a0001_reverberation,W4_Reverberation,stress_stream,4,3.4053,corrupted_reverberation,author of the dasy forin pil seals at cetera,0.4196910262107849,0.6470588445663452,0.8662511706352234
+stress_w4_ABA_ABA_arctic_a0002_reverberation,W4_Reverberation,stress_stream,4,3.5527,corrupted_reverberation,not disreuar gay tom all as wewar,0.46732696890830994,0.7288135886192322,0.8478165864944458
+stress_w4_ABA_ABA_arctic_a0003_reverberation,W4_Reverberation,stress_stream,4,3.5422,corrupted_reverberation,for i hongy tine that eing to men shook hands,0.43769535422325134,0.6477273106575012,0.8530768156051636
+stress_w4_ABA_ABA_arctic_a0004_reverberation,W4_Reverberation,stress_stream,4,2.7106,corrupted_reverberation,more god i see you again till,0.24790702760219574,0.6074073910713196,0.9210684895515442
+stress_w4_ABA_ABA_arctic_a0005_reverberation,W4_Reverberation,stress_stream,4,1.3633,corrupted_reverberation,gloomy out of the head,0.258486270904541,0.5820895433425903,0.9159767031669617
+stress_w4_ABA_ABA_arctic_a0006_reverberation,W4_Reverberation,stress_stream,4,3.2159,corrupted_reverberation,god blessem iol over onset of bran,0.4253568649291992,0.768750011920929,0.8654695749282837
+stress_w4_ABA_ABA_arctic_a0007_reverberation,W4_Reverberation,stress_stream,4,3.1843,corrupted_reverberation,and you alway want to see it in hi suprlative degree,0.42801976203918457,0.5189873576164246,0.8532068729400635
+stress_w4_ABA_ABA_arctic_a0008_reverberation,W4_Reverberation,stress_stream,4,2.3106,corrupted_reverberation,the e learnd he dus in time,0.4280819296836853,0.7043477892875671,0.8572369813919067
+stress_w4_ABA_ABA_arctic_a0009_reverberation,W4_Reverberation,stress_stream,4,3.3737,corrupted_reverberation,he turried sharply and vade creste across the table,0.31419339776039124,0.6011905074119568,0.8951063752174377
+stress_w4_ABA_ABA_arctic_a0010_reverberation,W4_Reverberation,stress_stream,4,3.5001,corrupted_reverberation,and playing his ingle hand in a osid o whose gam,0.3839881122112274,0.6206896305084229,0.8618927597999573
+stress_w4_ASI_ASI_arctic_a0001_reverberation,W4_Reverberation,stress_stream,4,3.2351,corrupted_reverberation,artar de danger cred fiipstiis sixica,0.27021506428718567,0.739130437374115,0.9168530702590942
+stress_w4_ASI_ASI_arctic_a0002_reverberation,W4_Reverberation,stress_stream,4,3.8451,corrupted_reverberation,not her dis particular case tomo bola's eyes id rekwarth,0.3549118638038635,0.640625,0.8768894076347351
+stress_w4_ASI_ASI_arctic_a0003_reverberation,W4_Reverberation,stress_stream,4,3.5651,corrupted_reverberation,for the twentieth time that evening the grue men shook hads,0.13738182187080383,0.5112359523773193,0.94793701171875
+stress_w4_ASI_ASI_arctic_a0004_reverberation,W4_Reverberation,stress_stream,4,2.825,corrupted_reverberation,lord but i am glad to see you again phil,0.15107567608356476,0.567375898361206,0.9429563283920288
+stress_w4_ASI_ASI_arctic_a0005_reverberation,W4_Reverberation,stress_stream,4,1.835,corrupted_reverberation,may we yever farget it,0.24970345199108124,0.7252747416496277,0.9240326881408691
+stress_w4_ASI_ASI_arctic_a0006_reverberation,W4_Reverberation,stress_stream,4,3.7451,corrupted_reverberation,god bless them i hope i will go on seeing the ufarawa,0.23471620678901672,0.5668449401855469,0.9198530316352844
+stress_w4_ASI_ASI_arctic_a0007_reverberation,W4_Reverberation,stress_stream,4,3.125,corrupted_reverberation,and you are this one to see it in tha superle tu degri,0.22922901809215546,0.5897436141967773,0.9188708066940308
+stress_w4_ASI_ASI_arctic_a0008_reverberation,W4_Reverberation,stress_stream,4,2.5851,corrupted_reverberation,gad your little kane just in time,0.2423277050256729,0.6744186282157898,0.9195781350135803
+stress_w4_ASI_ASI_arctic_a0009_reverberation,W4_Reverberation,stress_stream,4,3.5451,corrupted_reverberation,he turne shalt be and faceed grexen acoss the table,0.31615397334098816,0.6327683925628662,0.8886873722076416
+stress_w4_ASI_ASI_arctic_a0010_reverberation,W4_Reverberation,stress_stream,4,3.4551,corrupted_reverberation,i am playing a single hand in what looks like a losing gal,0.15633702278137207,0.5174418687820435,0.9450087547302246
+stress_w4_BJM_BJM_arctic_a0001_reverberation,W4_Reverberation,stress_stream,4,3.5164,corrupted_reverberation,ill hav behav had few see if,0.3646720051765442,0.8171428442001343,0.8817894458770752
+stress_w4_BJM_BJM_arctic_a0002_reverberation,W4_Reverberation,stress_stream,4,4.1794,corrupted_reverberation,argar is mihis how was i ew or,0.4028259515762329,0.764423131942749,0.872747004032135
+stress_w4_BJM_BJM_arctic_a0003_reverberation,W4_Reverberation,stress_stream,4,3.8751,corrupted_reverberation,foundli her either hearing the humage topas,0.4331822395324707,0.7150259017944336,0.861164391040802
+stress_w4_BJM_BJM_arctic_a0004_reverberation,W4_Reverberation,stress_stream,4,3.0706,corrupted_reverberation,nor ran that is you aakian,0.30116018652915955,0.758169949054718,0.9088337421417236
+stress_w4_BJM_BJM_arctic_a0005_reverberation,W4_Reverberation,stress_stream,4,1.9946,corrupted_reverberation,we we has aay,0.416631281375885,0.8282828330993652,0.8733747005462646
+stress_w4_BJM_BJM_arctic_a0006_reverberation,W4_Reverberation,stress_stream,4,4.0708,corrupted_reverberation,lord is there i who are you ar sen of fer life,0.3399359881877899,0.7142857313156128,0.898552656173706
+stress_w4_BJM_BJM_arctic_a0007_reverberation,W4_Reverberation,stress_stream,4,3.3967,corrupted_reverberation,ad yo is wak se aszucoriiyly,0.6260958313941956,0.8106508851051331,0.8062471747398376
+stress_w4_BJM_BJM_arctic_a0008_reverberation,W4_Reverberation,stress_stream,4,2.8099,corrupted_reverberation,gan you rlerve ham juste i,0.5228739380836487,0.7785714268684387,0.8325828313827515
+stress_w4_BJM_BJM_arctic_a0009_reverberation,W4_Reverberation,stress_stream,4,3.8533,corrupted_reverberation,he new sharple har face greson o ashim,0.41444987058639526,0.7760416865348816,0.8570951223373413
+stress_w4_BJM_BJM_arctic_a0010_reverberation,W4_Reverberation,stress_stream,4,3.7555,corrupted_reverberation,and yet hi seengat hand e more reserve e losang year,0.45961955189704895,0.6524064540863037,0.8481305837631226
+stress_w4_BVT_BVT_arctic_a0001_reverberation,W4_Reverberation,stress_stream,4,3.6762,corrupted_reverberation,ater of the naser fral fitle seals at sutte,0.5130665898323059,0.6721311211585999,0.834873378276825
+stress_w4_BVT_BVT_arctic_a0002_reverberation,W4_Reverberation,stress_stream,4,3.8353,corrupted_reverberation,not his pirticular hate son halliedg to the or,0.4705512523651123,0.6806282997131348,0.8438270092010498
+stress_w4_BVT_BVT_arctic_a0003_reverberation,W4_Reverberation,stress_stream,4,3.8239,corrupted_reverberation,but it on gi hard that etening to man shook hands,0.310899555683136,0.6578947901725769,0.898698091506958
+stress_w4_BVT_BVT_arctic_a0004_reverberation,W4_Reverberation,stress_stream,4,2.9262,corrupted_reverberation,hord ra i to you and fell,0.29398420453071594,0.7534246444702148,0.9026089906692505
+stress_w4_BVT_BVT_arctic_a0005_reverberation,W4_Reverberation,stress_stream,4,1.4717,corrupted_reverberation,will we have forhed,0.3350691795349121,0.6301369667053223,0.8837623000144958
+stress_w4_BVT_BVT_arctic_a0006_reverberation,W4_Reverberation,stress_stream,4,3.4717,corrupted_reverberation,ah usn io ova an an and fe,0.4638807475566864,0.8208092451095581,0.8490706086158752
+stress_w4_BVT_BVT_arctic_a0007_reverberation,W4_Reverberation,stress_stream,4,3.4376,corrupted_reverberation,and he aays gong to see it in superlian degree,0.4401501715183258,0.6491228342056274,0.8514823913574219
+stress_w4_BVT_BVT_arctic_a0008_reverberation,W4_Reverberation,stress_stream,4,2.4944,corrupted_reverberation,and ler king us in time,0.4442238509654999,0.7580645084381104,0.8658182621002197
+stress_w4_BVT_BVT_arctic_a0009_reverberation,W4_Reverberation,stress_stream,4,3.6421,corrupted_reverberation,he turned sharply and mase frets an hoss the table,0.29117879271507263,0.6574586033821106,0.9004757404327393
+stress_w4_BVT_BVT_arctic_a0010_reverberation,W4_Reverberation,stress_stream,4,3.7785,corrupted_reverberation,and i a single head in almos si losing aim,0.27901163697242737,0.6808510422706604,0.9088889956474304
+stress_w4_BWC_BWC_arctic_a0001_reverberation,W4_Reverberation,stress_stream,4,3.5945,corrupted_reverberation,author the nazy trium fellow seal a suen,0.46409112215042114,0.7206703424453735,0.8543375134468079
+stress_w4_BWC_BWC_arctic_a0002_reverberation,W4_Reverberation,stress_stream,4,3.7501,corrupted_reverberation,now this particular a song all edge foot more,0.29690396785736084,0.6684492230415344,0.9063338041305542
+stress_w4_BWC_BWC_arctic_a0003_reverberation,W4_Reverberation,stress_stream,4,3.7389,corrupted_reverberation,but on if i tat evening two men shook hands,0.24915818870067596,0.6612903475761414,0.9205751419067383
+stress_w4_BWC_BWC_arctic_a0004_reverberation,W4_Reverberation,stress_stream,4,2.8612,corrupted_reverberation,hort buti la see you hend tell,0.3932758569717407,0.6760563254356384,0.8642101883888245
+stress_w4_BWC_BWC_arctic_a0005_reverberation,W4_Reverberation,stress_stream,4,1.4389,corrupted_reverberation,lui erforhead,0.4556075632572174,0.7605633735656738,0.8598009943962097
+stress_w4_BWC_BWC_arctic_a0006_reverberation,W4_Reverberation,stress_stream,4,3.3945,corrupted_reverberation,god bless him i hogoansiated frever,0.3004207909107208,0.7278106808662415,0.8972857594490051
+stress_w4_BWC_BWC_arctic_a0007_reverberation,W4_Reverberation,stress_stream,4,3.3612,corrupted_reverberation,and owin on to sat in spurlet in degree,0.5390275120735168,0.688622772693634,0.8203766942024231
+stress_w4_BWC_BWC_arctic_a0008_reverberation,W4_Reverberation,stress_stream,4,2.4389,corrupted_reverberation,et i lerke dustit time,0.42627742886543274,0.7933883666992188,0.8682607412338257
+stress_w4_BWC_BWC_arctic_a0009_reverberation,W4_Reverberation,stress_stream,4,3.5611,corrupted_reverberation,he turned sharply and made prize across the table,0.18279507756233215,0.5932203531265259,0.9372863173484802
+stress_w4_BWC_BWC_arctic_a0010_reverberation,W4_Reverberation,stress_stream,4,3.6945,corrupted_reverberation,a i sig had or hosile lusi am,0.2743511497974396,0.782608687877655,0.9084325432777405
+stress_w4_EBVS_EBVS_arctic_a0001_reverberation,W4_Reverberation,stress_stream,4,3.1106,corrupted_reverberation,author of the nasufrail fhills heals the son,0.3364611268043518,0.625806450843811,0.8866189122200012
+stress_w4_EBVS_EBVS_arctic_a0002_reverberation,W4_Reverberation,stress_stream,4,3.2452,corrupted_reverberation,not a discritlor hason all dhi wo it were,0.4754282534122467,0.6913580298423767,0.8448284864425659
+stress_w4_EBVS_EBVS_arctic_a0003_reverberation,W4_Reverberation,stress_stream,4,3.2356,corrupted_reverberation,for the tunkey f han hat evening to mad shook hands,0.3328499495983124,0.590062141418457,0.8819441795349121
+stress_w4_EBVS_EBVS_arctic_a0004_reverberation,W4_Reverberation,stress_stream,4,2.476,corrupted_reverberation,more but il a you in till,0.3563864529132843,0.6666666269302368,0.8631114959716797
+stress_w4_EBVS_EBVS_arctic_a0005_reverberation,W4_Reverberation,stress_stream,4,1.2452,corrupted_reverberation,will we out of hed,0.21115508675575256,0.6129032373428345,0.9314585328102112
+stress_w4_EBVS_EBVS_arctic_a0006_reverberation,W4_Reverberation,stress_stream,4,2.9376,corrupted_reverberation,god blessent i woll last edan for ever,0.3999415934085846,0.6849315166473389,0.868484377861023
+stress_w4_EBVS_EBVS_arctic_a0007_reverberation,W4_Reverberation,stress_stream,4,2.9087,corrupted_reverberation,and you alway ot sad in as roundea degree,0.4975721538066864,0.6068965196609497,0.8439812064170837
+stress_w4_EBVS_EBVS_arctic_a0008_reverberation,W4_Reverberation,stress_stream,4,2.1106,corrupted_reverberation,gad olekin es his hime,0.5139232873916626,0.761904776096344,0.8335156440734863
+stress_w4_EBVS_EBVS_arctic_a0009_reverberation,W4_Reverberation,stress_stream,4,3.0817,corrupted_reverberation,he turned sharply and gaze priseant oss te tay,0.29835769534111023,0.5882353186607361,0.8972085118293762
+stress_w4_EBVS_EBVS_arctic_a0010_reverberation,W4_Reverberation,stress_stream,4,3.1972,corrupted_reverberation,i'm playing a single had toa hosat whose name,0.30996567010879517,0.5974842309951782,0.8942707777023315
+stress_w4_HCC_HCC_arctic_a0001_reverberation,W4_Reverberation,stress_stream,4,2.9461,corrupted_reverberation,arthuragecratf seel sir,0.6226072907447815,0.8163264989852905,0.8132132291793823
+stress_w4_HCC_HCC_arctic_a0002_reverberation,W4_Reverberation,stress_stream,4,3.3481,corrupted_reverberation,not this particular haste tom a asked we wore,0.4145539402961731,0.6467065811157227,0.8674943447113037
+stress_w4_HCC_HCC_arctic_a0003_reverberation,W4_Reverberation,stress_stream,4,3.1814,corrupted_reverberation,for the time yo of time of that evening you er sourguess,0.4302406907081604,0.4873417913913727,0.8568633198738098
+stress_w4_HCC_HCC_arctic_a0004_reverberation,W4_Reverberation,stress_stream,4,2.201,corrupted_reverberation,lord ar last year headfell,0.33430296182632446,0.7155963182449341,0.885266900062561
+stress_w4_HCC_HCC_arctic_a0005_reverberation,W4_Reverberation,stress_stream,4,1.3873,corrupted_reverberation,wowe are here,0.4450555443763733,0.7681159377098083,0.8504450917243958
+stress_w4_HCC_HCC_arctic_a0006_reverberation,W4_Reverberation,stress_stream,4,2.8481,corrupted_reverberation,god bless him i hoill i ill seei for her,0.487233430147171,0.6619718074798584,0.8298487067222595
+stress_w4_HCC_HCC_arctic_a0007_reverberation,W4_Reverberation,stress_stream,4,2.8088,corrupted_reverberation,and you always want to see as firm and hurry,0.3798597753047943,0.5214285850524902,0.8757213354110718
+stress_w4_HCC_HCC_arctic_a0008_reverberation,W4_Reverberation,stress_stream,4,2.2598,corrupted_reverberation,gad lurking jest in time,0.2404794842004776,0.7142857313156128,0.9229779243469238
+stress_w4_HCC_HCC_arctic_a0009_reverberation,W4_Reverberation,stress_stream,4,3.0245,corrupted_reverberation,he turned sharply thre services aross tha table,0.2672397494316101,0.5666666626930237,0.9079124331474304
+stress_w4_HCC_HCC_arctic_a0010_reverberation,W4_Reverberation,stress_stream,4,3.1519,corrupted_reverberation,and wais your head while the slat was yang,0.3971557319164276,0.6242038011550903,0.8696025013923645
+stress_w4_LXC_LXC_arctic_a0001_reverberation,W4_Reverberation,stress_stream,4,3.6075,corrupted_reverberation,aera nam hal ersalstan,0.5169061422348022,0.8222222328186035,0.8388833403587341
+stress_w4_LXC_LXC_arctic_a0002_reverberation,W4_Reverberation,stress_stream,4,4.0376,corrupted_reverberation,my is he cam oi inmer,0.2850745916366577,0.8358208537101746,0.9139617681503296
+stress_w4_LXC_LXC_arctic_a0003_reverberation,W4_Reverberation,stress_stream,4,3.4463,corrupted_reverberation,at he tin time on evening he rose gen hemens,0.4284836947917938,0.6279069781303406,0.8579795956611633
+stress_w4_LXC_LXC_arctic_a0004_reverberation,W4_Reverberation,stress_stream,4,2.6936,corrupted_reverberation,more than my dear ann how,0.2818444073200226,0.7089552283287048,0.9076827168464661
+stress_w4_LXC_LXC_arctic_a0005_reverberation,W4_Reverberation,stress_stream,4,1.5968,corrupted_reverberation,loy anterd again,0.47539010643959045,0.7341772317886353,0.8512181639671326
+stress_w4_LXC_LXC_arctic_a0006_reverberation,W4_Reverberation,stress_stream,4,3.1883,corrupted_reverberation,anwas my wholehour came in there,0.30908140540122986,0.6855345964431763,0.8940711617469788
+stress_w4_LXC_LXC_arctic_a0007_reverberation,W4_Reverberation,stress_stream,4,3.2313,corrupted_reverberation,i once yis ured is jrning,0.5169399976730347,0.782608687877655,0.8272473812103271
+stress_w4_LXC_LXC_arctic_a0008_reverberation,W4_Reverberation,stress_stream,4,2.457,corrupted_reverberation,ta o i oleston cri,0.5652499198913574,0.8114753365516663,0.8117045164108276
+stress_w4_LXC_LXC_arctic_a0009_reverberation,W4_Reverberation,stress_stream,4,3.3279,corrupted_reverberation,he had shatma and made her at hon afeegon,0.47791504859924316,0.6746987700462341,0.8472941517829895
+stress_w4_LXC_LXC_arctic_a0010_reverberation,W4_Reverberation,stress_stream,4,3.242,corrupted_reverberation,an ranis tihaa of fade was eing,0.5222198367118835,0.739130437374115,0.835476815700531
+stress_w4_MBX_MBX_arctic_a0001_reverberation,W4_Reverberation,stress_stream,4,2.9954,corrupted_reverberation,audor of the dasy trm no steals a sut,0.5537964105606079,0.6912751793861389,0.8277193903923035
+stress_w4_MBX_MBX_arctic_a0002_reverberation,W4_Reverberation,stress_stream,4,3.1251,corrupted_reverberation,not discreted gate tong all a wi wor,0.48102089762687683,0.7179487347602844,0.8422587513923645
+stress_w4_MBX_MBX_arctic_a0003_reverberation,W4_Reverberation,stress_stream,4,3.1158,corrupted_reverberation,but it hungry hard that etening to men shook hands,0.38185763359069824,0.5999999642372131,0.8716095089912415
+stress_w4_MBX_MBX_arctic_a0004_reverberation,W4_Reverberation,stress_stream,4,2.3843,corrupted_reverberation,hord o ga you hand fell,0.40645915269851685,0.7288135886192322,0.86219322681427
+stress_w4_MBX_MBX_arctic_a0005_reverberation,W4_Reverberation,stress_stream,4,1.1991,corrupted_reverberation,will we have had,0.33682355284690857,0.694915235042572,0.88763427734375
+stress_w4_MBX_MBX_arctic_a0006_reverberation,W4_Reverberation,stress_stream,4,2.8287,corrupted_reverberation,god less't i hold a ansin and for ever,0.3908751606941223,0.6595744490623474,0.8703067898750305
+stress_w4_MBX_MBX_arctic_a0007_reverberation,W4_Reverberation,stress_stream,4,2.801,corrupted_reverberation,and lon conciate in s erla e bgre,0.6243029236793518,0.6834532618522644,0.7903551459312439
+stress_w4_MBX_MBX_arctic_a0008_reverberation,W4_Reverberation,stress_stream,4,2.0324,corrupted_reverberation,and letter gat jus his time,0.4415530860424042,0.6732673048973083,0.8625780344009399
+stress_w4_MBX_MBX_arctic_a0009_reverberation,W4_Reverberation,stress_stream,4,2.9676,corrupted_reverberation,he fairis artly and mak present cought to hang,0.4019847512245178,0.6351351737976074,0.8719391822814941
+stress_w4_MBX_MBX_arctic_a0010_reverberation,W4_Reverberation,stress_stream,4,3.0787,corrupted_reverberation,advi hi el head what will silusing aim,0.5242475867271423,0.6928104758262634,0.8328386545181274
+stress_w4_TLX_TLX_arctic_a0001_reverberation,W4_Reverberation,stress_stream,4,3.685,corrupted_reverberation,autherinvanar chal philisteas et cetera,0.40776240825653076,0.717391312122345,0.8608704805374146
+stress_w4_TLX_TLX_arctic_a0002_reverberation,W4_Reverberation,stress_stream,4,3.885,corrupted_reverberation,now it is the particular hase tom of all jaskli or,0.3298525810241699,0.675257682800293,0.8893982172012329
+stress_w4_TLX_TLX_arctic_a0003_reverberation,W4_Reverberation,stress_stream,4,3.715,corrupted_reverberation,in the finest time that evening the two men shook hands,0.20606739819049835,0.5297297239303589,0.9266296029090881
+stress_w4_TLX_TLX_arctic_a0004_reverberation,W4_Reverberation,stress_stream,4,2.915,corrupted_reverberation,lord i'm glad to see you can fill,0.24869053065776825,0.634482741355896,0.9173364043235779
+stress_w4_TLX_TLX_arctic_a0005_reverberation,W4_Reverberation,stress_stream,4,1.815,corrupted_reverberation,ohy ever forget,0.22664205729961395,0.7111111283302307,0.929042398929596
+stress_w4_TLX_TLX_arctic_a0006_reverberation,W4_Reverberation,stress_stream,4,3.475,corrupted_reverberation,god bless him i hope i'll gons hei an forever,0.3271898329257965,0.6242774724960327,0.8892977237701416
+stress_w4_TLX_TLX_arctic_a0007_reverberation,W4_Reverberation,stress_stream,4,3.395,corrupted_reverberation,and you always want to see it in as supposea degree,0.1829625368118286,0.5088757276535034,0.9344736337661743
+stress_w4_TLX_TLX_arctic_a0008_reverberation,W4_Reverberation,stress_stream,4,2.585,corrupted_reverberation,canot ter letterking just in time,0.2924440801143646,0.6511628031730652,0.8985469341278076
+stress_w4_TLX_TLX_arctic_a0009_reverberation,W4_Reverberation,stress_stream,4,3.815,corrupted_reverberation,he turned sharply and face faon across the table,0.23323681950569153,0.5947368741035461,0.915604293346405
+stress_w4_TLX_TLX_arctic_a0010_reverberation,W4_Reverberation,stress_stream,4,3.725,corrupted_reverberation,and thrying a single head in taeside e lozing cane,0.2801066040992737,0.6451612710952759,0.9021342992782593
+stress_w4_YDCK_YDCK_arctic_a0001_reverberation,W4_Reverberation,stress_stream,4,3.4439,corrupted_reverberation,often an your char first years et cetera,0.24288836121559143,0.6725146174430847,0.9202665090560913
+stress_w4_YDCK_YDCK_arctic_a0002_reverberation,W4_Reverberation,stress_stream,4,3.6308,corrupted_reverberation,now it isat here a hashan evor tetabor,0.5620344877243042,0.7292817831039429,0.8199722766876221
+stress_w4_YDCK_YDCK_arctic_a0003_reverberation,W4_Reverberation,stress_stream,4,3.4719,corrupted_reverberation,it its hiny time i eans you madge your hands,0.4592898488044739,0.6127167344093323,0.8481963872909546
+stress_w4_YDCK_YDCK_arctic_a0004_reverberation,W4_Reverberation,stress_stream,4,2.7243,corrupted_reverberation,lord ave i se you hanill,0.30800655484199524,0.7259259223937988,0.8926907181739807
+stress_w4_YDCK_YDCK_arctic_a0005_reverberation,W4_Reverberation,stress_stream,4,1.6963,corrupted_reverberation,el her i hat,0.4044620096683502,0.761904776096344,0.8687946200370789
+stress_w4_YDCK_YDCK_arctic_a0006_reverberation,W4_Reverberation,stress_stream,4,3.2477,corrupted_reverberation,god bless him i ho al who as hir an for ever,0.30040445923805237,0.6234567761421204,0.893405020236969
+stress_w4_YDCK_YDCK_arctic_a0007_reverberation,W4_Reverberation,stress_stream,4,3.1729,corrupted_reverberation,and you yes on a sea in as earl as a ddream,0.27591705322265625,0.6265822649002075,0.9064944386482239
+stress_w4_YDCK_YDCK_arctic_a0008_reverberation,W4_Reverberation,stress_stream,4,2.4159,corrupted_reverberation,a yeter he is in tine,0.3000343143939972,0.7750000357627869,0.9060197472572327
+stress_w4_YDCK_YDCK_arctic_a0009_reverberation,W4_Reverberation,stress_stream,4,3.5654,corrupted_reverberation,he turned shyply in face dress nand hasse haho,0.35111814737319946,0.6516854166984558,0.8849413394927979
+stress_w4_YDCK_YDCK_arctic_a0010_reverberation,W4_Reverberation,stress_stream,4,3.4813,corrupted_reverberation,and like o see lile hand he lows on losing gan,0.39573296904563904,0.647398829460144,0.8592167496681213
+stress_w4_ZHAA_ZHAA_arctic_a0001_reverberation,W4_Reverberation,stress_stream,4,3.5095,corrupted_reverberation,author in hangershar most used et cetera,0.32941919565200806,0.6742857098579407,0.8828068375587463
+stress_w4_ZHAA_ZHAA_arctic_a0002_reverberation,W4_Reverberation,stress_stream,4,3.7,corrupted_reverberation,now it is ner he hear a hayham of ozas tewor,0.3782561719417572,0.6739130616188049,0.877396285533905
+stress_w4_ZHAA_ZHAA_arctic_a0003_reverberation,W4_Reverberation,stress_stream,4,3.5381,corrupted_reverberation,for the twenty time at evens you manage your hands,0.27899909019470215,0.6022727489471436,0.8973325490951538
+stress_w4_ZHAA_ZHAA_arctic_a0004_reverberation,W4_Reverberation,stress_stream,4,2.7762,corrupted_reverberation,mor tha as see you hanvill,0.3858579695224762,0.7463768124580383,0.8714269995689392
+stress_w4_ZHAA_ZHAA_arctic_a0005_reverberation,W4_Reverberation,stress_stream,4,1.7286,corrupted_reverberation,o bea overhead,0.3858073353767395,0.7674418687820435,0.8763920664787292
+stress_w4_ZHAA_ZHAA_arctic_a0006_reverberation,W4_Reverberation,stress_stream,4,3.3095,corrupted_reverberation,god bless him i hope i'll aes tee him for ever,0.3079475164413452,0.6060605645179749,0.8864521980285645
+stress_w4_ZHAA_ZHAA_arctic_a0007_reverberation,W4_Reverberation,stress_stream,4,3.2333,corrupted_reverberation,and yours a skin is srousitre,0.3870302736759186,0.7577639818191528,0.8799997568130493
+stress_w4_ZHAA_ZHAA_arctic_a0008_reverberation,W4_Reverberation,stress_stream,4,2.4619,corrupted_reverberation,carry him arin hes in time,0.31980663537979126,0.7459015846252441,0.8881528973579407
+stress_w4_ZHAA_ZHAA_arctic_a0009_reverberation,W4_Reverberation,stress_stream,4,3.6333,corrupted_reverberation,he turned sharply and gased pison across the table,0.21071383357048035,0.6187845468521118,0.9234821796417236
+stress_w4_ZHAA_ZHAA_arctic_a0010_reverberation,W4_Reverberation,stress_stream,4,3.5476,corrupted_reverberation,and risteal ahead hin wee silely cam,0.44328752160072327,0.7401130199432373,0.8512404561042786
+stress_w5_ABA_ABA_arctic_a0001_noise_severe,W5_Noise_Severe,stress_stream,5,3.4053,corrupted_noise_severe,alte,0.4230298697948456,0.9529411792755127,0.8873441219329834
+stress_w5_ABA_ABA_arctic_a0002_noise_severe,W5_Noise_Severe,stress_stream,5,3.5527,corrupted_noise_severe,lod te gata all like gutl,0.4726036787033081,0.8361582159996033,0.8552219271659851
+stress_w5_ABA_ABA_arctic_a0003_noise_severe,W5_Noise_Severe,stress_stream,5,3.5422,corrupted_noise_severe,wor eported py that donigt your pead,0.383889377117157,0.7556818127632141,0.8743373155593872
+stress_w5_ABA_ABA_arctic_a0004_noise_severe,W5_Noise_Severe,stress_stream,5,2.7106,corrupted_noise_severe,or by wy,0.30859804153442383,0.9037036895751953,0.9161982536315918
+stress_w5_ABA_ABA_arctic_a0005_noise_severe,W5_Noise_Severe,stress_stream,5,1.3633,corrupted_noise_severe,only head,0.27592936158180237,0.8059701323509216,0.9038618206977844
+stress_w5_ABA_ABA_arctic_a0006_noise_severe,W5_Noise_Severe,stress_stream,5,3.2159,corrupted_noise_severe,hod borten oon f,0.47018226981163025,0.893750011920929,0.8510937690734863
+stress_w5_ABA_ABA_arctic_a0007_noise_severe,W5_Noise_Severe,stress_stream,5,3.1843,corrupted_noise_severe,and onl on o,0.20867031812667847,0.9113924503326416,0.9469929933547974
+stress_w5_ABA_ABA_arctic_a0008_noise_severe,W5_Noise_Severe,stress_stream,5,2.3106,corrupted_noise_severe,er deio,0.34687742590904236,0.9043477773666382,0.8914579749107361
+stress_w5_ABA_ABA_arctic_a0009_noise_severe,W5_Noise_Severe,stress_stream,5,3.3737,corrupted_noise_severe,be very ugly at ator fat,0.3940207362174988,0.8154761791229248,0.8779610395431519
+stress_w5_ABA_ABA_arctic_a0010_noise_severe,W5_Noise_Severe,stress_stream,5,3.5001,corrupted_noise_severe,an oing more ha e day,0.40952765941619873,0.8333333134651184,0.872122585773468
+stress_w5_ASI_ASI_arctic_a0001_noise_severe,W5_Noise_Severe,stress_stream,5,3.2351,corrupted_noise_severe,artera degan de fa te te six,0.4724917709827423,0.807453453540802,0.8575795888900757
+stress_w5_ASI_ASI_arctic_a0002_noise_severe,W5_Noise_Severe,stress_stream,5,3.8451,corrupted_noise_severe,not a dit but giafis dom upon a valu with mor,0.4817371368408203,0.7291666865348816,0.848733127117157
+stress_w5_ASI_ASI_arctic_a0003_noise_severe,W5_Noise_Severe,stress_stream,5,3.5651,corrupted_noise_severe,on the twentieth time the fewma the fwo men so pas,0.35485994815826416,0.5898876190185547,0.890130877494812
+stress_w5_ASI_ASI_arctic_a0004_noise_severe,W5_Noise_Severe,stress_stream,5,2.825,corrupted_noise_severe,not but i am black of you against yom,0.14801399409770966,0.6241134405136108,0.9437918066978455
+stress_w5_ASI_ASI_arctic_a0005_noise_severe,W5_Noise_Severe,stress_stream,5,1.835,corrupted_noise_severe,wi i yella,0.482883095741272,0.8681318759918213,0.8520094156265259
+stress_w5_ASI_ASI_arctic_a0006_noise_severe,W5_Noise_Severe,stress_stream,5,3.7451,corrupted_noise_severe,god bles them i thope i go and kingdem fater,0.3575412631034851,0.6898396015167236,0.8771788477897644
+stress_w5_ASI_ASI_arctic_a0007_noise_severe,W5_Noise_Severe,stress_stream,5,3.125,corrupted_noise_severe,and you are yet onc to tinking that fo fot yi ti i in,0.6384321451187134,0.6025640964508057,0.7796410322189331
+stress_w5_ASI_ASI_arctic_a0008_noise_severe,W5_Noise_Severe,stress_stream,5,2.5851,corrupted_noise_severe,yes you are at tha ten just been done,0.39403000473976135,0.6279069781303406,0.8646147847175598
+stress_w5_ASI_ASI_arctic_a0009_noise_severe,W5_Noise_Severe,stress_stream,5,3.5451,corrupted_noise_severe,he done chaply and fir to becon upo the ting,0.5119908452033997,0.7175140976905823,0.8332314491271973
+stress_w5_ASI_ASI_arctic_a0010_noise_severe,W5_Noise_Severe,stress_stream,5,3.4551,corrupted_noise_severe,i plained the in the hand and watced it like e iegin,0.4843207001686096,0.6337209343910217,0.8320828676223755
+stress_w5_BJM_BJM_arctic_a0001_noise_severe,W5_Noise_Severe,stress_stream,5,3.5164,corrupted_noise_severe,all te to yo,0.3531498908996582,0.9200000166893005,0.9032436013221741
+stress_w5_BJM_BJM_arctic_a0002_noise_severe,W5_Noise_Severe,stress_stream,5,4.1794,corrupted_noise_severe,orderly it a,0.30294257402420044,0.9326923489570618,0.9225598573684692
+stress_w5_BJM_BJM_arctic_a0003_noise_severe,W5_Noise_Severe,stress_stream,5,3.8751,corrupted_noise_severe,or ved,0.3016209602355957,0.9585492014884949,0.9223342537879944
+stress_w5_BJM_BJM_arctic_a0004_noise_severe,W5_Noise_Severe,stress_stream,5,3.0706,corrupted_noise_severe,nor at tat bbory,0.30571484565734863,0.8758170008659363,0.9057039022445679
+stress_w5_BJM_BJM_arctic_a0005_noise_severe,W5_Noise_Severe,stress_stream,5,1.9946,corrupted_noise_severe,,0.28326091170310974,0.9696969985961914,0.9105730056762695
+stress_w5_BJM_BJM_arctic_a0006_noise_severe,W5_Noise_Severe,stress_stream,5,4.0708,corrupted_noise_severe,more mmore,0.280972421169281,0.9408866763114929,0.9220382571220398
+stress_w5_BJM_BJM_arctic_a0007_noise_severe,W5_Noise_Severe,stress_stream,5,3.3967,corrupted_noise_severe,i now all yo,0.16681990027427673,0.8994082808494568,0.9419259428977966
+stress_w5_BJM_BJM_arctic_a0008_noise_severe,W5_Noise_Severe,stress_stream,5,2.8099,corrupted_noise_severe,yet you r a,0.4388372302055359,0.8785714507102966,0.8685829043388367
+stress_w5_BJM_BJM_arctic_a0009_noise_severe,W5_Noise_Severe,stress_stream,5,3.8533,corrupted_noise_severe,o ver o od god,0.3348448872566223,0.9114583730697632,0.8988862037658691
+stress_w5_BJM_BJM_arctic_a0010_noise_severe,W5_Noise_Severe,stress_stream,5,3.7555,corrupted_noise_severe,i a,0.360808789730072,0.9679144620895386,0.9086756706237793
+stress_w5_BVT_BVT_arctic_a0001_noise_severe,W5_Noise_Severe,stress_stream,5,3.6762,corrupted_noise_severe,oudor beda feel,0.30142906308174133,0.9125682711601257,0.9162217378616333
+stress_w5_BVT_BVT_arctic_a0002_noise_severe,W5_Noise_Severe,stress_stream,5,3.8353,corrupted_noise_severe,nithe te her a o ai,0.40830525755882263,0.8900523781776428,0.8703434467315674
+stress_w5_BVT_BVT_arctic_a0003_noise_severe,W5_Noise_Severe,stress_stream,5,3.8239,corrupted_noise_severe,but the ported fad io tan yor han,0.47898614406585693,0.7947368621826172,0.8375164270401001
+stress_w5_BVT_BVT_arctic_a0004_noise_severe,W5_Noise_Severe,stress_stream,5,2.9262,corrupted_noise_severe,oritin by,0.2868345081806183,0.9178082346916199,0.9195931553840637
+stress_w5_BVT_BVT_arctic_a0005_noise_severe,W5_Noise_Severe,stress_stream,5,1.4717,corrupted_noise_severe,only hadit the head,0.5120142102241516,0.6301369667053223,0.8283862471580505
+stress_w5_BVT_BVT_arctic_a0006_noise_severe,W5_Noise_Severe,stress_stream,5,3.4717,corrupted_noise_severe,aothim a al on fain lag,0.4833051860332489,0.8612716794013977,0.8470407724380493
+stress_w5_BVT_BVT_arctic_a0007_noise_severe,W5_Noise_Severe,stress_stream,5,3.4376,corrupted_noise_severe,and al o gre,0.2865447998046875,0.9064327478408813,0.9210818409919739
+stress_w5_BVT_BVT_arctic_a0008_noise_severe,W5_Noise_Severe,stress_stream,5,2.4944,corrupted_noise_severe,and noer cagay,0.38333001732826233,0.8709677457809448,0.8791422247886658
+stress_w5_BVT_BVT_arctic_a0009_noise_severe,W5_Noise_Severe,stress_stream,5,3.6421,corrupted_noise_severe,be very hardly a day digt of the day,0.37007877230644226,0.7624309659004211,0.8792539238929749
+stress_w5_BVT_BVT_arctic_a0010_noise_severe,W5_Noise_Severe,stress_stream,5,3.7785,corrupted_noise_severe,i nohan ii e emay,0.4537765681743622,0.8882978558540344,0.8592191934585571
+stress_w5_BWC_BWC_arctic_a0001_noise_severe,W5_Noise_Severe,stress_stream,5,3.5945,corrupted_noise_severe,autor a cri f,0.4921622574329376,0.8882681131362915,0.8575106859207153
+stress_w5_BWC_BWC_arctic_a0002_noise_severe,W5_Noise_Severe,stress_stream,5,3.7501,corrupted_noise_severe,aft ergat a a go,0.5367192029953003,0.8877005577087402,0.8369117379188538
+stress_w5_BWC_BWC_arctic_a0003_noise_severe,W5_Noise_Severe,stress_stream,5,3.7389,corrupted_noise_severe,on e ie o te,0.4066174030303955,0.9247311949729919,0.871010959148407
+stress_w5_BWC_BWC_arctic_a0004_noise_severe,W5_Noise_Severe,stress_stream,5,2.8612,corrupted_noise_severe,mor gi i u t hill,0.3858465254306793,0.8450704216957092,0.8820218443870544
+stress_w5_BWC_BWC_arctic_a0005_noise_severe,W5_Noise_Severe,stress_stream,5,1.4389,corrupted_noise_severe,oly hav the head,0.4751918911933899,0.7323943376541138,0.8580489754676819
+stress_w5_BWC_BWC_arctic_a0006_noise_severe,W5_Noise_Severe,stress_stream,5,3.3945,corrupted_noise_severe,a i all go o feelin lik,0.430328369140625,0.834319531917572,0.8624956607818604
+stress_w5_BWC_BWC_arctic_a0007_noise_severe,W5_Noise_Severe,stress_stream,5,3.3612,corrupted_noise_severe,and all of tee gi ge,0.4674980640411377,0.8443114161491394,0.8495630025863647
+stress_w5_BWC_BWC_arctic_a0008_noise_severe,W5_Noise_Severe,stress_stream,5,2.4389,corrupted_noise_severe,a iletaasti tom,0.5714078545570374,0.8595041036605835,0.8175032734870911
+stress_w5_BWC_BWC_arctic_a0009_noise_severe,W5_Noise_Severe,stress_stream,5,3.5611,corrupted_noise_severe,he turned out an and take tack and off the cake,0.3782727122306824,0.6384180784225464,0.8815890550613403
+stress_w5_BWC_BWC_arctic_a0010_noise_severe,W5_Noise_Severe,stress_stream,5,3.6945,corrupted_noise_severe,i a no o hand in o o ie in hay,0.5415549278259277,0.820652186870575,0.8319464921951294
+stress_w5_EBVS_EBVS_arctic_a0001_noise_severe,W5_Noise_Severe,stress_stream,5,3.1106,corrupted_noise_severe,author of te,0.2285376489162445,0.8903225660324097,0.9324413537979126
+stress_w5_EBVS_EBVS_arctic_a0002_noise_severe,W5_Noise_Severe,stress_stream,5,3.2452,corrupted_noise_severe,not a titiiat on ni ti,0.4708767533302307,0.8395061492919922,0.8557338118553162
+stress_w5_EBVS_EBVS_arctic_a0003_noise_severe,W5_Noise_Severe,stress_stream,5,3.2356,corrupted_noise_severe,but the twentiet fime that eving n o day,0.4926486313343048,0.7267081141471863,0.8443885445594788
+stress_w5_EBVS_EBVS_arctic_a0004_noise_severe,W5_Noise_Severe,stress_stream,5,2.476,corrupted_noise_severe,lord but i ber,0.13932500779628754,0.8373983502388,0.9550499320030212
+stress_w5_EBVS_EBVS_arctic_a0005_noise_severe,W5_Noise_Severe,stress_stream,5,1.2452,corrupted_noise_severe,will we have a,0.1334938108921051,0.6774193048477173,0.9624058604240417
+stress_w5_EBVS_EBVS_arctic_a0006_noise_severe,W5_Noise_Severe,stress_stream,5,2.9376,corrupted_noise_severe,got bouht to,0.3752673864364624,0.8835616111755371,0.9000955820083618
+stress_w5_EBVS_EBVS_arctic_a0007_noise_severe,W5_Noise_Severe,stress_stream,5,2.9087,corrupted_noise_severe,and only a,0.2880500555038452,0.8965517282485962,0.916366696357727
+stress_w5_EBVS_EBVS_arctic_a0008_noise_severe,W5_Noise_Severe,stress_stream,5,2.1106,corrupted_noise_severe,gag o lit i,0.46828797459602356,0.8666666746139526,0.8577430844306946
+stress_w5_EBVS_EBVS_arctic_a0009_noise_severe,W5_Noise_Severe,stress_stream,5,3.0817,corrupted_noise_severe,he can chart aof a,0.5337416529655457,0.8627451062202454,0.8322536945343018
+stress_w5_EBVS_EBVS_arctic_a0010_noise_severe,W5_Noise_Severe,stress_stream,5,3.1972,corrupted_noise_severe,pinm playing a tinoi day,0.41940170526504517,0.8113207221031189,0.8693034648895264
+stress_w5_HCC_HCC_arctic_a0001_noise_severe,W5_Noise_Severe,stress_stream,5,2.9461,corrupted_noise_severe,,0.14038589596748352,1.0,0.9810469150543213
+stress_w5_HCC_HCC_arctic_a0002_noise_severe,W5_Noise_Severe,stress_stream,5,3.3481,corrupted_noise_severe,not,0.14069722592830658,0.976047933101654,0.9687454700469971
+stress_w5_HCC_HCC_arctic_a0003_noise_severe,W5_Noise_Severe,stress_stream,5,3.1814,corrupted_noise_severe,for the poy i i,0.29270094633102417,0.8987342119216919,0.9133700132369995
+stress_w5_HCC_HCC_arctic_a0004_noise_severe,W5_Noise_Severe,stress_stream,5,2.201,corrupted_noise_severe,,0.13149112462997437,0.9999999403953552,0.9822911620140076
+stress_w5_HCC_HCC_arctic_a0005_noise_severe,W5_Noise_Severe,stress_stream,5,1.3873,corrupted_noise_severe,wol,0.2964533865451813,0.9275362491607666,0.907877504825592
+stress_w5_HCC_HCC_arctic_a0006_noise_severe,W5_Noise_Severe,stress_stream,5,2.8481,corrupted_noise_severe,god wa,0.2560291588306427,0.9507042169570923,0.9364855885505676
+stress_w5_HCC_HCC_arctic_a0007_noise_severe,W5_Noise_Severe,stress_stream,5,2.8088,corrupted_noise_severe,,0.2790493369102478,1.0,0.9428714513778687
+stress_w5_HCC_HCC_arctic_a0008_noise_severe,W5_Noise_Severe,stress_stream,5,2.2598,corrupted_noise_severe,er,0.2750508189201355,0.973214328289032,0.9366180896759033
+stress_w5_HCC_HCC_arctic_a0009_noise_severe,W5_Noise_Severe,stress_stream,5,3.0245,corrupted_noise_severe,he turned sht it fit i e offmy,0.5312381982803345,0.7599999904632568,0.8301795721054077
+stress_w5_HCC_HCC_arctic_a0010_noise_severe,W5_Noise_Severe,stress_stream,5,3.1519,corrupted_noise_severe,o i,0.3095396161079407,0.9745222926139832,0.9202658534049988
+stress_w5_LXC_LXC_arctic_a0001_noise_severe,W5_Noise_Severe,stress_stream,5,3.6075,corrupted_noise_severe,i ra ay ar her fear ar,0.4543217122554779,0.8444444537162781,0.8601751923561096
+stress_w5_LXC_LXC_arctic_a0002_noise_severe,W5_Noise_Severe,stress_stream,5,4.0376,corrupted_noise_severe,matii eere i li the er,0.43347394466400146,0.8507462739944458,0.8689950108528137
+stress_w5_LXC_LXC_arctic_a0003_noise_severe,W5_Noise_Severe,stress_stream,5,3.4463,corrupted_noise_severe,i n,0.33784276247024536,0.9651162624359131,0.9105644822120667
+stress_w5_LXC_LXC_arctic_a0004_noise_severe,W5_Noise_Severe,stress_stream,5,2.6936,corrupted_noise_severe,nor i a a ee ad at,0.4880622625350952,0.8059701323509216,0.8352950215339661
+stress_w5_LXC_LXC_arctic_a0005_noise_severe,W5_Noise_Severe,stress_stream,5,1.5968,corrupted_noise_severe,tey eveead,0.5013977885246277,0.8481012582778931,0.8288594484329224
+stress_w5_LXC_LXC_arctic_a0006_noise_severe,W5_Noise_Severe,stress_stream,5,3.1883,corrupted_noise_severe,ad lio,0.5311619639396667,0.9433962106704712,0.846211314201355
+stress_w5_LXC_LXC_arctic_a0007_noise_severe,W5_Noise_Severe,stress_stream,5,3.2313,corrupted_noise_severe,and a i e,0.34210366010665894,0.9068323373794556,0.8996568918228149
+stress_w5_LXC_LXC_arctic_a0008_noise_severe,W5_Noise_Severe,stress_stream,5,2.457,corrupted_noise_severe,aa i a in ie,0.5887457132339478,0.860655665397644,0.8244604468345642
+stress_w5_LXC_LXC_arctic_a0009_noise_severe,W5_Noise_Severe,stress_stream,5,3.3279,corrupted_noise_severe,tee a ate e o a tail,0.6326777338981628,0.8493975400924683,0.8005586862564087
+stress_w5_LXC_LXC_arctic_a0010_noise_severe,W5_Noise_Severe,stress_stream,5,3.242,corrupted_noise_severe,aa a in,0.5124489068984985,0.9254658818244934,0.8553394675254822
+stress_w5_MBX_MBX_arctic_a0001_noise_severe,W5_Noise_Severe,stress_stream,5,2.9954,corrupted_noise_severe,outer,0.33465343713760376,0.9664429426193237,0.9126870632171631
+stress_w5_MBX_MBX_arctic_a0002_noise_severe,W5_Noise_Severe,stress_stream,5,3.1251,corrupted_noise_severe,neither er aco ol i i,0.4173309803009033,0.8461538553237915,0.8693041801452637
+stress_w5_MBX_MBX_arctic_a0003_noise_severe,W5_Noise_Severe,stress_stream,5,3.1158,corrupted_noise_severe,but the pontit i i iv a i,0.6450932621955872,0.8129032254219055,0.7950261235237122
+stress_w5_MBX_MBX_arctic_a0004_noise_severe,W5_Noise_Severe,stress_stream,5,2.3843,corrupted_noise_severe,poor di li ou,0.34172865748405457,0.8644067645072937,0.8923667669296265
+stress_w5_MBX_MBX_arctic_a0005_noise_severe,W5_Noise_Severe,stress_stream,5,1.1991,corrupted_noise_severe,e,0.40227559208869934,0.9491525292396545,0.8872129321098328
+stress_w5_MBX_MBX_arctic_a0006_noise_severe,W5_Noise_Severe,stress_stream,5,2.8287,corrupted_noise_severe,iover my feeti girt,0.49637261033058167,0.8226950168609619,0.8399628400802612
+stress_w5_MBX_MBX_arctic_a0007_noise_severe,W5_Noise_Severe,stress_stream,5,2.801,corrupted_noise_severe,and f o,0.38097095489501953,0.9352518320083618,0.9057428240776062
+stress_w5_MBX_MBX_arctic_a0008_noise_severe,W5_Noise_Severe,stress_stream,5,2.0324,corrupted_noise_severe,at legig,0.3295997381210327,0.910891056060791,0.908612072467804
+stress_w5_MBX_MBX_arctic_a0009_noise_severe,W5_Noise_Severe,stress_stream,5,2.9676,corrupted_noise_severe,be tery taen o take pek off te pay,0.5341945290565491,0.7297297716140747,0.8262768387794495
+stress_w5_MBX_MBX_arctic_a0010_noise_severe,W5_Noise_Severe,stress_stream,5,3.0787,corrupted_noise_severe,a buy a to hav o iven i e may,0.5918755531311035,0.7843137383460999,0.8073973059654236
+stress_w5_TLX_TLX_arctic_a0001_noise_severe,W5_Noise_Severe,stress_stream,5,3.685,corrupted_noise_severe,aear a er r,0.544546365737915,0.91847825050354,0.8444637060165405
+stress_w5_TLX_TLX_arctic_a0002_noise_severe,W5_Noise_Severe,stress_stream,5,3.885,corrupted_noise_severe,nie ee a on a a,0.5786826610565186,0.8969072103500366,0.823310911655426
+stress_w5_TLX_TLX_arctic_a0003_noise_severe,W5_Noise_Severe,stress_stream,5,3.715,corrupted_noise_severe,a,0.4292716085910797,0.9837837815284729,0.8911768198013306
+stress_w5_TLX_TLX_arctic_a0004_noise_severe,W5_Noise_Severe,stress_stream,5,2.915,corrupted_noise_severe,no i ae,0.4864729344844818,0.9379310607910156,0.8592613935470581
+stress_w5_TLX_TLX_arctic_a0005_noise_severe,W5_Noise_Severe,stress_stream,5,1.815,corrupted_noise_severe,,0.47573620080947876,0.9666666984558105,0.8611959218978882
+stress_w5_TLX_TLX_arctic_a0006_noise_severe,W5_Noise_Severe,stress_stream,5,3.475,corrupted_noise_severe,oa a i ina boter,0.47839874029159546,0.8959537148475647,0.8564227223396301
+stress_w5_TLX_TLX_arctic_a0007_noise_severe,W5_Noise_Severe,stress_stream,5,3.395,corrupted_noise_severe,and ya,0.3050757646560669,0.9585798978805542,0.9223860502243042
+stress_w5_TLX_TLX_arctic_a0008_noise_severe,W5_Noise_Severe,stress_stream,5,2.585,corrupted_noise_severe,er te at ata i,0.5255354046821594,0.8604651093482971,0.8335034251213074
+stress_w5_TLX_TLX_arctic_a0009_noise_severe,W5_Noise_Severe,stress_stream,5,3.815,corrupted_noise_severe,we a i e e a a e off the table,0.5831531286239624,0.8210526704788208,0.8170756101608276
+stress_w5_TLX_TLX_arctic_a0010_noise_severe,W5_Noise_Severe,stress_stream,5,3.725,corrupted_noise_severe,,0.29967132210731506,0.9946236610412598,0.9358339905738831
+stress_w5_YDCK_YDCK_arctic_a0001_noise_severe,W5_Noise_Severe,stress_stream,5,3.4439,corrupted_noise_severe,other e a,0.41766035556793213,0.9356725215911865,0.8877455592155457
+stress_w5_YDCK_YDCK_arctic_a0002_noise_severe,W5_Noise_Severe,stress_stream,5,3.6308,corrupted_noise_severe,na,0.45564979314804077,0.9834254384040833,0.8831632137298584
+stress_w5_YDCK_YDCK_arctic_a0003_noise_severe,W5_Noise_Severe,stress_stream,5,3.4719,corrupted_noise_severe,,0.290073037147522,1.0,0.9435951113700867
+stress_w5_YDCK_YDCK_arctic_a0004_noise_severe,W5_Noise_Severe,stress_stream,5,2.7243,corrupted_noise_severe,nor a,0.2779782712459564,0.9555555582046509,0.9277122020721436
+stress_w5_YDCK_YDCK_arctic_a0005_noise_severe,W5_Noise_Severe,stress_stream,5,1.6963,corrupted_noise_severe,e,0.434128999710083,0.9761905074119568,0.8905842304229736
+stress_w5_YDCK_YDCK_arctic_a0006_noise_severe,W5_Noise_Severe,stress_stream,5,3.2477,corrupted_noise_severe,iaeer,0.4294988512992859,0.9629629850387573,0.8790000677108765
+stress_w5_YDCK_YDCK_arctic_a0007_noise_severe,W5_Noise_Severe,stress_stream,5,3.1729,corrupted_noise_severe,and bodi,0.14951583743095398,0.9430379867553711,0.9555701017379761
+stress_w5_YDCK_YDCK_arctic_a0008_noise_severe,W5_Noise_Severe,stress_stream,5,2.4159,corrupted_noise_severe,ere,0.3461579382419586,0.9750000238418579,0.9169163107872009
+stress_w5_YDCK_YDCK_arctic_a0009_noise_severe,W5_Noise_Severe,stress_stream,5,3.5654,corrupted_noise_severe,ye eaeae a,0.5307288765907288,0.9382022619247437,0.8424420356750488
+stress_w5_YDCK_YDCK_arctic_a0010_noise_severe,W5_Noise_Severe,stress_stream,5,3.4813,corrupted_noise_severe,,0.1844426393508911,1.0,0.9613223671913147
+stress_w5_ZHAA_ZHAA_arctic_a0001_noise_severe,W5_Noise_Severe,stress_stream,5,3.5095,corrupted_noise_severe,arte e,0.4393313229084015,0.9485714435577393,0.8814722299575806
+stress_w5_ZHAA_ZHAA_arctic_a0002_noise_severe,W5_Noise_Severe,stress_stream,5,3.7,corrupted_noise_severe,nae,0.41622039675712585,0.97826087474823,0.8850701451301575
+stress_w5_ZHAA_ZHAA_arctic_a0003_noise_severe,W5_Noise_Severe,stress_stream,5,3.5381,corrupted_noise_severe,but ii i,0.3377125859260559,0.948863685131073,0.9043092131614685
+stress_w5_ZHAA_ZHAA_arctic_a0004_noise_severe,W5_Noise_Severe,stress_stream,5,2.7762,corrupted_noise_severe,no na,0.2867186963558197,0.9347826242446899,0.9148171544075012
+stress_w5_ZHAA_ZHAA_arctic_a0005_noise_severe,W5_Noise_Severe,stress_stream,5,1.7286,corrupted_noise_severe,,0.2449844479560852,1.0,0.9658693075180054
+stress_w5_ZHAA_ZHAA_arctic_a0006_noise_severe,W5_Noise_Severe,stress_stream,5,3.3095,corrupted_noise_severe,ia,0.4267145097255707,0.9818181395530701,0.8934876918792725
+stress_w5_ZHAA_ZHAA_arctic_a0007_noise_severe,W5_Noise_Severe,stress_stream,5,3.2333,corrupted_noise_severe,and yal,0.2652265727519989,0.95652174949646,0.9334591627120972
+stress_w5_ZHAA_ZHAA_arctic_a0008_noise_severe,W5_Noise_Severe,stress_stream,5,2.4619,corrupted_noise_severe,er,0.3036266565322876,0.9836065173149109,0.9187473058700562
+stress_w5_ZHAA_ZHAA_arctic_a0009_noise_severe,W5_Noise_Severe,stress_stream,5,3.6333,corrupted_noise_severe,bever o,0.5140410661697388,0.9558011293411255,0.8512974977493286
+stress_w5_ZHAA_ZHAA_arctic_a0010_noise_severe,W5_Noise_Severe,stress_stream,5,3.5476,corrupted_noise_severe,i,0.3264264762401581,0.9887005686759949,0.9264074563980103
+stress_w6_LXC_arctic_a0001,W6_L2_Recovery,stress_stream,6,3.6075,l2_arctic_clean,ater the anaham osels et cetera,0.41987407207489014,0.7555555701255798,0.8692947626113892
+stress_w6_LXC_arctic_a0002,W6_L2_Recovery,stress_stream,6,4.0376,l2_arctic_clean,ny this meer hase com o i vimer,0.44260308146476746,0.7263681292533875,0.8574585914611816
+stress_w6_LXC_arctic_a0003,W6_L2_Recovery,stress_stream,6,3.4463,l2_arctic_clean,thet e tyin time that evening she rose gent hands,0.3873259425163269,0.5813953280448914,0.8644790649414062
+stress_w6_LXC_arctic_a0004,W6_L2_Recovery,stress_stream,6,2.6936,l2_arctic_clean,more than m i sear aunt tow,0.31433120369911194,0.7164179086685181,0.8972610235214233
+stress_w6_LXC_arctic_a0005,W6_L2_Recovery,stress_stream,6,1.5968,l2_arctic_clean,louis ana eanded,0.46534740924835205,0.7215189933776855,0.8481457233428955
+stress_w6_LXC_arctic_a0006,W6_L2_Recovery,stress_stream,6,3.1883,l2_arctic_clean,an blessem i hope abowance jan and there,0.3955501616001129,0.6666666269302368,0.868632435798645
+stress_w6_LXC_arctic_a0007,W6_L2_Recovery,stress_stream,6,3.2313,l2_arctic_clean,and your eye onseis heare injury,0.39403948187828064,0.7204968929290771,0.8718610405921936
+stress_w6_LXC_arctic_a0008,W6_L2_Recovery,stress_stream,6,2.457,l2_arctic_clean,cat yo rity ha nes tin pine,0.6286793947219849,0.7295081615447998,0.7889018654823303
+stress_w6_LXC_arctic_a0009,W6_L2_Recovery,stress_stream,6,3.3279,l2_arctic_clean,he turned sharply and made thread them aft the hame,0.3289114832878113,0.5963855385780334,0.8920800685882568
+stress_w6_LXC_arctic_a0010,W6_L2_Recovery,stress_stream,6,3.242,l2_arctic_clean,and rann saw a handinout oside her as inging,0.5646331906318665,0.6583850979804993,0.8131397366523743
+stress_w6_MBX_arctic_a0001,W6_L2_Recovery,stress_stream,6,2.9954,l2_arctic_clean,author of the dangere trail fill steals et cetera,0.23309393227100372,0.536912739276886,0.9227722883224487
+stress_w6_MBX_arctic_a0002,W6_L2_Recovery,stress_stream,6,3.1251,l2_arctic_clean,not of this pertiular aye song a holiday goot or,0.4245200455188751,0.6217948794364929,0.8509469032287598
+stress_w6_MBX_arctic_a0003,W6_L2_Recovery,stress_stream,6,3.1158,l2_arctic_clean,but the tungry time that evening two men shook hands,0.32760873436927795,0.522580623626709,0.8949840664863586
+stress_w6_MBX_arctic_a0004,W6_L2_Recovery,stress_stream,6,2.3843,l2_arctic_clean,hord i li see you hand fell,0.3093958795070648,0.7203390002250671,0.9069083333015442
+stress_w6_MBX_arctic_a0005,W6_L2_Recovery,stress_stream,6,1.1991,l2_arctic_clean,will we have head,0.32656997442245483,0.6101694703102112,0.891114354133606
+stress_w6_MBX_arctic_a0006,W6_L2_Recovery,stress_stream,6,2.8287,l2_arctic_clean,ah blassm ihooga on seen and forever,0.3104129433631897,0.7021276354789734,0.8968465924263
+stress_w6_MBX_arctic_a0007,W6_L2_Recovery,stress_stream,6,2.801,l2_arctic_clean,and wanting on to see it in a superlative degree,0.2152492105960846,0.48201438784599304,0.9236970543861389
+stress_w6_MBX_arctic_a0008,W6_L2_Recovery,stress_stream,6,2.0324,l2_arctic_clean,and you'll learcine just in time,0.38861212134361267,0.603960394859314,0.8650106191635132
+stress_w6_MBX_arctic_a0009,W6_L2_Recovery,stress_stream,6,2.9676,l2_arctic_clean,he turned sharply and made thresten across the table,0.18463677167892456,0.5135135054588318,0.9338673949241638
+stress_w6_MBX_arctic_a0010,W6_L2_Recovery,stress_stream,6,3.0787,l2_arctic_clean,i layin a single hand in wha books ike a losing aim,0.33109715580940247,0.5686274766921997,0.87598717212677
+stress_w6_MPXM_arctic_a0001,W6_L2_Recovery,stress_stream,6,3.1968,l2_arctic_clean,author tha ajercaw ustio csara,0.41711774468421936,0.7358490228652954,0.8711576461791992
+stress_w6_MPXM_arctic_a0002,W6_L2_Recovery,stress_stream,6,3.633,l2_arctic_clean,now t is particular caste tom haw haswemore,0.28338494896888733,0.6574586033821106,0.9092571139335632
+stress_w6_MPXM_arctic_a0003,W6_L2_Recovery,stress_stream,6,3.4521,l2_arctic_clean,for the triet time that evening the de men shook hands,0.3010199964046478,0.5348837375640869,0.9008725881576538
+stress_w6_MPXM_arctic_a0004,W6_L2_Recovery,stress_stream,6,2.3883,l2_arctic_clean,murka last your headfell,0.4173014163970947,0.7142857313156128,0.8620911240577698
+stress_w6_MPXM_arctic_a0005,W6_L2_Recovery,stress_stream,6,1.5053,l2_arctic_clean,louis ertrhad,0.37729188799858093,0.746666669845581,0.8754067420959473
+stress_w6_MPXM_arctic_a0006,W6_L2_Recovery,stress_stream,6,3.0904,l2_arctic_clean,god bless him i aall go and see there for ever,0.2513355612754822,0.5649350881576538,0.9080666899681091
+stress_w6_MPXM_arctic_a0007,W6_L2_Recovery,stress_stream,6,3.0479,l2_arctic_clean,and he always hanta seais earlir grey,0.4133593738079071,0.6644737124443054,0.8611099123954773
+stress_w6_MPXM_arctic_a0008,W6_L2_Recovery,stress_stream,6,2.4521,l2_arctic_clean,ad you learncane yest in time,0.2894461452960968,0.6475409269332886,0.9064034223556519
+stress_w6_MPXM_arctic_a0009,W6_L2_Recovery,stress_stream,6,3.2819,l2_arctic_clean,he turned sharply and faced her as it across the table,0.20671579241752625,0.5337423086166382,0.924814760684967
+stress_w6_MPXM_arctic_a0010,W6_L2_Recovery,stress_stream,6,3.4202,l2_arctic_clean,im buying a single head n ol o sicle is e game,0.5017285346984863,0.6411764621734619,0.8323685526847839
+stress_w6_NJS_arctic_a0001,W6_L2_Recovery,stress_stream,6,3.1651,l2_arctic_clean,author of tingegel rosiels et cetera,0.3347403109073639,0.6962025761604309,0.8983567953109741
+stress_w6_NJS_arctic_a0002,W6_L2_Recovery,stress_stream,6,3.5424,l2_arctic_clean,not in this visia haste tonge upot as wit were,0.35056400299072266,0.6534091234207153,0.8838142156600952
+stress_w6_NJS_arctic_a0003,W6_L2_Recovery,stress_stream,6,3.0236,l2_arctic_clean,for the twiny of time that evening and she menged her hands,0.33781713247299194,0.4333333373069763,0.8815670013427734
+stress_w6_NJS_arctic_a0004,W6_L2_Recovery,stress_stream,6,2.3632,l2_arctic_clean,lord vaalas si anvel,0.3873404562473297,0.7692307829856873,0.8753052353858948
+stress_w6_NJS_arctic_a0005,W6_L2_Recovery,stress_stream,6,1.401,l2_arctic_clean,will we ever forget it,0.08412042260169983,0.5797101259231567,0.9744775891304016
+stress_w6_NJS_arctic_a0006,W6_L2_Recovery,stress_stream,6,2.7973,l2_arctic_clean,god bless him i hope allthough on seein a orever,0.4057330787181854,0.5395683646202087,0.8620423078536987
+stress_w6_NJS_arctic_a0007,W6_L2_Recovery,stress_stream,6,2.8349,l2_arctic_clean,and your eye onse is her little tree,0.3043307960033417,0.588652491569519,0.9015988111495972
+stress_w6_NJS_arctic_a0008,W6_L2_Recovery,stress_stream,6,2.1557,l2_arctic_clean,gaguran hame us in time,0.368816614151001,0.7476634979248047,0.8830768465995789
+stress_w6_NJS_arctic_a0009,W6_L2_Recovery,stress_stream,6,2.9198,l2_arctic_clean,he turned sharply and vase rizon rout the hal,0.3856503367424011,0.6068965196609497,0.8759726881980896
+stress_w6_NJS_arctic_a0010,W6_L2_Recovery,stress_stream,6,2.8444,l2_arctic_clean,and playing single hand in out te side heosing ain,0.4302767813205719,0.5460992455482483,0.8526467084884644
+stress_w6_PRK_arctic_a0001,W6_L2_Recovery,stress_stream,6,3.5777,l2_arctic_clean,author of the danger trail post yiels et cetera,0.12317092716693878,0.5955055952072144,0.9597988724708557
+stress_w6_PRK_arctic_a0002,W6_L2_Recovery,stress_stream,6,3.7719,l2_arctic_clean,not at this particular hase tarm oall thak tenor,0.30780336260795593,0.6808510422706604,0.8982150554656982
+stress_w6_PRK_arctic_a0003,W6_L2_Recovery,stress_stream,6,3.6068,l2_arctic_clean,for the twentieth time that evening did you manage your hands,0.1463928520679474,0.49444445967674255,0.944055438041687
+stress_w6_PRK_arctic_a0004,W6_L2_Recovery,stress_stream,6,2.8301,l2_arctic_clean,lord but i'm glad to see you again phil,0.09468025714159012,0.5460992455482483,0.9641658663749695
+stress_w6_PRK_arctic_a0005,W6_L2_Recovery,stress_stream,6,1.7621,l2_arctic_clean,will we ever forget,0.07680698484182358,0.6551724076271057,0.9740423560142517
+stress_w6_PRK_arctic_a0006,W6_L2_Recovery,stress_stream,6,3.3738,l2_arctic_clean,god bless him i hope i'll go on seeing them forever,0.09493179619312286,0.5,0.9579616189002991
+stress_w6_PRK_arctic_a0007,W6_L2_Recovery,stress_stream,6,3.2961,l2_arctic_clean,and you always want to see it in a superlicen degree,0.1997646689414978,0.48170730471611023,0.9331815242767334
+stress_w6_PRK_arctic_a0008,W6_L2_Recovery,stress_stream,6,2.5097,l2_arctic_clean,gad your letter came just in time,0.1435781866312027,0.5680000185966492,0.9459762573242188
+stress_w6_PRK_arctic_a0009,W6_L2_Recovery,stress_stream,6,3.7039,l2_arctic_clean,he turned sharply and vaced gersen across the table,0.13945190608501434,0.58152174949646,0.9536105394363403
+stress_w6_PRK_arctic_a0010,W6_L2_Recovery,stress_stream,6,3.6165,l2_arctic_clean,iam praying a single hand in rose by the losing game,0.15611353516578674,0.5777778029441833,0.9446284174919128
+stress_w6_SKA_arctic_a0001,W6_L2_Recovery,stress_stream,6,3.2892,l2_arctic_clean,oufer of the danger rail philisials cet cetera,0.26950258016586304,0.5975609421730042,0.9041262269020081
+stress_w6_SKA_arctic_a0002,W6_L2_Recovery,stress_stream,6,3.6814,l2_arctic_clean,not at this particular haste ton apolodize rat mor,0.23312419652938843,0.6393442153930664,0.9175721406936646
+stress_w6_SKA_arctic_a0003,W6_L2_Recovery,stress_stream,6,3.1422,l2_arctic_clean,for the try of time that evening whit she manage your hands,0.2566170394420624,0.5,0.9112106561660767
+stress_w6_SKA_arctic_a0004,W6_L2_Recovery,stress_stream,6,2.4559,l2_arctic_clean,lord that i li seer aunt thel,0.31634002923965454,0.6393442153930664,0.8914031386375427
+stress_w6_SKA_arctic_a0005,W6_L2_Recovery,stress_stream,6,1.4559,l2_arctic_clean,will we ever forget it,0.11397438496351242,0.5277777910232544,0.9614336490631104
+stress_w6_SKA_arctic_a0006,W6_L2_Recovery,stress_stream,6,2.9069,l2_arctic_clean,god bless im i hope i'l go on seeing men for ever,0.23931284248828888,0.5448275804519653,0.9114371538162231
+stress_w6_SKA_arctic_a0007,W6_L2_Recovery,stress_stream,6,2.9461,l2_arctic_clean,and you always wante see it is her little ray,0.34087225794792175,0.5306122303009033,0.8750623464584351
+stress_w6_SKA_arctic_a0008,W6_L2_Recovery,stress_stream,6,2.2402,l2_arctic_clean,gag your right hand just in time,0.19769561290740967,0.6126126050949097,0.9332475662231445
+stress_w6_SKA_arctic_a0009,W6_L2_Recovery,stress_stream,6,3.0343,l2_arctic_clean,he turned sharply and faced risind abouv the hill,0.16797031462192535,0.5231788158416748,0.9356717467308044
+stress_w6_SKA_arctic_a0010,W6_L2_Recovery,stress_stream,6,2.9559,l2_arctic_clean,and faing a single hand in what looks idisi gain,0.4350387454032898,0.5850340127944946,0.8485826849937439
+stress_w6_TLX_arctic_a0001,W6_L2_Recovery,stress_stream,6,3.685,l2_arctic_clean,author of the danger trail philip steals et cetera,0.10111253708600998,0.5597826242446899,0.9668856263160706
+stress_w6_TLX_arctic_a0002,W6_L2_Recovery,stress_stream,6,3.885,l2_arctic_clean,not it this particular case come apologized gratmore,0.19520151615142822,0.6082473993301392,0.9319362640380859
+stress_w6_TLX_arctic_a0003,W6_L2_Recovery,stress_stream,6,3.715,l2_arctic_clean,wot the fineest time that evening the two men shook hands,0.20844879746437073,0.5189189314842224,0.9209476113319397
+stress_w6_TLX_arctic_a0004,W6_L2_Recovery,stress_stream,6,2.915,l2_arctic_clean,lord but i am glad to see you again phil,0.11815247684717178,0.5103448033332825,0.9505922198295593
+stress_w6_TLX_arctic_a0005,W6_L2_Recovery,stress_stream,6,1.815,l2_arctic_clean,will we ever forget it,0.08517404645681381,0.6000000238418579,0.972379744052887
+stress_w6_TLX_arctic_a0006,W6_L2_Recovery,stress_stream,6,3.475,l2_arctic_clean,god bless him i hope i'll go on seeing him forever,0.12119243294000626,0.5144508481025696,0.9503048658370972
+stress_w6_TLX_arctic_a0007,W6_L2_Recovery,stress_stream,6,3.395,l2_arctic_clean,and you always want to see it in a superle degree,0.1829104870557785,0.550295889377594,0.9328374862670898
+stress_w6_TLX_arctic_a0008,W6_L2_Recovery,stress_stream,6,2.585,l2_arctic_clean,gag your letter came just in time,0.106817826628685,0.6124030947685242,0.9635004997253418
+stress_w6_TLX_arctic_a0009,W6_L2_Recovery,stress_stream,6,3.815,l2_arctic_clean,he turned sharply and faced tracin across the table,0.14640741050243378,0.5947368741035461,0.9481064081192017
+stress_w6_TLX_arctic_a0010,W6_L2_Recovery,stress_stream,6,3.725,l2_arctic_clean,and prying a single hand in wat wal cycle losing cane,0.22001484036445618,0.5860214829444885,0.9214604496955872
+stress_w6_TNI_arctic_a0001,W6_L2_Recovery,stress_stream,6,2.8619,l2_arctic_clean,author of the danger crawl ful steals et cetera,0.3031550645828247,0.563380241394043,0.894840657711029
+stress_w6_TNI_arctic_a0002,W6_L2_Recovery,stress_stream,6,3.2524,l2_arctic_clean,not at this particular case tom of olatis or,0.3220316469669342,0.6419752836227417,0.8917848467826843
+stress_w6_TNI_arctic_a0003,W6_L2_Recovery,stress_stream,6,3.0905,l2_arctic_clean,for the twentieth time that evening the dumenjeu ez,0.25817328691482544,0.5454545617103577,0.9195221662521362
+stress_w6_TNI_arctic_a0004,W6_L2_Recovery,stress_stream,6,2.1381,l2_arctic_clean,lord but i'm glad to see you again foe,0.15800169110298157,0.43396228551864624,0.945440948009491
+stress_w6_TNI_arctic_a0005,W6_L2_Recovery,stress_stream,6,1.3476,l2_arctic_clean,will we ever forget,0.08182761073112488,0.5373134016990662,0.9711187481880188
+stress_w6_TNI_arctic_a0006,W6_L2_Recovery,stress_stream,6,2.7667,l2_arctic_clean,god bless him e il go asyi ne for ever,0.3704168498516083,0.6304348111152649,0.8682506084442139
+stress_w6_TNI_arctic_a0007,W6_L2_Recovery,stress_stream,6,2.7286,l2_arctic_clean,and you always wanto see is earli a derey,0.38691750168800354,0.5514705777168274,0.8656425476074219
+stress_w6_TNI_arctic_a0008,W6_L2_Recovery,stress_stream,6,2.1953,l2_arctic_clean,gad you litte in just in time,0.26301318407058716,0.6513761281967163,0.9147654175758362
+stress_w6_TNI_arctic_a0009,W6_L2_Recovery,stress_stream,6,2.9381,l2_arctic_clean,he turned sharply and gaced restt across the table,0.21857845783233643,0.4931506812572479,0.9211342334747314
+stress_w6_TNI_arctic_a0010,W6_L2_Recovery,stress_stream,6,3.0619,l2_arctic_clean,i am playing a small head while the sy gle is in gain,0.25977230072021484,0.5328947305679321,0.9065113067626953
+stress_w6_TNT_arctic_a0001,W6_L2_Recovery,stress_stream,6,4.0494,l2_arctic_clean,ather in the angertail tos kons et cetera,0.36463648080825806,0.7178217768669128,0.8710027933120728
+stress_w6_TNT_arctic_a0002,W6_L2_Recovery,stress_stream,6,4.2693,l2_arctic_clean,now it is particular hase tom a asked streitmor,0.37786340713500977,0.6948356628417969,0.8727473616600037
+stress_w6_TNT_arctic_a0003,W6_L2_Recovery,stress_stream,6,4.0824,l2_arctic_clean,for the sin in time that eving i you manage your hands,0.3763878047466278,0.6502463221549988,0.8792416453361511
+stress_w6_TNT_arctic_a0004,W6_L2_Recovery,stress_stream,6,3.2033,l2_arctic_clean,or i'm glide to see you han tel,0.27423495054244995,0.654088020324707,0.9087100028991699
+stress_w6_TNT_arctic_a0005,W6_L2_Recovery,stress_stream,6,1.9945,l2_arctic_clean,well meater for head,0.3273104131221771,0.7272727489471436,0.8960555791854858
+stress_w6_TNT_arctic_a0006,W6_L2_Recovery,stress_stream,6,3.8187,l2_arctic_clean,god bless him i hope i'll go and he them forever,0.2518000900745392,0.6368421316146851,0.9094306230545044
+stress_w6_TNT_arctic_a0007,W6_L2_Recovery,stress_stream,6,3.7308,l2_arctic_clean,and you always crossis hed i as spol as a degree,0.37202560901641846,0.6290322542190552,0.8747596144676208
+stress_w6_TNT_arctic_a0008,W6_L2_Recovery,stress_stream,6,2.8407,l2_arctic_clean,are you lar he is in time,0.2985197901725769,0.7801418304443359,0.8970856070518494
+stress_w6_TNT_arctic_a0009,W6_L2_Recovery,stress_stream,6,4.1923,l2_arctic_clean,he turned sharply and faced rasen across the caml,0.20272746682167053,0.6220095753669739,0.9368910789489746
+stress_w6_TNT_arctic_a0010,W6_L2_Recovery,stress_stream,6,4.0934,l2_arctic_clean,and lying a single hand in wati sie the losing an,0.28058332204818726,0.6715686321258545,0.9022770524024963
+stress_w6_YBAA_arctic_a0001,W6_L2_Recovery,stress_stream,6,3.0663,l2_arctic_clean,author of the ain your cal cosi ccarah,0.4962449371814728,0.6928104758262634,0.834855854511261
+stress_w6_YBAA_arctic_a0002,W6_L2_Recovery,stress_stream,6,3.4847,l2_arctic_clean,not at this particular case tong a has before,0.29500913619995117,0.6069363951683044,0.9034836292266846
+stress_w6_YBAA_arctic_a0003,W6_L2_Recovery,stress_stream,6,3.3112,l2_arctic_clean,for the tortiet time that evening te e re shook his,0.37675970792770386,0.5515151619911194,0.8712437152862549
+stress_w6_YBAA_arctic_a0004,W6_L2_Recovery,stress_stream,6,2.2908,l2_arctic_clean,lore but iam glad to see her again though,0.20735082030296326,0.41228070855140686,0.9209358096122742
+stress_w6_YBAA_arctic_a0005,W6_L2_Recovery,stress_stream,6,1.4439,l2_arctic_clean,will we ever forgait,0.17855186760425568,0.591549277305603,0.930370032787323
+stress_w6_YBAA_arctic_a0006,W6_L2_Recovery,stress_stream,6,2.9643,l2_arctic_clean,god bless him i hope will go and see there for ever,0.21418720483779907,0.41496598720550537,0.9234365820884705
+stress_w6_YBAA_arctic_a0007,W6_L2_Recovery,stress_stream,6,2.9235,l2_arctic_clean,and you always want to see it is early a degree,0.27385464310646057,0.46206897497177124,0.9028228521347046
+stress_w6_YBAA_arctic_a0008,W6_L2_Recovery,stress_stream,6,2.3521,l2_arctic_clean,gad your letter came just in time,0.0543300099670887,0.5641025900840759,0.9799789786338806
+stress_w6_YBAA_arctic_a0009,W6_L2_Recovery,stress_stream,6,3.1479,l2_arctic_clean,he turned sharply and faced veres across the table,0.1921217143535614,0.5286624431610107,0.9321908354759216
+stress_w6_YBAA_arctic_a0010,W6_L2_Recovery,stress_stream,6,3.2806,l2_arctic_clean,i'm playing a single head while the si was agan,0.2797178030014038,0.5828220844268799,0.916032075881958
+stress_w6_YDCK_arctic_a0001,W6_L2_Recovery,stress_stream,6,3.4439,l2_arctic_clean,author in the hanger trail fos kiels et cetera,0.2746656537055969,0.6081871390342712,0.910531759262085
+stress_w6_YDCK_arctic_a0002,W6_L2_Recovery,stress_stream,6,3.6308,l2_arctic_clean,now it is notticular hase ham apolitized tramar,0.30998051166534424,0.6519337296485901,0.9044170379638672
+stress_w6_YDCK_arctic_a0003,W6_L2_Recovery,stress_stream,6,3.4719,l2_arctic_clean,for the tiniest time tout evening tou mens your hands,0.2858463525772095,0.5549132823944092,0.9034937024116516
+stress_w6_YDCK_arctic_a0004,W6_L2_Recovery,stress_stream,6,2.7243,l2_arctic_clean,lord i la is you hanvill,0.29229864478111267,0.7259259223937988,0.9023082256317139
+stress_w6_YDCK_arctic_a0005,W6_L2_Recovery,stress_stream,6,1.6963,l2_arctic_clean,well never forget it,0.228874072432518,0.6904761791229248,0.9366292953491211
+stress_w6_YDCK_arctic_a0006,W6_L2_Recovery,stress_stream,6,3.2477,l2_arctic_clean,god bless him i hope i'll go onsen then forever,0.2327139526605606,0.5617284178733826,0.9125914573669434
+stress_w6_YDCK_arctic_a0007,W6_L2_Recovery,stress_stream,6,3.1729,l2_arctic_clean,and you always on to see it in is earlasant dree,0.47662919759750366,0.6139240860939026,0.8306794166564941
+stress_w6_YDCK_arctic_a0008,W6_L2_Recovery,stress_stream,6,2.4159,l2_arctic_clean,ga yo larkin just in time,0.32091766595840454,0.7500000596046448,0.9011748433113098
+stress_w6_YDCK_arctic_a0009,W6_L2_Recovery,stress_stream,6,3.5654,l2_arctic_clean,he turned sharply and faced trisen across the table,0.16122019290924072,0.6067416071891785,0.9410355687141418
+stress_w6_YDCK_arctic_a0010,W6_L2_Recovery,stress_stream,6,3.4813,l2_arctic_clean,and fying a single had he were asida lusia gan,0.4360295534133911,0.6300578117370605,0.8541004061698914
+stress_w6_ZHAA_arctic_a0001,W6_L2_Recovery,stress_stream,6,3.5095,l2_arctic_clean,author of the hanger trail post els et cetera,0.25267672538757324,0.6285714507102966,0.9132764339447021
+stress_w6_ZHAA_arctic_a0002,W6_L2_Recovery,stress_stream,6,3.7,l2_arctic_clean,not if ti's reliuar haseharm a oisisked tratmore,0.4387257993221283,0.6521739363670349,0.8484108448028564
+stress_w6_ZHAA_arctic_a0003,W6_L2_Recovery,stress_stream,6,3.5381,l2_arctic_clean,for the twenty five a evenings you manage your hands,0.20921608805656433,0.5738636255264282,0.9355618357658386
+stress_w6_ZHAA_arctic_a0004,W6_L2_Recovery,stress_stream,6,2.7762,l2_arctic_clean,lord bamlas see you canvill,0.326214075088501,0.6884058117866516,0.8959187865257263
+stress_w6_ZHAA_arctic_a0005,W6_L2_Recovery,stress_stream,6,1.7286,l2_arctic_clean,well we ever forget,0.09322173148393631,0.6395348906517029,0.9692152738571167
+stress_w6_ZHAA_arctic_a0006,W6_L2_Recovery,stress_stream,6,3.3095,l2_arctic_clean,god bless him i hope i'll go an seein him forever,0.19833295047283173,0.5333333015441895,0.9221609234809875
+stress_w6_ZHAA_arctic_a0007,W6_L2_Recovery,stress_stream,6,3.2333,l2_arctic_clean,and you always nont to see it in a superlitive degree,0.37560439109802246,0.5527950525283813,0.8652840256690979
+stress_w6_ZHAA_arctic_a0008,W6_L2_Recovery,stress_stream,6,2.4619,l2_arctic_clean,gar your ver hinjust in time,0.2828545868396759,0.7131147384643555,0.9124581217765808
+stress_w6_ZHAA_arctic_a0009,W6_L2_Recovery,stress_stream,6,3.6333,l2_arctic_clean,he turned sharply and gazed regen across the table,0.16391150653362274,0.5635359287261963,0.9440925121307373
+stress_w6_ZHAA_arctic_a0010,W6_L2_Recovery,stress_stream,6,3.5476,l2_arctic_clean,i'm playing single hand wo at wosie lusing cam,0.34507906436920166,0.6440678238868713,0.8784167766571045

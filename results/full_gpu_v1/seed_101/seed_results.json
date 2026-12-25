@@ -1,0 +1,4815 @@
+{
+  "stream_seed": 101,
+  "stream_metadata": {
+    "source": "local_cv27_cohort3_unexposed",
+    "parity_status": "exact_cv27_unexposed",
+    "stream_seed": 101,
+    "available_unexposed_pool": 17375,
+    "selected_stream_clips": 3200,
+    "excluded_exposed_clip_count": 1600,
+    "n_windows": 8,
+    "clips_per_window": 400,
+    "excluded_during_scan": {
+      "duration_out_of_range": 20
+    },
+    "metadata_limitation": "Exact unexposed Common Voice 27 cohort3 audio pool resolved; strictly excluded all 1600 exposed stream clip_ids from artifacts/manifest_2000.csv."
+  },
+  "disjoint_checks": {
+    "sentinel_vs_test_clip_overlap": 0,
+    "sentinel_vs_test_speaker_overlap": 0,
+    "sentinel_vs_test_conv_overlap": 0,
+    "sentinel_vs_exposed_speaker_overlap": 0,
+    "test_vs_exposed_speaker_overlap": 0,
+    "sentinel_vs_exposed_conv_overlap": 0,
+    "test_vs_exposed_conv_overlap": 0,
+    "stream_vs_exposed_clip_overlap": 0,
+    "stream_has_ref_column": 0,
+    "sentinel_empty_refs": 0,
+    "test_empty_refs": 0,
+    "sentinel_missing_conv_id": 0,
+    "test_missing_conv_id": 0,
+    "sentinel_missing_speaker_id": 0,
+    "test_missing_speaker_id": 0
+  },
+  "t0_pre_adaptation_mismatches": {
+    "Ungated SUTA": 0,
+    "UA-SUTA (No Gate)": 0,
+    "UA-DSG-CTTA (Full)": 0
+  },
+  "arms": {
+    "static": {
+      "arm": "Static",
+      "device": "cuda",
+      "trainable_params": 0,
+      "sentinel_metrics": {
+        "overall_wer": 0.54661592824137,
+        "disparity": 0.2279545124322998,
+        "worst_stratum": "OuterCircle_English",
+        "worst_group_wer": 0.6630350194552529,
+        "best_stratum": "US_Mainstream",
+        "best_group_wer": 0.4350805070229531,
+        "stratum_wers": {
+          "ExpandingCircle_L2": 0.528812230497844,
+          "OuterCircle_English": 0.6630350194552529,
+          "UK_British_Isles": 0.5705705705705706,
+          "US_Mainstream": 0.4350805070229531
+        },
+        "stratum_conversation_counts": {
+          "ExpandingCircle_L2": 13,
+          "OuterCircle_English": 5,
+          "UK_British_Isles": 5,
+          "US_Mainstream": 6
+        },
+        "stratum_speaker_counts": {
+          "ExpandingCircle_L2": 20,
+          "OuterCircle_English": 9,
+          "UK_British_Isles": 5,
+          "US_Mainstream": 6
+        },
+        "stratum_clip_counts": {
+          "ExpandingCircle_L2": 192,
+          "OuterCircle_English": 194,
+          "UK_British_Isles": 188,
+          "US_Mainstream": 201
+        },
+        "mean_entropy": 0.287536281784696,
+        "mean_blank_ratio": 0.6591202211764551,
+        "mean_max_prob": 0.9047820658837595
+      },
+      "test_metrics": {
+        "overall_wer": 0.5538883387919872,
+        "disparity": 0.07804312112333534,
+        "worst_stratum": "OuterCircle_English",
+        "worst_group_wer": 0.599390243902439,
+        "best_stratum": "UK_British_Isles",
+        "best_group_wer": 0.5213471227791037,
+        "stratum_wers": {
+          "ExpandingCircle_L2": 0.5630527350147396,
+          "OuterCircle_English": 0.599390243902439,
+          "UK_British_Isles": 0.5213471227791037,
+          "US_Mainstream": 0.5358677685950414
+        },
+        "stratum_conversation_counts": {
+          "ExpandingCircle_L2": 12,
+          "OuterCircle_English": 5,
+          "UK_British_Isles": 4,
+          "US_Mainstream": 7
+        },
+        "stratum_speaker_counts": {
+          "ExpandingCircle_L2": 20,
+          "OuterCircle_English": 9,
+          "UK_British_Isles": 5,
+          "US_Mainstream": 8
+        },
+        "stratum_clip_counts": {
+          "ExpandingCircle_L2": 226,
+          "OuterCircle_English": 255,
+          "UK_British_Isles": 240,
+          "US_Mainstream": 223
+        },
+        "mean_entropy": 0.2790328259185209,
+        "mean_blank_ratio": 0.6759953425597336,
+        "mean_max_prob": 0.9077966234062688
+      },
+      "stream_metrics": {
+        "n_clips": 3200,
+        "mean_entropy": 0.08578563352348283,
+        "mean_blank_ratio": 0.6825915330089629
+      },
+      "peak_memory": {
+        "cuda_max_allocated_mb": 3158.43,
+        "process_rss_mb": 4517.02
+      },
+      "runtime_s": 135.18
+    },
+    "ungated_suta": {
+      "arm": "Ungated SUTA",
+      "arm_key": "ungated_suta",
+      "device": "cuda",
+      "trainable_params": 40448,
+      "accepted_windows": 8,
+      "total_windows": 8,
+      "acceptance_rate": 1.0,
+      "windows": [
+        {
+          "window": 1,
+          "decision": "UNGATED_ACCEPT",
+          "accepted": true,
+          "effective_lr": 5e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.08279388626571745,
+          "stream_mean_blank_ratio": 0.680634707659483,
+          "adapt_info": {
+            "selection_policy": "all_stream_clips",
+            "effective_tau_low": 0.0,
+            "effective_tau_high": 10.0,
+            "effective_tau_kl": 0.0,
+            "adapted_clips": 400,
+            "kl_preserved_clips": 0,
+            "filtered_out_clips": 0,
+            "adapt_batches_processed": 100,
+            "kl_batches_total": 0,
+            "kl_batches_unique_consumed": 0,
+            "kl_steps_applied": 0,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.05816147403791547,
+            "mean_mcc_loss": 0.3315913698077202,
+            "mean_kl_loss": 0.0,
+            "mean_anchor_loss": 0.0,
+            "mean_adapt_blank_ratio": 0.681173648100221,
+            "n_valid_frames": 98921,
+            "n_blank_pred_frames": 67452,
+            "n_conf_blank_excluded": 0,
+            "n_high_ent_excluded": 0,
+            "n_selected_phonetic_frames": 98921
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.5458910935942738,
+            "disparity": 0.22240973202538578,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6653696498054474,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.44295991778006166,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5260682085456684,
+              "OuterCircle_English": 0.6653696498054474,
+              "UK_British_Isles": 0.5605605605605606,
+              "US_Mainstream": 0.44295991778006166
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.15663683820876384,
+            "mean_blank_ratio": 0.6407838668746333,
+            "mean_max_prob": 0.9433712582434377
+          },
+          "test_metrics": {
+            "overall_wer": 0.5636377484956966,
+            "disparity": 0.07969767675003725,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6100609756097561,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5303632988597189,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5774647887323944,
+              "OuterCircle_English": 0.6100609756097561,
+              "UK_British_Isles": 0.5303632988597189,
+              "US_Mainstream": 0.5408264462809917
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.15151942581119868,
+            "mean_blank_ratio": 0.6595107740327969,
+            "mean_max_prob": 0.9450660442017903
+          },
+          "param_drift_l2": 0.4803720029205126,
+          "window_runtime_s": 112.87
+        },
+        {
+          "window": 2,
+          "decision": "UNGATED_ACCEPT",
+          "accepted": true,
+          "effective_lr": 5e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.04859985155053437,
+          "stream_mean_blank_ratio": 0.677864043712616,
+          "adapt_info": {
+            "selection_policy": "all_stream_clips",
+            "effective_tau_low": 0.0,
+            "effective_tau_high": 10.0,
+            "effective_tau_kl": 0.0,
+            "adapted_clips": 400,
+            "kl_preserved_clips": 0,
+            "filtered_out_clips": 0,
+            "adapt_batches_processed": 100,
+            "kl_batches_total": 0,
+            "kl_batches_unique_consumed": 0,
+            "kl_steps_applied": 0,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.0417273235693574,
+            "mean_mcc_loss": 0.3004339148104191,
+            "mean_kl_loss": 0.0,
+            "mean_anchor_loss": 0.0,
+            "mean_adapt_blank_ratio": 0.6806120254473601,
+            "n_valid_frames": 100564,
+            "n_blank_pred_frames": 68324,
+            "n_conf_blank_excluded": 0,
+            "n_high_ent_excluded": 0,
+            "n_selected_phonetic_frames": 100564
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.552505209749026,
+            "disparity": 0.22918101316612077,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6704280155642023,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.4412470023980815,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5315562524500196,
+              "OuterCircle_English": 0.6704280155642023,
+              "UK_British_Isles": 0.5775775775775776,
+              "US_Mainstream": 0.4412470023980815
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.11710685751611187,
+            "mean_blank_ratio": 0.6522405390970168,
+            "mean_max_prob": 0.9564920413878656
+          },
+          "test_metrics": {
+            "overall_wer": 0.5648564247086603,
+            "disparity": 0.06669269974322656,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6018292682926829,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5351365685494563,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5797576154602031,
+              "OuterCircle_English": 0.6018292682926829,
+              "UK_British_Isles": 0.5351365685494563,
+              "US_Mainstream": 0.5467768595041322
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.11350780291190782,
+            "mean_blank_ratio": 0.6703455015322415,
+            "mean_max_prob": 0.9575006092377638
+          },
+          "param_drift_l2": 0.7591822719158894,
+          "window_runtime_s": 113.75
+        },
+        {
+          "window": 3,
+          "decision": "UNGATED_ACCEPT",
+          "accepted": true,
+          "effective_lr": 5e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.03663245027535595,
+          "stream_mean_blank_ratio": 0.6908905060589313,
+          "adapt_info": {
+            "selection_policy": "all_stream_clips",
+            "effective_tau_low": 0.0,
+            "effective_tau_high": 10.0,
+            "effective_tau_kl": 0.0,
+            "adapted_clips": 400,
+            "kl_preserved_clips": 0,
+            "filtered_out_clips": 0,
+            "adapt_batches_processed": 100,
+            "kl_batches_total": 0,
+            "kl_batches_unique_consumed": 0,
+            "kl_steps_applied": 0,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.03272799968719482,
+            "mean_mcc_loss": 0.2954115331172943,
+            "mean_kl_loss": 0.0,
+            "mean_anchor_loss": 0.0,
+            "mean_adapt_blank_ratio": 0.6972327406240388,
+            "n_valid_frames": 99067,
+            "n_blank_pred_frames": 68985,
+            "n_conf_blank_excluded": 0,
+            "n_high_ent_excluded": 0,
+            "n_selected_phonetic_frames": 99067
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.5550421310138625,
+            "disparity": 0.22419876216869744,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6688715953307393,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.4446728331620418,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.537828302626421,
+              "OuterCircle_English": 0.6688715953307393,
+              "UK_British_Isles": 0.5795795795795796,
+              "US_Mainstream": 0.4446728331620418
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.10023300526243063,
+            "mean_blank_ratio": 0.6568921533323103,
+            "mean_max_prob": 0.9623077666374945
+          },
+          "test_metrics": {
+            "overall_wer": 0.5683601188209307,
+            "disparity": 0.07671397895363197,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6115853658536585,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5348713869000266,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5836881755650181,
+              "OuterCircle_English": 0.6115853658536585,
+              "UK_British_Isles": 0.5348713869000266,
+              "US_Mainstream": 0.5477685950413224
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.09704539366806383,
+            "mean_blank_ratio": 0.6749428788799856,
+            "mean_max_prob": 0.9632426179566626
+          },
+          "param_drift_l2": 0.9764591228187519,
+          "window_runtime_s": 113.25
+        },
+        {
+          "window": 4,
+          "decision": "UNGATED_ACCEPT",
+          "accepted": true,
+          "effective_lr": 5e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.031615843836334534,
+          "stream_mean_blank_ratio": 0.7047019989788532,
+          "adapt_info": {
+            "selection_policy": "all_stream_clips",
+            "effective_tau_low": 0.0,
+            "effective_tau_high": 10.0,
+            "effective_tau_kl": 0.0,
+            "adapted_clips": 400,
+            "kl_preserved_clips": 0,
+            "filtered_out_clips": 0,
+            "adapt_batches_processed": 100,
+            "kl_batches_total": 0,
+            "kl_batches_unique_consumed": 0,
+            "kl_steps_applied": 0,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.029142286544665694,
+            "mean_mcc_loss": 0.29869708508253096,
+            "mean_kl_loss": 0.0,
+            "mean_anchor_loss": 0.0,
+            "mean_adapt_blank_ratio": 0.70579641807161,
+            "n_valid_frames": 95626,
+            "n_blank_pred_frames": 67644,
+            "n_conf_blank_excluded": 0,
+            "n_high_ent_excluded": 0,
+            "n_selected_phonetic_frames": 95626
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.5566730089698287,
+            "disparity": 0.2202569239772163,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6731517509727627,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.4528948269955464,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5382203057624461,
+              "OuterCircle_English": 0.6731517509727627,
+              "UK_British_Isles": 0.5735735735735735,
+              "US_Mainstream": 0.4528948269955464
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.08763566565609747,
+            "mean_blank_ratio": 0.6563846548141972,
+            "mean_max_prob": 0.966483721271638
+          },
+          "test_metrics": {
+            "overall_wer": 0.5723208165130627,
+            "disparity": 0.07700454689511094,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6158536585365854,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5388491116414744,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5853259089420242,
+              "OuterCircle_English": 0.6158536585365854,
+              "UK_British_Isles": 0.5388491116414744,
+              "US_Mainstream": 0.5537190082644629
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.08437446198106538,
+            "mean_blank_ratio": 0.6739982921251301,
+            "mean_max_prob": 0.9674872206681866
+          },
+          "param_drift_l2": 1.1712082000933641,
+          "window_runtime_s": 110.78
+        },
+        {
+          "window": 5,
+          "decision": "UNGATED_ACCEPT",
+          "accepted": true,
+          "effective_lr": 5e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.03044276098255068,
+          "stream_mean_blank_ratio": 0.6979352661222219,
+          "adapt_info": {
+            "selection_policy": "all_stream_clips",
+            "effective_tau_low": 0.0,
+            "effective_tau_high": 10.0,
+            "effective_tau_kl": 0.0,
+            "adapted_clips": 400,
+            "kl_preserved_clips": 0,
+            "filtered_out_clips": 0,
+            "adapt_batches_processed": 100,
+            "kl_batches_total": 0,
+            "kl_batches_unique_consumed": 0,
+            "kl_steps_applied": 0,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.028027974339202046,
+            "mean_mcc_loss": 0.2873688998818398,
+            "mean_kl_loss": 0.0,
+            "mean_anchor_loss": 0.0,
+            "mean_adapt_blank_ratio": 0.7034989939330184,
+            "n_valid_frames": 98881,
+            "n_blank_pred_frames": 69501,
+            "n_conf_blank_excluded": 0,
+            "n_high_ent_excluded": 0,
+            "n_selected_phonetic_frames": 98881
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.5632871251245809,
+            "disparity": 0.22353892316941337,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6805447470817121,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.4570058239122987,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5452763622108977,
+              "OuterCircle_English": 0.6805447470817121,
+              "UK_British_Isles": 0.5815815815815816,
+              "US_Mainstream": 0.4570058239122987
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.07698562632164647,
+            "mean_blank_ratio": 0.6607946788111041,
+            "mean_max_prob": 0.9700581879000509
+          },
+          "test_metrics": {
+            "overall_wer": 0.5775001904181583,
+            "disparity": 0.06828055571725167,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6140243902439024,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5457438345266508,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5958074025548641,
+              "OuterCircle_English": 0.6140243902439024,
+              "UK_British_Isles": 0.5457438345266508,
+              "US_Mainstream": 0.5590082644628099
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.07420931768236619,
+            "mean_blank_ratio": 0.6786120556989463,
+            "mean_max_prob": 0.9710866697763992
+          },
+          "param_drift_l2": 1.3569673876828467,
+          "window_runtime_s": 112.86
+        },
+        {
+          "window": 6,
+          "decision": "UNGATED_ACCEPT",
+          "accepted": true,
+          "effective_lr": 5e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.025061596432351507,
+          "stream_mean_blank_ratio": 0.7052323058247566,
+          "adapt_info": {
+            "selection_policy": "all_stream_clips",
+            "effective_tau_low": 0.0,
+            "effective_tau_high": 10.0,
+            "effective_tau_kl": 0.0,
+            "adapted_clips": 400,
+            "kl_preserved_clips": 0,
+            "filtered_out_clips": 0,
+            "adapt_batches_processed": 100,
+            "kl_batches_total": 0,
+            "kl_batches_unique_consumed": 0,
+            "kl_steps_applied": 0,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.023681542826816438,
+            "mean_mcc_loss": 0.2829688061773777,
+            "mean_kl_loss": 0.0,
+            "mean_anchor_loss": 0.0,
+            "mean_adapt_blank_ratio": 0.7086747021556495,
+            "n_valid_frames": 97938,
+            "n_blank_pred_frames": 69583,
+            "n_conf_blank_excluded": 0,
+            "n_high_ent_excluded": 0,
+            "n_selected_phonetic_frames": 97938
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.5689951979704629,
+            "disparity": 0.21704250829464278,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6863813229571984,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.46933881466255567,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5472363778910231,
+              "OuterCircle_English": 0.6863813229571984,
+              "UK_British_Isles": 0.5839172505839173,
+              "US_Mainstream": 0.46933881466255567
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.07108688936478669,
+            "mean_blank_ratio": 0.6669008278462195,
+            "mean_max_prob": 0.972253964947116
+          },
+          "test_metrics": {
+            "overall_wer": 0.5791758702109833,
+            "disparity": 0.060444195432407866,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.614939024390244,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5544948289578361,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5941696691778579,
+              "OuterCircle_English": 0.614939024390244,
+              "UK_British_Isles": 0.5544948289578361,
+              "US_Mainstream": 0.5560330578512397
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.06832535708568777,
+            "mean_blank_ratio": 0.6843294655998885,
+            "mean_max_prob": 0.9733099981005919
+          },
+          "param_drift_l2": 1.5153774745725745,
+          "window_runtime_s": 112.08
+        },
+        {
+          "window": 7,
+          "decision": "UNGATED_ACCEPT",
+          "accepted": true,
+          "effective_lr": 5e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.025621789449942298,
+          "stream_mean_blank_ratio": 0.7169007794559001,
+          "adapt_info": {
+            "selection_policy": "all_stream_clips",
+            "effective_tau_low": 0.0,
+            "effective_tau_high": 10.0,
+            "effective_tau_kl": 0.0,
+            "adapted_clips": 400,
+            "kl_preserved_clips": 0,
+            "filtered_out_clips": 0,
+            "adapt_batches_processed": 100,
+            "kl_batches_total": 0,
+            "kl_batches_unique_consumed": 0,
+            "kl_steps_applied": 0,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.023986184606328606,
+            "mean_mcc_loss": 0.28059845566749575,
+            "mean_kl_loss": 0.0,
+            "mean_anchor_loss": 0.0,
+            "mean_adapt_blank_ratio": 0.7196266936621964,
+            "n_valid_frames": 102377,
+            "n_blank_pred_frames": 73798,
+            "n_conf_blank_excluded": 0,
+            "n_high_ent_excluded": 0,
+            "n_selected_phonetic_frames": 102377
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.5766965660958594,
+            "disparity": 0.21023736874869198,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6867704280155642,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.4765330592668722,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5578204625637005,
+              "OuterCircle_English": 0.6867704280155642,
+              "UK_British_Isles": 0.5959292625959293,
+              "US_Mainstream": 0.4765330592668722
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.06475105875081592,
+            "mean_blank_ratio": 0.6723488048584231,
+            "mean_max_prob": 0.9745407527492892
+          },
+          "test_metrics": {
+            "overall_wer": 0.5880112727549699,
+            "disparity": 0.06488396685876163,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6225609756097561,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5576770087509945,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.6056338028169014,
+              "OuterCircle_English": 0.6225609756097561,
+              "UK_British_Isles": 0.5576770087509945,
+              "US_Mainstream": 0.5705785123966942
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.06226773625333454,
+            "mean_blank_ratio": 0.6889086913759426,
+            "mean_max_prob": 0.9755253717934681
+          },
+          "param_drift_l2": 1.6637472387997767,
+          "window_runtime_s": 114.92
+        },
+        {
+          "window": 8,
+          "decision": "UNGATED_ACCEPT",
+          "accepted": true,
+          "effective_lr": 5e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.022514845972764305,
+          "stream_mean_blank_ratio": 0.7207519994676113,
+          "adapt_info": {
+            "selection_policy": "all_stream_clips",
+            "effective_tau_low": 0.0,
+            "effective_tau_high": 10.0,
+            "effective_tau_kl": 0.0,
+            "adapted_clips": 400,
+            "kl_preserved_clips": 0,
+            "filtered_out_clips": 0,
+            "adapt_batches_processed": 100,
+            "kl_batches_total": 0,
+            "kl_batches_unique_consumed": 0,
+            "kl_steps_applied": 0,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.0214501978084445,
+            "mean_mcc_loss": 0.281181748509407,
+            "mean_kl_loss": 0.0,
+            "mean_anchor_loss": 0.0,
+            "mean_adapt_blank_ratio": 0.7196642499891023,
+            "n_valid_frames": 98458,
+            "n_blank_pred_frames": 71016,
+            "n_conf_blank_excluded": 0,
+            "n_high_ent_excluded": 0,
+            "n_selected_phonetic_frames": 98458
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.5763341487723113,
+            "disparity": 0.22339082597179616,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6964980544747081,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.473107228502912,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5578204625637005,
+              "OuterCircle_English": 0.6964980544747081,
+              "UK_British_Isles": 0.5895895895895896,
+              "US_Mainstream": 0.473107228502912
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.062321224008055946,
+            "mean_blank_ratio": 0.6706680430519966,
+            "mean_max_prob": 0.9754758223410576
+          },
+          "test_metrics": {
+            "overall_wer": 0.5855739203290425,
+            "disparity": 0.06831863515532532,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6204268292682927,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5521081941129674,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.6059613494923026,
+              "OuterCircle_English": 0.6204268292682927,
+              "UK_British_Isles": 0.5521081941129674,
+              "US_Mainstream": 0.5689256198347108
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.05969844570766219,
+            "mean_blank_ratio": 0.6884823381521944,
+            "mean_max_prob": 0.9764941803858442
+          },
+          "param_drift_l2": 1.798416387885009,
+          "window_runtime_s": 112.82
+        }
+      ],
+      "final_sentinel": {
+        "overall_wer": 0.5763341487723113,
+        "disparity": 0.22339082597179616,
+        "worst_stratum": "OuterCircle_English",
+        "worst_group_wer": 0.6964980544747081,
+        "best_stratum": "US_Mainstream",
+        "best_group_wer": 0.473107228502912,
+        "stratum_wers": {
+          "ExpandingCircle_L2": 0.5578204625637005,
+          "OuterCircle_English": 0.6964980544747081,
+          "UK_British_Isles": 0.5895895895895896,
+          "US_Mainstream": 0.473107228502912
+        },
+        "stratum_conversation_counts": {
+          "ExpandingCircle_L2": 13,
+          "OuterCircle_English": 5,
+          "UK_British_Isles": 5,
+          "US_Mainstream": 6
+        },
+        "stratum_speaker_counts": {
+          "ExpandingCircle_L2": 20,
+          "OuterCircle_English": 9,
+          "UK_British_Isles": 5,
+          "US_Mainstream": 6
+        },
+        "stratum_clip_counts": {
+          "ExpandingCircle_L2": 192,
+          "OuterCircle_English": 194,
+          "UK_British_Isles": 188,
+          "US_Mainstream": 201
+        },
+        "mean_entropy": 0.062321224008055946,
+        "mean_blank_ratio": 0.6706680430519966,
+        "mean_max_prob": 0.9754758223410576
+      },
+      "final_test": {
+        "overall_wer": 0.5855739203290425,
+        "disparity": 0.06831863515532532,
+        "worst_stratum": "OuterCircle_English",
+        "worst_group_wer": 0.6204268292682927,
+        "best_stratum": "UK_British_Isles",
+        "best_group_wer": 0.5521081941129674,
+        "stratum_wers": {
+          "ExpandingCircle_L2": 0.6059613494923026,
+          "OuterCircle_English": 0.6204268292682927,
+          "UK_British_Isles": 0.5521081941129674,
+          "US_Mainstream": 0.5689256198347108
+        },
+        "stratum_conversation_counts": {
+          "ExpandingCircle_L2": 12,
+          "OuterCircle_English": 5,
+          "UK_British_Isles": 4,
+          "US_Mainstream": 7
+        },
+        "stratum_speaker_counts": {
+          "ExpandingCircle_L2": 20,
+          "OuterCircle_English": 9,
+          "UK_British_Isles": 5,
+          "US_Mainstream": 8
+        },
+        "stratum_clip_counts": {
+          "ExpandingCircle_L2": 226,
+          "OuterCircle_English": 255,
+          "UK_British_Isles": 240,
+          "US_Mainstream": 223
+        },
+        "mean_entropy": 0.05969844570766219,
+        "mean_blank_ratio": 0.6884823381521944,
+        "mean_max_prob": 0.9764941803858442
+      },
+      "peak_memory": {
+        "cuda_max_allocated_mb": 3158.43,
+        "process_rss_mb": 4565.63
+      },
+      "total_runtime_s": 905.11
+    },
+    "ua_suta_nogate": {
+      "arm": "UA-SUTA (No Gate)",
+      "arm_key": "ua_suta_nogate",
+      "device": "cuda",
+      "trainable_params": 19456,
+      "accepted_windows": 8,
+      "total_windows": 8,
+      "acceptance_rate": 1.0,
+      "windows": [
+        {
+          "window": 1,
+          "decision": "UNGATED_ACCEPT",
+          "accepted": true,
+          "effective_lr": 5e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.08279388626571745,
+          "stream_mean_blank_ratio": 0.680634707659483,
+          "adapt_info": {
+            "selection_policy": "explicit_fixed(tau_low=0.05, tau_high=0.45, tau_kl=0.05, max_utt_blank=0.94)",
+            "effective_tau_low": 0.05,
+            "effective_tau_high": 0.45,
+            "effective_tau_kl": 0.05,
+            "adapted_clips": 284,
+            "kl_preserved_clips": 116,
+            "filtered_out_clips": 116,
+            "adapt_batches_processed": 71,
+            "kl_batches_total": 29,
+            "kl_batches_unique_consumed": 29,
+            "kl_steps_applied": 71,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.08588059356724712,
+            "mean_mcc_loss": 0.40292939417798757,
+            "mean_kl_loss": 0.0028236354254415705,
+            "mean_anchor_loss": 0.0038121565324307624,
+            "mean_adapt_blank_ratio": 0.6610300872129633,
+            "n_valid_frames": 72234,
+            "n_blank_pred_frames": 48027,
+            "n_conf_blank_excluded": 45188,
+            "n_high_ent_excluded": 5127,
+            "n_selected_phonetic_frames": 21919
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.5460723022560479,
+            "disparity": 0.22820405154475637,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6622568093385214,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.434052757793765,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5295962367698942,
+              "OuterCircle_English": 0.6622568093385214,
+              "UK_British_Isles": 0.5695695695695696,
+              "US_Mainstream": 0.434052757793765
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.28087466035158404,
+            "mean_blank_ratio": 0.6506084695170002,
+            "mean_max_prob": 0.9062556318313845
+          },
+          "test_metrics": {
+            "overall_wer": 0.5563256912179145,
+            "disparity": 0.07410509278123811,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.5996951219512195,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5255900291699814,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5637078283655421,
+              "OuterCircle_English": 0.5996951219512195,
+              "UK_British_Isles": 0.5255900291699814,
+              "US_Mainstream": 0.5401652892561983
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.27227008696329796,
+            "mean_blank_ratio": 0.6681394838428093,
+            "mean_max_prob": 0.909214122126163
+          },
+          "param_drift_l2": 0.09265198600572441,
+          "window_runtime_s": 94.92
+        },
+        {
+          "window": 2,
+          "decision": "UNGATED_ACCEPT",
+          "accepted": true,
+          "effective_lr": 5e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.08153196642175317,
+          "stream_mean_blank_ratio": 0.6758069939166308,
+          "adapt_info": {
+            "selection_policy": "explicit_fixed(tau_low=0.05, tau_high=0.45, tau_kl=0.05, max_utt_blank=0.94)",
+            "effective_tau_low": 0.05,
+            "effective_tau_high": 0.45,
+            "effective_tau_kl": 0.05,
+            "adapted_clips": 313,
+            "kl_preserved_clips": 87,
+            "filtered_out_clips": 87,
+            "adapt_batches_processed": 79,
+            "kl_batches_total": 22,
+            "kl_batches_unique_consumed": 22,
+            "kl_steps_applied": 79,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.08040258462859105,
+            "mean_mcc_loss": 0.3948640523454811,
+            "mean_kl_loss": 0.012813474069337678,
+            "mean_anchor_loss": 0.015773703815722014,
+            "mean_adapt_blank_ratio": 0.6615385896285194,
+            "n_valid_frames": 80673,
+            "n_blank_pred_frames": 53663,
+            "n_conf_blank_excluded": 50661,
+            "n_high_ent_excluded": 5280,
+            "n_selected_phonetic_frames": 24732
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.5465253239104829,
+            "disparity": 0.22610203110441052,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6618677042801556,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.4357656731757451,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5319482555860446,
+              "OuterCircle_English": 0.6618677042801556,
+              "UK_British_Isles": 0.5679012345679012,
+              "US_Mainstream": 0.4357656731757451
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.27402565236533843,
+            "mean_blank_ratio": 0.6446464074042536,
+            "mean_max_prob": 0.9079764489204653
+          },
+          "test_metrics": {
+            "overall_wer": 0.5580775382740498,
+            "disparity": 0.07244730323198223,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6012195121951219,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5287722089631397,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5643629217163446,
+              "OuterCircle_English": 0.6012195121951219,
+              "UK_British_Isles": 0.5287722089631397,
+              "US_Mainstream": 0.5414876033057852
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.2654559285403624,
+            "mean_blank_ratio": 0.6629281712980089,
+            "mean_max_prob": 0.9108736261851706
+          },
+          "param_drift_l2": 0.15436533512789544,
+          "window_runtime_s": 98.57
+        },
+        {
+          "window": 3,
+          "decision": "UNGATED_ACCEPT",
+          "accepted": true,
+          "effective_lr": 5e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.07694899056572467,
+          "stream_mean_blank_ratio": 0.6711843758076429,
+          "adapt_info": {
+            "selection_policy": "explicit_fixed(tau_low=0.05, tau_high=0.45, tau_kl=0.05, max_utt_blank=0.94)",
+            "effective_tau_low": 0.05,
+            "effective_tau_high": 0.45,
+            "effective_tau_kl": 0.05,
+            "adapted_clips": 300,
+            "kl_preserved_clips": 99,
+            "filtered_out_clips": 100,
+            "adapt_batches_processed": 75,
+            "kl_batches_total": 25,
+            "kl_batches_unique_consumed": 25,
+            "kl_steps_applied": 75,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.07811797509590784,
+            "mean_mcc_loss": 0.37862709204355877,
+            "mean_kl_loss": 0.02298919704432289,
+            "mean_anchor_loss": 0.03199425607919693,
+            "mean_adapt_blank_ratio": 0.6590135773315005,
+            "n_valid_frames": 77550,
+            "n_blank_pred_frames": 51290,
+            "n_conf_blank_excluded": 48554,
+            "n_high_ent_excluded": 4927,
+            "n_selected_phonetic_frames": 24069
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.5473407628884661,
+            "disparity": 0.2288722884949405,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6649805447470817,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.43610825625214117,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5323402587220698,
+              "OuterCircle_English": 0.6649805447470817,
+              "UK_British_Isles": 0.5675675675675675,
+              "US_Mainstream": 0.43610825625214117
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.26887116763380264,
+            "mean_blank_ratio": 0.6406158229612535,
+            "mean_max_prob": 0.909161426098116
+          },
+          "test_metrics": {
+            "overall_wer": 0.5577728692208089,
+            "disparity": 0.07452906002807047,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6009146341463415,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.526385574118271,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5669832951195546,
+              "OuterCircle_English": 0.6009146341463415,
+              "UK_British_Isles": 0.526385574118271,
+              "US_Mainstream": 0.5408264462809917
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.26009841030858205,
+            "mean_blank_ratio": 0.6596964490678856,
+            "mean_max_prob": 0.9121957435825113
+          },
+          "param_drift_l2": 0.20178980994816262,
+          "window_runtime_s": 94.76
+        },
+        {
+          "window": 4,
+          "decision": "UNGATED_ACCEPT",
+          "accepted": true,
+          "effective_lr": 5e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.08048835798632353,
+          "stream_mean_blank_ratio": 0.6770863121002912,
+          "adapt_info": {
+            "selection_policy": "explicit_fixed(tau_low=0.05, tau_high=0.45, tau_kl=0.05, max_utt_blank=0.94)",
+            "effective_tau_low": 0.05,
+            "effective_tau_high": 0.45,
+            "effective_tau_kl": 0.05,
+            "adapted_clips": 298,
+            "kl_preserved_clips": 101,
+            "filtered_out_clips": 102,
+            "adapt_batches_processed": 75,
+            "kl_batches_total": 26,
+            "kl_batches_unique_consumed": 26,
+            "kl_steps_applied": 75,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.08071915696064631,
+            "mean_mcc_loss": 0.4032646570603053,
+            "mean_kl_loss": 0.03174248764136185,
+            "mean_anchor_loss": 0.04951664621631304,
+            "mean_adapt_blank_ratio": 0.6677946605653162,
+            "n_valid_frames": 73172,
+            "n_blank_pred_frames": 49064,
+            "n_conf_blank_excluded": 46280,
+            "n_high_ent_excluded": 4902,
+            "n_selected_phonetic_frames": 21990
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.5486998278517713,
+            "disparity": 0.2217119022958398,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6595330739299611,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.43782117163412126,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5339082712661701,
+              "OuterCircle_English": 0.6595330739299611,
+              "UK_British_Isles": 0.574240907574241,
+              "US_Mainstream": 0.43782117163412126
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.2646950824222257,
+            "mean_blank_ratio": 0.6375620775838052,
+            "mean_max_prob": 0.9101565544066891
+          },
+          "test_metrics": {
+            "overall_wer": 0.5586107091172214,
+            "disparity": 0.0713468802349122,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6009146341463415,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5295677539114293,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5679659351457582,
+              "OuterCircle_English": 0.6009146341463415,
+              "UK_British_Isles": 0.5295677539114293,
+              "US_Mainstream": 0.5395041322314049
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.2560037165264583,
+            "mean_blank_ratio": 0.6566826683169199,
+            "mean_max_prob": 0.9132182665042958
+          },
+          "param_drift_l2": 0.24288966599100553,
+          "window_runtime_s": 93.73
+        },
+        {
+          "window": 5,
+          "decision": "UNGATED_ACCEPT",
+          "accepted": true,
+          "effective_lr": 5e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.08427047548815608,
+          "stream_mean_blank_ratio": 0.6640309941023588,
+          "adapt_info": {
+            "selection_policy": "explicit_fixed(tau_low=0.05, tau_high=0.45, tau_kl=0.05, max_utt_blank=0.94)",
+            "effective_tau_low": 0.05,
+            "effective_tau_high": 0.45,
+            "effective_tau_kl": 0.05,
+            "adapted_clips": 309,
+            "kl_preserved_clips": 91,
+            "filtered_out_clips": 91,
+            "adapt_batches_processed": 78,
+            "kl_batches_total": 23,
+            "kl_batches_unique_consumed": 23,
+            "kl_steps_applied": 78,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.08015385002661975,
+            "mean_mcc_loss": 0.39446293161465573,
+            "mean_kl_loss": 0.045996982795305744,
+            "mean_anchor_loss": 0.07246314075130683,
+            "mean_adapt_blank_ratio": 0.6508779365485216,
+            "n_valid_frames": 78346,
+            "n_blank_pred_frames": 51141,
+            "n_conf_blank_excluded": 48000,
+            "n_high_ent_excluded": 5630,
+            "n_selected_phonetic_frames": 24716
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.5486092235208843,
+            "disparity": 0.22111978010698724,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6603112840466926,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.43919150393970535,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5331242649941199,
+              "OuterCircle_English": 0.6603112840466926,
+              "UK_British_Isles": 0.5725725725725725,
+              "US_Mainstream": 0.43919150393970535
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.2607184374909247,
+            "mean_blank_ratio": 0.6330519994228117,
+            "mean_max_prob": 0.9110256187377438
+          },
+          "test_metrics": {
+            "overall_wer": 0.5582298728006703,
+            "disparity": 0.08012326095814659,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6051829268292683,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5250596658711217,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5692761218473632,
+              "OuterCircle_English": 0.6051829268292683,
+              "UK_British_Isles": 0.5250596658711217,
+              "US_Mainstream": 0.5375206611570248
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.251668855492657,
+            "mean_blank_ratio": 0.6519092716024084,
+            "mean_max_prob": 0.9142408815480895
+          },
+          "param_drift_l2": 0.2902136454449008,
+          "window_runtime_s": 97.75
+        },
+        {
+          "window": 6,
+          "decision": "UNGATED_ACCEPT",
+          "accepted": true,
+          "effective_lr": 5e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.07599652171134949,
+          "stream_mean_blank_ratio": 0.6612766976654529,
+          "adapt_info": {
+            "selection_policy": "explicit_fixed(tau_low=0.05, tau_high=0.45, tau_kl=0.05, max_utt_blank=0.94)",
+            "effective_tau_low": 0.05,
+            "effective_tau_high": 0.45,
+            "effective_tau_kl": 0.05,
+            "adapted_clips": 293,
+            "kl_preserved_clips": 107,
+            "filtered_out_clips": 107,
+            "adapt_batches_processed": 74,
+            "kl_batches_total": 27,
+            "kl_batches_unique_consumed": 27,
+            "kl_steps_applied": 74,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.07515272865625652,
+            "mean_mcc_loss": 0.3774787276177793,
+            "mean_kl_loss": 0.059091695005426534,
+            "mean_anchor_loss": 0.09360849806988561,
+            "mean_adapt_blank_ratio": 0.6467547464630095,
+            "n_valid_frames": 74847,
+            "n_blank_pred_frames": 48738,
+            "n_conf_blank_excluded": 45944,
+            "n_high_ent_excluded": 4761,
+            "n_selected_phonetic_frames": 24142
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.5496058711606415,
+            "disparity": 0.22073067504862148,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6599221789883268,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.43919150393970535,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5319482555860446,
+              "OuterCircle_English": 0.6599221789883268,
+              "UK_British_Isles": 0.5775775775775776,
+              "US_Mainstream": 0.43919150393970535
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.25695749914453875,
+            "mean_blank_ratio": 0.6309097319264566,
+            "mean_max_prob": 0.9121349227812983
+          },
+          "test_metrics": {
+            "overall_wer": 0.5596008835402544,
+            "disparity": 0.07788271856465578,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6042682926829268,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.526385574118271,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5702587618735669,
+              "OuterCircle_English": 0.6042682926829268,
+              "UK_British_Isles": 0.526385574118271,
+              "US_Mainstream": 0.5418181818181819
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.2482353054752605,
+            "mean_blank_ratio": 0.6498293098756822,
+            "mean_max_prob": 0.9150911707241657
+          },
+          "param_drift_l2": 0.32205488302532104,
+          "window_runtime_s": 94.66
+        },
+        {
+          "window": 7,
+          "decision": "UNGATED_ACCEPT",
+          "accepted": true,
+          "effective_lr": 5e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.08324121169745922,
+          "stream_mean_blank_ratio": 0.6677478669583797,
+          "adapt_info": {
+            "selection_policy": "explicit_fixed(tau_low=0.05, tau_high=0.45, tau_kl=0.05, max_utt_blank=0.94)",
+            "effective_tau_low": 0.05,
+            "effective_tau_high": 0.45,
+            "effective_tau_kl": 0.05,
+            "adapted_clips": 301,
+            "kl_preserved_clips": 99,
+            "filtered_out_clips": 99,
+            "adapt_batches_processed": 76,
+            "kl_batches_total": 25,
+            "kl_batches_unique_consumed": 25,
+            "kl_steps_applied": 76,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.08284448307791822,
+            "mean_mcc_loss": 0.39569506558932754,
+            "mean_kl_loss": 0.06767023104782167,
+            "mean_anchor_loss": 0.11496439703593128,
+            "mean_adapt_blank_ratio": 0.6570817017995179,
+            "n_valid_frames": 77776,
+            "n_blank_pred_frames": 51281,
+            "n_conf_blank_excluded": 48270,
+            "n_high_ent_excluded": 5472,
+            "n_selected_phonetic_frames": 24034
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.5473407628884661,
+            "disparity": 0.22132279723747406,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6591439688715953,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.43782117163412126,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.529204233633869,
+              "OuterCircle_English": 0.6591439688715953,
+              "UK_British_Isles": 0.5735735735735735,
+              "US_Mainstream": 0.43782117163412126
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.25391986641191666,
+            "mean_blank_ratio": 0.6276911692465506,
+            "mean_max_prob": 0.9129908334055254
+          },
+          "test_metrics": {
+            "overall_wer": 0.5589915454337726,
+            "disparity": 0.07224882123522913,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.5996951219512195,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5274463007159904,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5709138552243694,
+              "OuterCircle_English": 0.5996951219512195,
+              "UK_British_Isles": 0.5274463007159904,
+              "US_Mainstream": 0.5421487603305785
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.24474638257712378,
+            "mean_blank_ratio": 0.6469970815578254,
+            "mean_max_prob": 0.9160321952806691
+          },
+          "param_drift_l2": 0.35432992162539995,
+          "window_runtime_s": 98.75
+        },
+        {
+          "window": 8,
+          "decision": "UNGATED_ACCEPT",
+          "accepted": true,
+          "effective_lr": 5e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.07725791388191283,
+          "stream_mean_blank_ratio": 0.6640175241231918,
+          "adapt_info": {
+            "selection_policy": "explicit_fixed(tau_low=0.05, tau_high=0.45, tau_kl=0.05, max_utt_blank=0.94)",
+            "effective_tau_low": 0.05,
+            "effective_tau_high": 0.45,
+            "effective_tau_kl": 0.05,
+            "adapted_clips": 295,
+            "kl_preserved_clips": 104,
+            "filtered_out_clips": 105,
+            "adapt_batches_processed": 74,
+            "kl_batches_total": 26,
+            "kl_batches_unique_consumed": 26,
+            "kl_steps_applied": 74,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.0752462032880332,
+            "mean_mcc_loss": 0.37661162038912643,
+            "mean_kl_loss": 0.08118004286410035,
+            "mean_anchor_loss": 0.13511559749777252,
+            "mean_adapt_blank_ratio": 0.648056468211595,
+            "n_valid_frames": 74562,
+            "n_blank_pred_frames": 48610,
+            "n_conf_blank_excluded": 45897,
+            "n_high_ent_excluded": 4824,
+            "n_selected_phonetic_frames": 23841
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.547068949895805,
+            "disparity": 0.22161885833190031,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6587548638132296,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.43713600548132925,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5299882399059193,
+              "OuterCircle_English": 0.6587548638132296,
+              "UK_British_Isles": 0.5729062395729062,
+              "US_Mainstream": 0.43713600548132925
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.25101731170089014,
+            "mean_blank_ratio": 0.6255370759579443,
+            "mean_max_prob": 0.91372883096818
+          },
+          "test_metrics": {
+            "overall_wer": 0.5603625561733567,
+            "disparity": 0.07727296246709481,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6036585365853658,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.526385574118271,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5732066819521782,
+              "OuterCircle_English": 0.6036585365853658,
+              "UK_British_Isles": 0.526385574118271,
+              "US_Mainstream": 0.5428099173553719
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.2419569676986627,
+            "mean_blank_ratio": 0.6457628907035973,
+            "mean_max_prob": 0.9167019857440964
+          },
+          "param_drift_l2": 0.3791588106374935,
+          "window_runtime_s": 95.75
+        }
+      ],
+      "final_sentinel": {
+        "overall_wer": 0.547068949895805,
+        "disparity": 0.22161885833190031,
+        "worst_stratum": "OuterCircle_English",
+        "worst_group_wer": 0.6587548638132296,
+        "best_stratum": "US_Mainstream",
+        "best_group_wer": 0.43713600548132925,
+        "stratum_wers": {
+          "ExpandingCircle_L2": 0.5299882399059193,
+          "OuterCircle_English": 0.6587548638132296,
+          "UK_British_Isles": 0.5729062395729062,
+          "US_Mainstream": 0.43713600548132925
+        },
+        "stratum_conversation_counts": {
+          "ExpandingCircle_L2": 13,
+          "OuterCircle_English": 5,
+          "UK_British_Isles": 5,
+          "US_Mainstream": 6
+        },
+        "stratum_speaker_counts": {
+          "ExpandingCircle_L2": 20,
+          "OuterCircle_English": 9,
+          "UK_British_Isles": 5,
+          "US_Mainstream": 6
+        },
+        "stratum_clip_counts": {
+          "ExpandingCircle_L2": 192,
+          "OuterCircle_English": 194,
+          "UK_British_Isles": 188,
+          "US_Mainstream": 201
+        },
+        "mean_entropy": 0.25101731170089014,
+        "mean_blank_ratio": 0.6255370759579443,
+        "mean_max_prob": 0.91372883096818
+      },
+      "final_test": {
+        "overall_wer": 0.5603625561733567,
+        "disparity": 0.07727296246709481,
+        "worst_stratum": "OuterCircle_English",
+        "worst_group_wer": 0.6036585365853658,
+        "best_stratum": "UK_British_Isles",
+        "best_group_wer": 0.526385574118271,
+        "stratum_wers": {
+          "ExpandingCircle_L2": 0.5732066819521782,
+          "OuterCircle_English": 0.6036585365853658,
+          "UK_British_Isles": 0.526385574118271,
+          "US_Mainstream": 0.5428099173553719
+        },
+        "stratum_conversation_counts": {
+          "ExpandingCircle_L2": 12,
+          "OuterCircle_English": 5,
+          "UK_British_Isles": 4,
+          "US_Mainstream": 7
+        },
+        "stratum_speaker_counts": {
+          "ExpandingCircle_L2": 20,
+          "OuterCircle_English": 9,
+          "UK_British_Isles": 5,
+          "US_Mainstream": 8
+        },
+        "stratum_clip_counts": {
+          "ExpandingCircle_L2": 226,
+          "OuterCircle_English": 255,
+          "UK_British_Isles": 240,
+          "US_Mainstream": 223
+        },
+        "mean_entropy": 0.2419569676986627,
+        "mean_blank_ratio": 0.6457628907035973,
+        "mean_max_prob": 0.9167019857440964
+      },
+      "peak_memory": {
+        "cuda_max_allocated_mb": 3158.43,
+        "process_rss_mb": 4570.95
+      },
+      "total_runtime_s": 771.3
+    },
+    "ua_dsg_ctta": {
+      "arm": "UA-DSG-CTTA (Full)",
+      "arm_key": "ua_dsg_ctta",
+      "device": "cuda",
+      "trainable_params": 19456,
+      "accepted_windows": 1,
+      "total_windows": 8,
+      "acceptance_rate": 0.125,
+      "windows": [
+        {
+          "window": 1,
+          "decision": "REJECT (ROLLBACK)",
+          "accepted": false,
+          "effective_lr": 5e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.08279388626571745,
+          "stream_mean_blank_ratio": 0.680634707659483,
+          "adapt_info": {
+            "selection_policy": "explicit_fixed(tau_low=0.05, tau_high=0.45, tau_kl=0.05, max_utt_blank=0.94)",
+            "effective_tau_low": 0.05,
+            "effective_tau_high": 0.45,
+            "effective_tau_kl": 0.05,
+            "adapted_clips": 284,
+            "kl_preserved_clips": 116,
+            "filtered_out_clips": 116,
+            "adapt_batches_processed": 71,
+            "kl_batches_total": 29,
+            "kl_batches_unique_consumed": 29,
+            "kl_steps_applied": 71,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.08577872797007292,
+            "mean_mcc_loss": 0.4028395582252825,
+            "mean_kl_loss": 0.002894450968802041,
+            "mean_anchor_loss": 0.0038275239716261842,
+            "mean_adapt_blank_ratio": 0.6610277384055854,
+            "n_valid_frames": 72234,
+            "n_blank_pred_frames": 48028,
+            "n_conf_blank_excluded": 45192,
+            "n_high_ent_excluded": 5124,
+            "n_selected_phonetic_frames": 21918
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.54661592824137,
+            "disparity": 0.2279545124322998,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6630350194552529,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.4350805070229531,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.528812230497844,
+              "OuterCircle_English": 0.6630350194552529,
+              "UK_British_Isles": 0.5705705705705706,
+              "US_Mainstream": 0.4350805070229531
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.287536281784696,
+            "mean_blank_ratio": 0.6591202211764551,
+            "mean_max_prob": 0.9047820658837595
+          },
+          "test_metrics": {
+            "overall_wer": 0.5538883387919872,
+            "disparity": 0.07804312112333534,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.599390243902439,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5213471227791037,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5630527350147396,
+              "OuterCircle_English": 0.599390243902439,
+              "UK_British_Isles": 0.5213471227791037,
+              "US_Mainstream": 0.5358677685950414
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.2790328259185209,
+            "mean_blank_ratio": 0.6759953425597336,
+            "mean_max_prob": 0.9077966234062688
+          },
+          "param_drift_l2": 0.0,
+          "window_runtime_s": 95.13,
+          "gate_evaluation": {
+            "accepted": false,
+            "cluster_unit": "conversation",
+            "rejection_reasons": [
+              "EventD_disparity_vs_live (pt=+0.0025, ucb=+0.0151)"
+            ],
+            "wer_static": 0.54661592824137,
+            "wer_live": 0.54661592824137,
+            "wer_cand": 0.5463441152487089,
+            "worst_group_static": 0.6630350194552529,
+            "worst_group_live": 0.6630350194552529,
+            "worst_group_cand": 0.6638132295719844,
+            "best_group_static": 0.4350805070229531,
+            "best_group_live": 0.4350805070229531,
+            "best_group_cand": 0.43336759164097294,
+            "disparity_static": 0.2279545124322998,
+            "disparity_live": 0.2279545124322998,
+            "disparity_cand": 0.23044563793101147,
+            "point_diff_vs_static": -0.00027181299266110237,
+            "ucb_diff_vs_static": 0.0034065045532369782,
+            "pass_event_a": true,
+            "point_diff_vs_live": -0.00027181299266110237,
+            "ucb_diff_vs_live": 0.0034065045532369782,
+            "pass_event_b": true,
+            "point_diff_worst_live": 0.0007782101167315147,
+            "point_diff_worst_static": 0.0007782101167315147,
+            "ucb_diff_worst_live": 0.008276368227627492,
+            "point_diff_best_live": -0.0017129153819801513,
+            "point_diff_best_static": -0.0017129153819801513,
+            "ucb_diff_best_live": 0.0071891136488274185,
+            "stratum_names": [
+              "ExpandingCircle_L2",
+              "OuterCircle_English",
+              "UK_British_Isles",
+              "US_Mainstream"
+            ],
+            "total_conversations": 20,
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_conversation_block_counts": {
+              "ExpandingCircle_L2": 7,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 4
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "stratum_wer_static": {
+              "ExpandingCircle_L2": 0.528812230497844,
+              "OuterCircle_English": 0.6630350194552529,
+              "UK_British_Isles": 0.5705705705705706,
+              "US_Mainstream": 0.4350805070229531
+            },
+            "stratum_wer_live": {
+              "ExpandingCircle_L2": 0.528812230497844,
+              "OuterCircle_English": 0.6630350194552529,
+              "UK_British_Isles": 0.5705705705705706,
+              "US_Mainstream": 0.4350805070229531
+            },
+            "stratum_wer_cand": {
+              "ExpandingCircle_L2": 0.5295962367698942,
+              "OuterCircle_English": 0.6638132295719844,
+              "UK_British_Isles": 0.5699032365699033,
+              "US_Mainstream": 0.43336759164097294
+            },
+            "stratum_point_diff_vs_live": {
+              "ExpandingCircle_L2": 0.0007840062720502194,
+              "OuterCircle_English": 0.0007782101167315147,
+              "UK_British_Isles": -0.000667334000667319,
+              "US_Mainstream": -0.0017129153819801513
+            },
+            "stratum_ucb_diff_vs_live": {
+              "ExpandingCircle_L2": 0.011210348061182228,
+              "OuterCircle_English": 0.008276368227627492,
+              "UK_British_Isles": 0.004288164665523175,
+              "US_Mainstream": 0.003284072249589487
+            },
+            "stratum_point_diff_vs_static": {
+              "ExpandingCircle_L2": 0.0007840062720502194,
+              "OuterCircle_English": 0.0007782101167315147,
+              "UK_British_Isles": -0.000667334000667319,
+              "US_Mainstream": -0.0017129153819801513
+            },
+            "stratum_ucb_diff_vs_static": {
+              "ExpandingCircle_L2": 0.011210348061182228,
+              "OuterCircle_English": 0.008276368227627492,
+              "UK_British_Isles": 0.004288164665523175,
+              "US_Mainstream": 0.003284072249589487
+            },
+            "pass_event_c": true,
+            "pass_event_c_live": true,
+            "pass_event_c_static": true,
+            "pass_worst_group": true,
+            "pass_best_group": true,
+            "point_diff_disparity": 0.002491125498711666,
+            "ucb_diff_disparity": 0.015128153177539617,
+            "pass_event_d": false,
+            "num_hypotheses": 11,
+            "ucb_percentile": 99.54545454545455,
+            "adjusted_alpha": 0.004545454545454546,
+            "n_bootstrap": 5000,
+            "speaker_sensitivity": {
+              "cluster_unit": "speaker",
+              "stratum_speaker_counts": {
+                "ExpandingCircle_L2": 20,
+                "OuterCircle_English": 9,
+                "UK_British_Isles": 5,
+                "US_Mainstream": 6
+              },
+              "ucb_diff_vs_static": 0.0032797360245133745,
+              "ucb_diff_vs_live": 0.0032797360245133745,
+              "ucb_diff_disparity": 0.015606274648804807,
+              "ucb_diff_worst_live": 0.009433502686460536,
+              "ucb_diff_best_live": 0.00671589996410984,
+              "stratum_ucb_diff_vs_live": {
+                "ExpandingCircle_L2": 0.010297094464648309,
+                "OuterCircle_English": 0.00954777870256946,
+                "UK_British_Isles": 0.0038372985418265726,
+                "US_Mainstream": 0.0029838022165388223
+              },
+              "stratum_ucb_diff_vs_static": {
+                "ExpandingCircle_L2": 0.010297094464648309,
+                "OuterCircle_English": 0.00954777870256946,
+                "UK_British_Isles": 0.0038372985418265726,
+                "US_Mainstream": 0.0029838022165388223
+              },
+              "would_accept_speaker_cluster": false
+            }
+          }
+        },
+        {
+          "window": 2,
+          "decision": "REJECT (ROLLBACK)",
+          "accepted": false,
+          "effective_lr": 2.5e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.08389516349881887,
+          "stream_mean_blank_ratio": 0.6806382113695144,
+          "adapt_info": {
+            "selection_policy": "explicit_fixed(tau_low=0.05, tau_high=0.45, tau_kl=0.05, max_utt_blank=0.94)",
+            "effective_tau_low": 0.05,
+            "effective_tau_high": 0.45,
+            "effective_tau_kl": 0.05,
+            "adapted_clips": 316,
+            "kl_preserved_clips": 84,
+            "filtered_out_clips": 84,
+            "adapt_batches_processed": 79,
+            "kl_batches_total": 21,
+            "kl_batches_unique_consumed": 21,
+            "kl_steps_applied": 79,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.08391024733457385,
+            "mean_mcc_loss": 0.40354142083397393,
+            "mean_kl_loss": 0.0009550953884080386,
+            "mean_anchor_loss": 0.0011712163447635802,
+            "mean_adapt_blank_ratio": 0.6694256451468588,
+            "n_valid_frames": 81467,
+            "n_blank_pred_frames": 54690,
+            "n_conf_blank_excluded": 51627,
+            "n_high_ent_excluded": 5428,
+            "n_selected_phonetic_frames": 24412
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.54661592824137,
+            "disparity": 0.2279545124322998,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6630350194552529,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.4350805070229531,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.528812230497844,
+              "OuterCircle_English": 0.6630350194552529,
+              "UK_British_Isles": 0.5705705705705706,
+              "US_Mainstream": 0.4350805070229531
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.287536281784696,
+            "mean_blank_ratio": 0.6591202211764551,
+            "mean_max_prob": 0.9047820658837595
+          },
+          "test_metrics": {
+            "overall_wer": 0.5538883387919872,
+            "disparity": 0.07804312112333534,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.599390243902439,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5213471227791037,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5630527350147396,
+              "OuterCircle_English": 0.599390243902439,
+              "UK_British_Isles": 0.5213471227791037,
+              "US_Mainstream": 0.5358677685950414
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.2790328259185209,
+            "mean_blank_ratio": 0.6759953425597336,
+            "mean_max_prob": 0.9077966234062688
+          },
+          "param_drift_l2": 0.0,
+          "window_runtime_s": 98.84,
+          "gate_evaluation": {
+            "accepted": false,
+            "cluster_unit": "conversation",
+            "rejection_reasons": [
+              "EventA_overall_vs_static (pt=+0.0011, ucb=+0.0040)",
+              "EventB_overall_vs_live (pt=+0.0011, ucb=+0.0040)"
+            ],
+            "wer_static": 0.54661592824137,
+            "wer_live": 0.54661592824137,
+            "wer_cand": 0.5477031802120141,
+            "worst_group_static": 0.6630350194552529,
+            "worst_group_live": 0.6630350194552529,
+            "worst_group_cand": 0.6626459143968871,
+            "best_group_static": 0.4350805070229531,
+            "best_group_live": 0.4350805070229531,
+            "best_group_cand": 0.43747858855772526,
+            "disparity_static": 0.2279545124322998,
+            "disparity_live": 0.2279545124322998,
+            "disparity_cand": 0.22516732583916188,
+            "point_diff_vs_static": 0.0010872519706441874,
+            "ucb_diff_vs_static": 0.003970020004751955,
+            "pass_event_a": false,
+            "point_diff_vs_live": 0.0010872519706441874,
+            "ucb_diff_vs_live": 0.003970020004751955,
+            "pass_event_b": false,
+            "point_diff_worst_live": -0.00038910505836575737,
+            "point_diff_worst_static": -0.00038910505836575737,
+            "ucb_diff_worst_live": 0.006169665809768632,
+            "point_diff_best_live": 0.0023980815347721673,
+            "point_diff_best_static": 0.0023980815347721673,
+            "ucb_diff_best_live": 0.008923589687373838,
+            "stratum_names": [
+              "ExpandingCircle_L2",
+              "OuterCircle_English",
+              "UK_British_Isles",
+              "US_Mainstream"
+            ],
+            "total_conversations": 20,
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_conversation_block_counts": {
+              "ExpandingCircle_L2": 7,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 4
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "stratum_wer_static": {
+              "ExpandingCircle_L2": 0.528812230497844,
+              "OuterCircle_English": 0.6630350194552529,
+              "UK_British_Isles": 0.5705705705705706,
+              "US_Mainstream": 0.4350805070229531
+            },
+            "stratum_wer_live": {
+              "ExpandingCircle_L2": 0.528812230497844,
+              "OuterCircle_English": 0.6630350194552529,
+              "UK_British_Isles": 0.5705705705705706,
+              "US_Mainstream": 0.4350805070229531
+            },
+            "stratum_wer_cand": {
+              "ExpandingCircle_L2": 0.5315562524500196,
+              "OuterCircle_English": 0.6626459143968871,
+              "UK_British_Isles": 0.5702369035702369,
+              "US_Mainstream": 0.43747858855772526
+            },
+            "stratum_point_diff_vs_live": {
+              "ExpandingCircle_L2": 0.0027440219521756015,
+              "OuterCircle_English": -0.00038910505836575737,
+              "UK_British_Isles": -0.0003336670003336595,
+              "US_Mainstream": 0.0023980815347721673
+            },
+            "stratum_ucb_diff_vs_live": {
+              "ExpandingCircle_L2": 0.011058271835762438,
+              "OuterCircle_English": 0.006169665809768632,
+              "UK_British_Isles": 0.0034334763948498104,
+              "US_Mainstream": 0.007999999999999952
+            },
+            "stratum_point_diff_vs_static": {
+              "ExpandingCircle_L2": 0.0027440219521756015,
+              "OuterCircle_English": -0.00038910505836575737,
+              "UK_British_Isles": -0.0003336670003336595,
+              "US_Mainstream": 0.0023980815347721673
+            },
+            "stratum_ucb_diff_vs_static": {
+              "ExpandingCircle_L2": 0.011058271835762438,
+              "OuterCircle_English": 0.006169665809768632,
+              "UK_British_Isles": 0.0034334763948498104,
+              "US_Mainstream": 0.007999999999999952
+            },
+            "pass_event_c": true,
+            "pass_event_c_live": true,
+            "pass_event_c_static": true,
+            "pass_worst_group": true,
+            "pass_best_group": true,
+            "point_diff_disparity": -0.0027871865931379247,
+            "ucb_diff_disparity": 0.006251807187487669,
+            "pass_event_d": true,
+            "num_hypotheses": 11,
+            "ucb_percentile": 99.54545454545455,
+            "adjusted_alpha": 0.004545454545454546,
+            "n_bootstrap": 5000,
+            "speaker_sensitivity": {
+              "cluster_unit": "speaker",
+              "stratum_speaker_counts": {
+                "ExpandingCircle_L2": 20,
+                "OuterCircle_English": 9,
+                "UK_British_Isles": 5,
+                "US_Mainstream": 6
+              },
+              "ucb_diff_vs_static": 0.0040200309644562076,
+              "ucb_diff_vs_live": 0.0040200309644562076,
+              "ucb_diff_disparity": 0.006212052953405963,
+              "ucb_diff_worst_live": 0.005126101917090019,
+              "ucb_diff_best_live": 0.008841651812240054,
+              "stratum_ucb_diff_vs_live": {
+                "ExpandingCircle_L2": 0.010430026247269466,
+                "OuterCircle_English": 0.005023664753401027,
+                "UK_British_Isles": 0.0033932813030200792,
+                "US_Mainstream": 0.008025481065358556
+              },
+              "stratum_ucb_diff_vs_static": {
+                "ExpandingCircle_L2": 0.010430026247269466,
+                "OuterCircle_English": 0.005023664753401027,
+                "UK_British_Isles": 0.0033932813030200792,
+                "US_Mainstream": 0.008025481065358556
+              },
+              "would_accept_speaker_cluster": false
+            }
+          }
+        },
+        {
+          "window": 3,
+          "decision": "REJECT (ROLLBACK)",
+          "accepted": false,
+          "effective_lr": 1.25e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.08026622526813298,
+          "stream_mean_blank_ratio": 0.6806213138997554,
+          "adapt_info": {
+            "selection_policy": "explicit_fixed(tau_low=0.05, tau_high=0.45, tau_kl=0.05, max_utt_blank=0.94)",
+            "effective_tau_low": 0.05,
+            "effective_tau_high": 0.45,
+            "effective_tau_kl": 0.05,
+            "adapted_clips": 306,
+            "kl_preserved_clips": 93,
+            "filtered_out_clips": 94,
+            "adapt_batches_processed": 77,
+            "kl_batches_total": 24,
+            "kl_batches_unique_consumed": 24,
+            "kl_steps_applied": 77,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.08254937280888681,
+            "mean_mcc_loss": 0.40487027090865296,
+            "mean_kl_loss": 0.0003872285935237308,
+            "mean_anchor_loss": 0.0002874387370317076,
+            "mean_adapt_blank_ratio": 0.6713107862934321,
+            "n_valid_frames": 78450,
+            "n_blank_pred_frames": 52875,
+            "n_conf_blank_excluded": 50039,
+            "n_high_ent_excluded": 5126,
+            "n_selected_phonetic_frames": 23285
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.54661592824137,
+            "disparity": 0.2279545124322998,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6630350194552529,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.4350805070229531,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.528812230497844,
+              "OuterCircle_English": 0.6630350194552529,
+              "UK_British_Isles": 0.5705705705705706,
+              "US_Mainstream": 0.4350805070229531
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.287536281784696,
+            "mean_blank_ratio": 0.6591202211764551,
+            "mean_max_prob": 0.9047820658837595
+          },
+          "test_metrics": {
+            "overall_wer": 0.5538883387919872,
+            "disparity": 0.07804312112333534,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.599390243902439,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5213471227791037,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5630527350147396,
+              "OuterCircle_English": 0.599390243902439,
+              "UK_British_Isles": 0.5213471227791037,
+              "US_Mainstream": 0.5358677685950414
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.2790328259185209,
+            "mean_blank_ratio": 0.6759953425597336,
+            "mean_max_prob": 0.9077966234062688
+          },
+          "param_drift_l2": 0.0,
+          "window_runtime_s": 96.58,
+          "gate_evaluation": {
+            "accepted": false,
+            "cluster_unit": "conversation",
+            "rejection_reasons": [
+              "EventA_overall_vs_static (pt=+0.0005, ucb=+0.0019)",
+              "EventB_overall_vs_live (pt=+0.0005, ucb=+0.0019)",
+              "EventD_disparity_vs_live (pt=+0.0008, ucb=+0.0050)"
+            ],
+            "wer_static": 0.54661592824137,
+            "wer_live": 0.54661592824137,
+            "wer_cand": 0.547159554226692,
+            "worst_group_static": 0.6630350194552529,
+            "worst_group_live": 0.6630350194552529,
+            "worst_group_cand": 0.6642023346303502,
+            "best_group_static": 0.4350805070229531,
+            "best_group_live": 0.4350805070229531,
+            "best_group_cand": 0.4354230900993491,
+            "disparity_static": 0.2279545124322998,
+            "disparity_live": 0.2279545124322998,
+            "disparity_cand": 0.22877924453100107,
+            "point_diff_vs_static": 0.0005436259853220937,
+            "ucb_diff_vs_static": 0.0018760742598839608,
+            "pass_event_a": false,
+            "point_diff_vs_live": 0.0005436259853220937,
+            "ucb_diff_vs_live": 0.0018760742598839608,
+            "pass_event_b": false,
+            "point_diff_worst_live": 0.0011673151750972721,
+            "point_diff_worst_static": 0.0011673151750972721,
+            "ucb_diff_worst_live": 0.004693796830373604,
+            "point_diff_best_live": 0.00034258307639600805,
+            "point_diff_best_static": 0.00034258307639600805,
+            "ucb_diff_best_live": 0.0043509789702683155,
+            "stratum_names": [
+              "ExpandingCircle_L2",
+              "OuterCircle_English",
+              "UK_British_Isles",
+              "US_Mainstream"
+            ],
+            "total_conversations": 20,
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_conversation_block_counts": {
+              "ExpandingCircle_L2": 7,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 4
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "stratum_wer_static": {
+              "ExpandingCircle_L2": 0.528812230497844,
+              "OuterCircle_English": 0.6630350194552529,
+              "UK_British_Isles": 0.5705705705705706,
+              "US_Mainstream": 0.4350805070229531
+            },
+            "stratum_wer_live": {
+              "ExpandingCircle_L2": 0.528812230497844,
+              "OuterCircle_English": 0.6630350194552529,
+              "UK_British_Isles": 0.5705705705705706,
+              "US_Mainstream": 0.4350805070229531
+            },
+            "stratum_wer_cand": {
+              "ExpandingCircle_L2": 0.528812230497844,
+              "OuterCircle_English": 0.6642023346303502,
+              "UK_British_Isles": 0.5712379045712379,
+              "US_Mainstream": 0.4354230900993491
+            },
+            "stratum_point_diff_vs_live": {
+              "ExpandingCircle_L2": 0.0,
+              "OuterCircle_English": 0.0011673151750972721,
+              "UK_British_Isles": 0.000667334000667319,
+              "US_Mainstream": 0.00034258307639600805
+            },
+            "stratum_ucb_diff_vs_live": {
+              "ExpandingCircle_L2": 0.003064403221478241,
+              "OuterCircle_English": 0.004693796830373604,
+              "UK_British_Isles": 0.0034789331271742885,
+              "US_Mainstream": 0.0043509789702683155
+            },
+            "stratum_point_diff_vs_static": {
+              "ExpandingCircle_L2": 0.0,
+              "OuterCircle_English": 0.0011673151750972721,
+              "UK_British_Isles": 0.000667334000667319,
+              "US_Mainstream": 0.00034258307639600805
+            },
+            "stratum_ucb_diff_vs_static": {
+              "ExpandingCircle_L2": 0.003064403221478241,
+              "OuterCircle_English": 0.004693796830373604,
+              "UK_British_Isles": 0.0034789331271742885,
+              "US_Mainstream": 0.0043509789702683155
+            },
+            "pass_event_c": true,
+            "pass_event_c_live": true,
+            "pass_event_c_static": true,
+            "pass_worst_group": true,
+            "pass_best_group": true,
+            "point_diff_disparity": 0.0008247320987012641,
+            "ucb_diff_disparity": 0.005027214698175725,
+            "pass_event_d": false,
+            "num_hypotheses": 11,
+            "ucb_percentile": 99.54545454545455,
+            "adjusted_alpha": 0.004545454545454546,
+            "n_bootstrap": 5000,
+            "speaker_sensitivity": {
+              "cluster_unit": "speaker",
+              "stratum_speaker_counts": {
+                "ExpandingCircle_L2": 20,
+                "OuterCircle_English": 9,
+                "UK_British_Isles": 5,
+                "US_Mainstream": 6
+              },
+              "ucb_diff_vs_static": 0.0024510573912262645,
+              "ucb_diff_vs_live": 0.0024510573912262645,
+              "ucb_diff_disparity": 0.006055181815604971,
+              "ucb_diff_worst_live": 0.0056433127845464046,
+              "ucb_diff_best_live": 0.004461442081450027,
+              "stratum_ucb_diff_vs_live": {
+                "ExpandingCircle_L2": 0.003885971832604734,
+                "OuterCircle_English": 0.0056433127845464046,
+                "UK_British_Isles": 0.0034672060098237534,
+                "US_Mainstream": 0.004187994416007423
+              },
+              "stratum_ucb_diff_vs_static": {
+                "ExpandingCircle_L2": 0.003885971832604734,
+                "OuterCircle_English": 0.0056433127845464046,
+                "UK_British_Isles": 0.0034672060098237534,
+                "US_Mainstream": 0.004187994416007423
+              },
+              "would_accept_speaker_cluster": false
+            }
+          }
+        },
+        {
+          "window": 4,
+          "decision": "REJECT (ROLLBACK)",
+          "accepted": false,
+          "effective_lr": 1e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.08601793074049055,
+          "stream_mean_blank_ratio": 0.6876424617320299,
+          "adapt_info": {
+            "selection_policy": "explicit_fixed(tau_low=0.05, tau_high=0.45, tau_kl=0.05, max_utt_blank=0.94)",
+            "effective_tau_low": 0.05,
+            "effective_tau_high": 0.45,
+            "effective_tau_kl": 0.05,
+            "adapted_clips": 300,
+            "kl_preserved_clips": 98,
+            "filtered_out_clips": 100,
+            "adapt_batches_processed": 75,
+            "kl_batches_total": 25,
+            "kl_batches_unique_consumed": 25,
+            "kl_steps_applied": 75,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.08873325482010841,
+            "mean_mcc_loss": 0.42787217497825625,
+            "mean_kl_loss": 0.00016116957710134253,
+            "mean_anchor_loss": 0.00017321433348115533,
+            "mean_adapt_blank_ratio": 0.6781661141641293,
+            "n_valid_frames": 73663,
+            "n_blank_pred_frames": 50178,
+            "n_conf_blank_excluded": 47391,
+            "n_high_ent_excluded": 5082,
+            "n_selected_phonetic_frames": 21190
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.54661592824137,
+            "disparity": 0.2279545124322998,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6630350194552529,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.4350805070229531,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.528812230497844,
+              "OuterCircle_English": 0.6630350194552529,
+              "UK_British_Isles": 0.5705705705705706,
+              "US_Mainstream": 0.4350805070229531
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.287536281784696,
+            "mean_blank_ratio": 0.6591202211764551,
+            "mean_max_prob": 0.9047820658837595
+          },
+          "test_metrics": {
+            "overall_wer": 0.5538883387919872,
+            "disparity": 0.07804312112333534,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.599390243902439,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5213471227791037,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5630527350147396,
+              "OuterCircle_English": 0.599390243902439,
+              "UK_British_Isles": 0.5213471227791037,
+              "US_Mainstream": 0.5358677685950414
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.2790328259185209,
+            "mean_blank_ratio": 0.6759953425597336,
+            "mean_max_prob": 0.9077966234062688
+          },
+          "param_drift_l2": 0.0,
+          "window_runtime_s": 94.08,
+          "gate_evaluation": {
+            "accepted": false,
+            "cluster_unit": "conversation",
+            "rejection_reasons": [
+              "EventA_overall_vs_static (pt=+0.0003, ucb=+0.0020)",
+              "EventB_overall_vs_live (pt=+0.0003, ucb=+0.0020)",
+              "EventD_disparity_vs_live (pt=+0.0000, ucb=+0.0052)"
+            ],
+            "wer_static": 0.54661592824137,
+            "wer_live": 0.54661592824137,
+            "wer_cand": 0.5468877412340309,
+            "worst_group_static": 0.6630350194552529,
+            "worst_group_live": 0.6630350194552529,
+            "worst_group_cand": 0.6634241245136187,
+            "best_group_static": 0.4350805070229531,
+            "best_group_live": 0.4350805070229531,
+            "best_group_cand": 0.4354230900993491,
+            "disparity_static": 0.2279545124322998,
+            "disparity_live": 0.2279545124322998,
+            "disparity_cand": 0.22800103441426955,
+            "point_diff_vs_static": 0.00027181299266099135,
+            "ucb_diff_vs_static": 0.002035345331674765,
+            "pass_event_a": false,
+            "point_diff_vs_live": 0.00027181299266099135,
+            "ucb_diff_vs_live": 0.002035345331674765,
+            "pass_event_b": false,
+            "point_diff_worst_live": 0.00038910505836575737,
+            "point_diff_worst_static": 0.00038910505836575737,
+            "ucb_diff_worst_live": 0.004105371193978802,
+            "point_diff_best_live": 0.00034258307639600805,
+            "point_diff_best_static": 0.00034258307639600805,
+            "ucb_diff_best_live": 0.004090029295032014,
+            "stratum_names": [
+              "ExpandingCircle_L2",
+              "OuterCircle_English",
+              "UK_British_Isles",
+              "US_Mainstream"
+            ],
+            "total_conversations": 20,
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_conversation_block_counts": {
+              "ExpandingCircle_L2": 7,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 4
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "stratum_wer_static": {
+              "ExpandingCircle_L2": 0.528812230497844,
+              "OuterCircle_English": 0.6630350194552529,
+              "UK_British_Isles": 0.5705705705705706,
+              "US_Mainstream": 0.4350805070229531
+            },
+            "stratum_wer_live": {
+              "ExpandingCircle_L2": 0.528812230497844,
+              "OuterCircle_English": 0.6630350194552529,
+              "UK_British_Isles": 0.5705705705705706,
+              "US_Mainstream": 0.4350805070229531
+            },
+            "stratum_wer_cand": {
+              "ExpandingCircle_L2": 0.5295962367698942,
+              "OuterCircle_English": 0.6634241245136187,
+              "UK_British_Isles": 0.5702369035702369,
+              "US_Mainstream": 0.4354230900993491
+            },
+            "stratum_point_diff_vs_live": {
+              "ExpandingCircle_L2": 0.0007840062720502194,
+              "OuterCircle_English": 0.00038910505836575737,
+              "UK_British_Isles": -0.0003336670003336595,
+              "US_Mainstream": 0.00034258307639600805
+            },
+            "stratum_ucb_diff_vs_live": {
+              "ExpandingCircle_L2": 0.004722737784328354,
+              "OuterCircle_English": 0.0039823008849557695,
+              "UK_British_Isles": 0.0042194092827004814,
+              "US_Mainstream": 0.0037894736842105092
+            },
+            "stratum_point_diff_vs_static": {
+              "ExpandingCircle_L2": 0.0007840062720502194,
+              "OuterCircle_English": 0.00038910505836575737,
+              "UK_British_Isles": -0.0003336670003336595,
+              "US_Mainstream": 0.00034258307639600805
+            },
+            "stratum_ucb_diff_vs_static": {
+              "ExpandingCircle_L2": 0.004722737784328354,
+              "OuterCircle_English": 0.0039823008849557695,
+              "UK_British_Isles": 0.0042194092827004814,
+              "US_Mainstream": 0.0037894736842105092
+            },
+            "pass_event_c": true,
+            "pass_event_c_live": true,
+            "pass_event_c_static": true,
+            "pass_worst_group": true,
+            "pass_best_group": true,
+            "point_diff_disparity": 4.6521981969749326e-05,
+            "ucb_diff_disparity": 0.005186003628604268,
+            "pass_event_d": false,
+            "num_hypotheses": 11,
+            "ucb_percentile": 99.54545454545455,
+            "adjusted_alpha": 0.004545454545454546,
+            "n_bootstrap": 5000,
+            "speaker_sensitivity": {
+              "cluster_unit": "speaker",
+              "stratum_speaker_counts": {
+                "ExpandingCircle_L2": 20,
+                "OuterCircle_English": 9,
+                "UK_British_Isles": 5,
+                "US_Mainstream": 6
+              },
+              "ucb_diff_vs_static": 0.00231544384733301,
+              "ucb_diff_vs_live": 0.00231544384733301,
+              "ucb_diff_disparity": 0.006263727122363495,
+              "ucb_diff_worst_live": 0.00562789425700012,
+              "ucb_diff_best_live": 0.004340222563453551,
+              "stratum_ucb_diff_vs_live": {
+                "ExpandingCircle_L2": 0.005193850015232988,
+                "OuterCircle_English": 0.00562789425700012,
+                "UK_British_Isles": 0.0036231884057971175,
+                "US_Mainstream": 0.0038412291933418996
+              },
+              "stratum_ucb_diff_vs_static": {
+                "ExpandingCircle_L2": 0.005193850015232988,
+                "OuterCircle_English": 0.00562789425700012,
+                "UK_British_Isles": 0.0036231884057971175,
+                "US_Mainstream": 0.0038412291933418996
+              },
+              "would_accept_speaker_cluster": false
+            }
+          }
+        },
+        {
+          "window": 5,
+          "decision": "ACCEPT",
+          "accepted": true,
+          "effective_lr": 1e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.09141229529399425,
+          "stream_mean_blank_ratio": 0.6787817806750536,
+          "adapt_info": {
+            "selection_policy": "explicit_fixed(tau_low=0.05, tau_high=0.45, tau_kl=0.05, max_utt_blank=0.94)",
+            "effective_tau_low": 0.05,
+            "effective_tau_high": 0.45,
+            "effective_tau_kl": 0.05,
+            "adapted_clips": 314,
+            "kl_preserved_clips": 85,
+            "filtered_out_clips": 86,
+            "adapt_batches_processed": 79,
+            "kl_batches_total": 22,
+            "kl_batches_unique_consumed": 22,
+            "kl_steps_applied": 79,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.08916491237056406,
+            "mean_mcc_loss": 0.4250300307817097,
+            "mean_kl_loss": 0.00019368311735010156,
+            "mean_anchor_loss": 0.00017165203402489364,
+            "mean_adapt_blank_ratio": 0.6701227278439806,
+            "n_valid_frames": 79827,
+            "n_blank_pred_frames": 53585,
+            "n_conf_blank_excluded": 50284,
+            "n_high_ent_excluded": 6040,
+            "n_selected_phonetic_frames": 23503
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.5457098849324997,
+            "disparity": 0.22557336010013557,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6603112840466926,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.434737923946557,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5284202273618189,
+              "OuterCircle_English": 0.6603112840466926,
+              "UK_British_Isles": 0.5702369035702369,
+              "US_Mainstream": 0.434737923946557
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.2855797490285289,
+            "mean_blank_ratio": 0.6570544899279072,
+            "mean_max_prob": 0.9052711897511636
+          },
+          "test_metrics": {
+            "overall_wer": 0.5544215096351588,
+            "disparity": 0.07698239452561584,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.599390243902439,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5224078493768232,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5637078283655421,
+              "OuterCircle_English": 0.599390243902439,
+              "UK_British_Isles": 0.5224078493768232,
+              "US_Mainstream": 0.536198347107438
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.2771777412854135,
+            "mean_blank_ratio": 0.6744178205223407,
+            "mean_max_prob": 0.9082233347630096
+          },
+          "param_drift_l2": 0.020081589827249068,
+          "window_runtime_s": 97.63,
+          "gate_evaluation": {
+            "accepted": true,
+            "cluster_unit": "conversation",
+            "rejection_reasons": [],
+            "wer_static": 0.54661592824137,
+            "wer_live": 0.54661592824137,
+            "wer_cand": 0.5457098849324997,
+            "worst_group_static": 0.6630350194552529,
+            "worst_group_live": 0.6630350194552529,
+            "worst_group_cand": 0.6603112840466926,
+            "best_group_static": 0.4350805070229531,
+            "best_group_live": 0.4350805070229531,
+            "best_group_cand": 0.434737923946557,
+            "disparity_static": 0.2279545124322998,
+            "disparity_live": 0.2279545124322998,
+            "disparity_cand": 0.22557336010013557,
+            "point_diff_vs_static": -0.0009060433088702302,
+            "ucb_diff_vs_static": 0.0004824558628886279,
+            "pass_event_a": true,
+            "point_diff_vs_live": -0.0009060433088702302,
+            "ucb_diff_vs_live": 0.0004824558628886279,
+            "pass_event_b": true,
+            "point_diff_worst_live": -0.0027237354085603016,
+            "point_diff_worst_static": -0.0027237354085603016,
+            "ucb_diff_worst_live": 0.0013859511808412544,
+            "point_diff_best_live": -0.00034258307639606356,
+            "point_diff_best_static": -0.00034258307639606356,
+            "ucb_diff_best_live": 0.0025500841793096563,
+            "stratum_names": [
+              "ExpandingCircle_L2",
+              "OuterCircle_English",
+              "UK_British_Isles",
+              "US_Mainstream"
+            ],
+            "total_conversations": 20,
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_conversation_block_counts": {
+              "ExpandingCircle_L2": 7,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 4
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "stratum_wer_static": {
+              "ExpandingCircle_L2": 0.528812230497844,
+              "OuterCircle_English": 0.6630350194552529,
+              "UK_British_Isles": 0.5705705705705706,
+              "US_Mainstream": 0.4350805070229531
+            },
+            "stratum_wer_live": {
+              "ExpandingCircle_L2": 0.528812230497844,
+              "OuterCircle_English": 0.6630350194552529,
+              "UK_British_Isles": 0.5705705705705706,
+              "US_Mainstream": 0.4350805070229531
+            },
+            "stratum_wer_cand": {
+              "ExpandingCircle_L2": 0.5284202273618189,
+              "OuterCircle_English": 0.6603112840466926,
+              "UK_British_Isles": 0.5702369035702369,
+              "US_Mainstream": 0.434737923946557
+            },
+            "stratum_point_diff_vs_live": {
+              "ExpandingCircle_L2": -0.0003920031360250542,
+              "OuterCircle_English": -0.0027237354085603016,
+              "UK_British_Isles": -0.0003336670003336595,
+              "US_Mainstream": -0.00034258307639606356
+            },
+            "stratum_ucb_diff_vs_live": {
+              "ExpandingCircle_L2": 0.0028420727975541223,
+              "OuterCircle_English": 0.0011106997408367736,
+              "UK_British_Isles": 0.0015822784810126667,
+              "US_Mainstream": 0.0024746158609827247
+            },
+            "stratum_point_diff_vs_static": {
+              "ExpandingCircle_L2": -0.0003920031360250542,
+              "OuterCircle_English": -0.0027237354085603016,
+              "UK_British_Isles": -0.0003336670003336595,
+              "US_Mainstream": -0.00034258307639606356
+            },
+            "stratum_ucb_diff_vs_static": {
+              "ExpandingCircle_L2": 0.0028420727975541223,
+              "OuterCircle_English": 0.0011106997408367736,
+              "UK_British_Isles": 0.0015822784810126667,
+              "US_Mainstream": 0.0024746158609827247
+            },
+            "pass_event_c": true,
+            "pass_event_c_live": true,
+            "pass_event_c_static": true,
+            "pass_worst_group": true,
+            "pass_best_group": true,
+            "point_diff_disparity": -0.002381152332164238,
+            "ucb_diff_disparity": 0.0030709539003115696,
+            "pass_event_d": true,
+            "num_hypotheses": 11,
+            "ucb_percentile": 99.54545454545455,
+            "adjusted_alpha": 0.004545454545454546,
+            "n_bootstrap": 5000,
+            "speaker_sensitivity": {
+              "cluster_unit": "speaker",
+              "stratum_speaker_counts": {
+                "ExpandingCircle_L2": 20,
+                "OuterCircle_English": 9,
+                "UK_British_Isles": 5,
+                "US_Mainstream": 6
+              },
+              "ucb_diff_vs_static": 0.0008171136795352603,
+              "ucb_diff_vs_live": 0.0008171136795352603,
+              "ucb_diff_disparity": 0.003594171723276479,
+              "ucb_diff_worst_live": 0.002526875377773487,
+              "ucb_diff_best_live": 0.0025608194622279146,
+              "stratum_ucb_diff_vs_live": {
+                "ExpandingCircle_L2": 0.002928234930557118,
+                "OuterCircle_English": 0.002526875377773487,
+                "UK_British_Isles": 0.0014446691707598047,
+                "US_Mainstream": 0.0025575447570332366
+              },
+              "stratum_ucb_diff_vs_static": {
+                "ExpandingCircle_L2": 0.002928234930557118,
+                "OuterCircle_English": 0.002526875377773487,
+                "UK_British_Isles": 0.0014446691707598047,
+                "US_Mainstream": 0.0025575447570332366
+              },
+              "would_accept_speaker_cluster": true
+            }
+          }
+        },
+        {
+          "window": 6,
+          "decision": "REJECT (ROLLBACK)",
+          "accepted": false,
+          "effective_lr": 1e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.08190995346289127,
+          "stream_mean_blank_ratio": 0.6788923486322165,
+          "adapt_info": {
+            "selection_policy": "explicit_fixed(tau_low=0.05, tau_high=0.45, tau_kl=0.05, max_utt_blank=0.94)",
+            "effective_tau_low": 0.05,
+            "effective_tau_high": 0.45,
+            "effective_tau_kl": 0.05,
+            "adapted_clips": 301,
+            "kl_preserved_clips": 99,
+            "filtered_out_clips": 99,
+            "adapt_batches_processed": 76,
+            "kl_batches_total": 25,
+            "kl_batches_unique_consumed": 25,
+            "kl_steps_applied": 76,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.08333125534026246,
+            "mean_mcc_loss": 0.41387841615237686,
+            "mean_kl_loss": 0.0006779932605001561,
+            "mean_anchor_loss": 0.0007517254037482321,
+            "mean_adapt_blank_ratio": 0.6680488815344041,
+            "n_valid_frames": 75886,
+            "n_blank_pred_frames": 51080,
+            "n_conf_blank_excluded": 48146,
+            "n_high_ent_excluded": 5143,
+            "n_selected_phonetic_frames": 22597
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.5457098849324997,
+            "disparity": 0.22557336010013557,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6603112840466926,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.434737923946557,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5284202273618189,
+              "OuterCircle_English": 0.6603112840466926,
+              "UK_British_Isles": 0.5702369035702369,
+              "US_Mainstream": 0.434737923946557
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.2855797490285289,
+            "mean_blank_ratio": 0.6570544899279072,
+            "mean_max_prob": 0.9052711897511636
+          },
+          "test_metrics": {
+            "overall_wer": 0.5544215096351588,
+            "disparity": 0.07698239452561584,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.599390243902439,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5224078493768232,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5637078283655421,
+              "OuterCircle_English": 0.599390243902439,
+              "UK_British_Isles": 0.5224078493768232,
+              "US_Mainstream": 0.536198347107438
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.2771777412854135,
+            "mean_blank_ratio": 0.6744178205223407,
+            "mean_max_prob": 0.9082233347630096
+          },
+          "param_drift_l2": 0.020081589827249068,
+          "window_runtime_s": 96.26,
+          "gate_evaluation": {
+            "accepted": false,
+            "cluster_unit": "conversation",
+            "rejection_reasons": [
+              "EventD_disparity_vs_live (pt=+0.0007, ucb=+0.0044)"
+            ],
+            "wer_static": 0.54661592824137,
+            "wer_live": 0.5457098849324997,
+            "wer_cand": 0.5455286762707258,
+            "worst_group_static": 0.6630350194552529,
+            "worst_group_live": 0.6603112840466926,
+            "worst_group_cand": 0.6607003891050583,
+            "best_group_static": 0.4350805070229531,
+            "best_group_live": 0.434737923946557,
+            "best_group_cand": 0.434395340870161,
+            "disparity_static": 0.2279545124322998,
+            "disparity_live": 0.22557336010013557,
+            "disparity_cand": 0.22630504823489733,
+            "point_diff_vs_static": -0.0010872519706441874,
+            "ucb_diff_vs_static": 0.0003948319084620481,
+            "pass_event_a": true,
+            "point_diff_vs_live": -0.00018120866177395722,
+            "ucb_diff_vs_live": 0.0010047453234697285,
+            "pass_event_b": true,
+            "point_diff_worst_live": 0.00038910505836575737,
+            "point_diff_worst_static": -0.0023346303501945442,
+            "ucb_diff_worst_live": 0.00353892821031343,
+            "point_diff_best_live": -0.00034258307639600805,
+            "point_diff_best_static": -0.0006851661527920716,
+            "ucb_diff_best_live": 0.002066236583922632,
+            "stratum_names": [
+              "ExpandingCircle_L2",
+              "OuterCircle_English",
+              "UK_British_Isles",
+              "US_Mainstream"
+            ],
+            "total_conversations": 20,
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_conversation_block_counts": {
+              "ExpandingCircle_L2": 7,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 4
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "stratum_wer_static": {
+              "ExpandingCircle_L2": 0.528812230497844,
+              "OuterCircle_English": 0.6630350194552529,
+              "UK_British_Isles": 0.5705705705705706,
+              "US_Mainstream": 0.4350805070229531
+            },
+            "stratum_wer_live": {
+              "ExpandingCircle_L2": 0.5284202273618189,
+              "OuterCircle_English": 0.6603112840466926,
+              "UK_British_Isles": 0.5702369035702369,
+              "US_Mainstream": 0.434737923946557
+            },
+            "stratum_wer_cand": {
+              "ExpandingCircle_L2": 0.528812230497844,
+              "OuterCircle_English": 0.6607003891050583,
+              "UK_British_Isles": 0.569235902569236,
+              "US_Mainstream": 0.434395340870161
+            },
+            "stratum_point_diff_vs_live": {
+              "ExpandingCircle_L2": 0.0003920031360250542,
+              "OuterCircle_English": 0.00038910505836575737,
+              "UK_British_Isles": -0.0010010010010009784,
+              "US_Mainstream": -0.00034258307639600805
+            },
+            "stratum_ucb_diff_vs_live": {
+              "ExpandingCircle_L2": 0.003425380736176884,
+              "OuterCircle_English": 0.004907975460122671,
+              "UK_British_Isles": 0.0011009174311926717,
+              "US_Mainstream": 0.001332149200710453
+            },
+            "stratum_point_diff_vs_static": {
+              "ExpandingCircle_L2": 0.0,
+              "OuterCircle_English": -0.0023346303501945442,
+              "UK_British_Isles": -0.001334668001334638,
+              "US_Mainstream": -0.0006851661527920716
+            },
+            "stratum_ucb_diff_vs_static": {
+              "ExpandingCircle_L2": 0.0054074437093305045,
+              "OuterCircle_English": 0.0015424164524421302,
+              "UK_British_Isles": 0.0007130124777183222,
+              "US_Mainstream": 0.002878526194588338
+            },
+            "pass_event_c": true,
+            "pass_event_c_live": true,
+            "pass_event_c_static": true,
+            "pass_worst_group": true,
+            "pass_best_group": true,
+            "point_diff_disparity": 0.0007316881347617654,
+            "ucb_diff_disparity": 0.004407446949178051,
+            "pass_event_d": false,
+            "num_hypotheses": 11,
+            "ucb_percentile": 99.54545454545455,
+            "adjusted_alpha": 0.004545454545454546,
+            "n_bootstrap": 5000,
+            "speaker_sensitivity": {
+              "cluster_unit": "speaker",
+              "stratum_speaker_counts": {
+                "ExpandingCircle_L2": 20,
+                "OuterCircle_English": 9,
+                "UK_British_Isles": 5,
+                "US_Mainstream": 6
+              },
+              "ucb_diff_vs_static": 0.0009890257930323056,
+              "ucb_diff_vs_live": 0.0011574232968681224,
+              "ucb_diff_disparity": 0.004504866276185378,
+              "ucb_diff_worst_live": 0.003873055807291778,
+              "ucb_diff_best_live": 0.0024623055504557597,
+              "stratum_ucb_diff_vs_live": {
+                "ExpandingCircle_L2": 0.004066506818516965,
+                "OuterCircle_English": 0.003888081615354344,
+                "UK_British_Isles": 0.0009316770186335033,
+                "US_Mainstream": 0.001143877423938876
+              },
+              "stratum_ucb_diff_vs_static": {
+                "ExpandingCircle_L2": 0.005280910886535215,
+                "OuterCircle_English": 0.002152601744846271,
+                "UK_British_Isles": 0.0007293946024799491,
+                "US_Mainstream": 0.002951593860684776
+              },
+              "would_accept_speaker_cluster": false
+            }
+          }
+        },
+        {
+          "window": 7,
+          "decision": "REJECT (ROLLBACK)",
+          "accepted": false,
+          "effective_lr": 1e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.09233618519734592,
+          "stream_mean_blank_ratio": 0.6863719266653061,
+          "adapt_info": {
+            "selection_policy": "explicit_fixed(tau_low=0.05, tau_high=0.45, tau_kl=0.05, max_utt_blank=0.94)",
+            "effective_tau_low": 0.05,
+            "effective_tau_high": 0.45,
+            "effective_tau_kl": 0.05,
+            "adapted_clips": 310,
+            "kl_preserved_clips": 88,
+            "filtered_out_clips": 90,
+            "adapt_batches_processed": 78,
+            "kl_batches_total": 22,
+            "kl_batches_unique_consumed": 22,
+            "kl_steps_applied": 78,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.08907682935778911,
+            "mean_mcc_loss": 0.4311350729220953,
+            "mean_kl_loss": 0.0010290261190489102,
+            "mean_anchor_loss": 0.0007922616955161524,
+            "mean_adapt_blank_ratio": 0.6779689790741349,
+            "n_valid_frames": 80728,
+            "n_blank_pred_frames": 54900,
+            "n_conf_blank_excluded": 51676,
+            "n_high_ent_excluded": 6028,
+            "n_selected_phonetic_frames": 23024
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.5457098849324997,
+            "disparity": 0.22557336010013557,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6603112840466926,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.434737923946557,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5284202273618189,
+              "OuterCircle_English": 0.6603112840466926,
+              "UK_British_Isles": 0.5702369035702369,
+              "US_Mainstream": 0.434737923946557
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.2855797490285289,
+            "mean_blank_ratio": 0.6570544899279072,
+            "mean_max_prob": 0.9052711897511636
+          },
+          "test_metrics": {
+            "overall_wer": 0.5544215096351588,
+            "disparity": 0.07698239452561584,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.599390243902439,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5224078493768232,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5637078283655421,
+              "OuterCircle_English": 0.599390243902439,
+              "UK_British_Isles": 0.5224078493768232,
+              "US_Mainstream": 0.536198347107438
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.2771777412854135,
+            "mean_blank_ratio": 0.6744178205223407,
+            "mean_max_prob": 0.9082233347630096
+          },
+          "param_drift_l2": 0.020081589827249068,
+          "window_runtime_s": 100.4,
+          "gate_evaluation": {
+            "accepted": false,
+            "cluster_unit": "conversation",
+            "rejection_reasons": [
+              "EventD_disparity_vs_live (pt=+0.0012, ucb=+0.0059)"
+            ],
+            "wer_static": 0.54661592824137,
+            "wer_live": 0.5457098849324997,
+            "wer_cand": 0.5456192806016128,
+            "worst_group_static": 0.6630350194552529,
+            "worst_group_live": 0.6603112840466926,
+            "worst_group_cand": 0.6614785992217899,
+            "best_group_static": 0.4350805070229531,
+            "best_group_live": 0.434737923946557,
+            "best_group_cand": 0.434737923946557,
+            "disparity_static": 0.2279545124322998,
+            "disparity_live": 0.22557336010013557,
+            "disparity_cand": 0.22674067527523284,
+            "point_diff_vs_static": -0.0009966476397571533,
+            "ucb_diff_vs_static": 0.0007167743778369274,
+            "pass_event_a": true,
+            "point_diff_vs_live": -9.06043308869231e-05,
+            "ucb_diff_vs_live": 0.0014452159825395696,
+            "pass_event_b": true,
+            "point_diff_worst_live": 0.0011673151750972721,
+            "point_diff_worst_static": -0.0015564202334630295,
+            "ucb_diff_worst_live": 0.005510809665112415,
+            "point_diff_best_live": 0.0,
+            "point_diff_best_static": -0.00034258307639606356,
+            "ucb_diff_best_live": 0.0026581052033804444,
+            "stratum_names": [
+              "ExpandingCircle_L2",
+              "OuterCircle_English",
+              "UK_British_Isles",
+              "US_Mainstream"
+            ],
+            "total_conversations": 20,
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_conversation_block_counts": {
+              "ExpandingCircle_L2": 7,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 4
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "stratum_wer_static": {
+              "ExpandingCircle_L2": 0.528812230497844,
+              "OuterCircle_English": 0.6630350194552529,
+              "UK_British_Isles": 0.5705705705705706,
+              "US_Mainstream": 0.4350805070229531
+            },
+            "stratum_wer_live": {
+              "ExpandingCircle_L2": 0.5284202273618189,
+              "OuterCircle_English": 0.6603112840466926,
+              "UK_British_Isles": 0.5702369035702369,
+              "US_Mainstream": 0.434737923946557
+            },
+            "stratum_wer_cand": {
+              "ExpandingCircle_L2": 0.5276362210897687,
+              "OuterCircle_English": 0.6614785992217899,
+              "UK_British_Isles": 0.5695695695695696,
+              "US_Mainstream": 0.434737923946557
+            },
+            "stratum_point_diff_vs_live": {
+              "ExpandingCircle_L2": -0.0007840062720502194,
+              "OuterCircle_English": 0.0011673151750972721,
+              "UK_British_Isles": -0.000667334000667319,
+              "US_Mainstream": 0.0
+            },
+            "stratum_ucb_diff_vs_live": {
+              "ExpandingCircle_L2": 0.0028026076950130067,
+              "OuterCircle_English": 0.005967180507210346,
+              "UK_British_Isles": 0.001852423587527019,
+              "US_Mainstream": 0.001332149200710453
+            },
+            "stratum_point_diff_vs_static": {
+              "ExpandingCircle_L2": -0.0011760094080752737,
+              "OuterCircle_English": -0.0015564202334630295,
+              "UK_British_Isles": -0.0010010010010009784,
+              "US_Mainstream": -0.00034258307639606356
+            },
+            "stratum_ucb_diff_vs_static": {
+              "ExpandingCircle_L2": 0.003811293745242056,
+              "OuterCircle_English": 0.0025706940874036244,
+              "UK_British_Isles": 0.0028520499108734,
+              "US_Mainstream": 0.002878526194588338
+            },
+            "pass_event_c": true,
+            "pass_event_c_live": true,
+            "pass_event_c_static": true,
+            "pass_worst_group": true,
+            "pass_best_group": true,
+            "point_diff_disparity": 0.0011673151750972721,
+            "ucb_diff_disparity": 0.005901516765833562,
+            "pass_event_d": false,
+            "num_hypotheses": 11,
+            "ucb_percentile": 99.54545454545455,
+            "adjusted_alpha": 0.004545454545454546,
+            "n_bootstrap": 5000,
+            "speaker_sensitivity": {
+              "cluster_unit": "speaker",
+              "stratum_speaker_counts": {
+                "ExpandingCircle_L2": 20,
+                "OuterCircle_English": 9,
+                "UK_British_Isles": 5,
+                "US_Mainstream": 6
+              },
+              "ucb_diff_vs_static": 0.0014355146673398103,
+              "ucb_diff_vs_live": 0.001510827247254927,
+              "ucb_diff_disparity": 0.006090214350432447,
+              "ucb_diff_worst_live": 0.005495012079199548,
+              "ucb_diff_best_live": 0.0022999105269217285,
+              "stratum_ucb_diff_vs_live": {
+                "ExpandingCircle_L2": 0.003056603007694147,
+                "OuterCircle_English": 0.005495012079199548,
+                "UK_British_Isles": 0.0017211703958691649,
+                "US_Mainstream": 0.0011665641158769837
+              },
+              "stratum_ucb_diff_vs_static": {
+                "ExpandingCircle_L2": 0.004206454940520622,
+                "OuterCircle_English": 0.0034049563196103497,
+                "UK_British_Isles": 0.0024313153415997935,
+                "US_Mainstream": 0.002951593860684776
+              },
+              "would_accept_speaker_cluster": false
+            }
+          }
+        },
+        {
+          "window": 8,
+          "decision": "REJECT (ROLLBACK)",
+          "accepted": false,
+          "effective_lr": 1e-05,
+          "n_stream_clips": 400,
+          "stream_mean_entropy": 0.08587381287710741,
+          "stream_mean_blank_ratio": 0.6838127989321947,
+          "adapt_info": {
+            "selection_policy": "explicit_fixed(tau_low=0.05, tau_high=0.45, tau_kl=0.05, max_utt_blank=0.94)",
+            "effective_tau_low": 0.05,
+            "effective_tau_high": 0.45,
+            "effective_tau_kl": 0.05,
+            "adapted_clips": 300,
+            "kl_preserved_clips": 99,
+            "filtered_out_clips": 100,
+            "adapt_batches_processed": 75,
+            "kl_batches_total": 25,
+            "kl_batches_unique_consumed": 25,
+            "kl_steps_applied": 75,
+            "skipped_batches": 0,
+            "mean_ent_loss": 0.08799747054775556,
+            "mean_mcc_loss": 0.425312651793162,
+            "mean_kl_loss": 0.0008494185169305032,
+            "mean_anchor_loss": 0.0008018061173303674,
+            "mean_adapt_blank_ratio": 0.674063009877981,
+            "n_valid_frames": 74580,
+            "n_blank_pred_frames": 50502,
+            "n_conf_blank_excluded": 47675,
+            "n_high_ent_excluded": 5203,
+            "n_selected_phonetic_frames": 21702
+          },
+          "sentinel_metrics": {
+            "overall_wer": 0.5457098849324997,
+            "disparity": 0.22557336010013557,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.6603112840466926,
+            "best_stratum": "US_Mainstream",
+            "best_group_wer": 0.434737923946557,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5284202273618189,
+              "OuterCircle_English": 0.6603112840466926,
+              "UK_British_Isles": 0.5702369035702369,
+              "US_Mainstream": 0.434737923946557
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "mean_entropy": 0.2855797490285289,
+            "mean_blank_ratio": 0.6570544899279072,
+            "mean_max_prob": 0.9052711897511636
+          },
+          "test_metrics": {
+            "overall_wer": 0.5544215096351588,
+            "disparity": 0.07698239452561584,
+            "worst_stratum": "OuterCircle_English",
+            "worst_group_wer": 0.599390243902439,
+            "best_stratum": "UK_British_Isles",
+            "best_group_wer": 0.5224078493768232,
+            "stratum_wers": {
+              "ExpandingCircle_L2": 0.5637078283655421,
+              "OuterCircle_English": 0.599390243902439,
+              "UK_British_Isles": 0.5224078493768232,
+              "US_Mainstream": 0.536198347107438
+            },
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 12,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 7
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 8
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 226,
+              "OuterCircle_English": 255,
+              "UK_British_Isles": 240,
+              "US_Mainstream": 223
+            },
+            "mean_entropy": 0.2771777412854135,
+            "mean_blank_ratio": 0.6744178205223407,
+            "mean_max_prob": 0.9082233347630096
+          },
+          "param_drift_l2": 0.020081589827249068,
+          "window_runtime_s": 96.86,
+          "gate_evaluation": {
+            "accepted": false,
+            "cluster_unit": "conversation",
+            "rejection_reasons": [
+              "EventD_disparity_vs_live (pt=+0.0015, ucb=+0.0060)"
+            ],
+            "wer_static": 0.54661592824137,
+            "wer_live": 0.5457098849324997,
+            "wer_cand": 0.5454380719398387,
+            "worst_group_static": 0.6630350194552529,
+            "worst_group_live": 0.6603112840466926,
+            "worst_group_cand": 0.6610894941634241,
+            "best_group_static": 0.4350805070229531,
+            "best_group_live": 0.434737923946557,
+            "best_group_cand": 0.434052757793765,
+            "disparity_static": 0.2279545124322998,
+            "disparity_live": 0.22557336010013557,
+            "disparity_cand": 0.2270367363696591,
+            "point_diff_vs_static": -0.0011778563015312216,
+            "ucb_diff_vs_static": 0.0006787913048434787,
+            "pass_event_a": true,
+            "point_diff_vs_live": -0.00027181299266099135,
+            "ucb_diff_vs_live": 0.0013339965671724562,
+            "pass_event_b": true,
+            "point_diff_worst_live": 0.0007782101167315147,
+            "point_diff_worst_static": -0.0019455252918287869,
+            "ucb_diff_worst_live": 0.004820631902289158,
+            "point_diff_best_live": -0.0006851661527920161,
+            "point_diff_best_static": -0.0010277492291880796,
+            "ucb_diff_best_live": 0.0029357798165137727,
+            "stratum_names": [
+              "ExpandingCircle_L2",
+              "OuterCircle_English",
+              "UK_British_Isles",
+              "US_Mainstream"
+            ],
+            "total_conversations": 20,
+            "stratum_conversation_counts": {
+              "ExpandingCircle_L2": 13,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_conversation_block_counts": {
+              "ExpandingCircle_L2": 7,
+              "OuterCircle_English": 5,
+              "UK_British_Isles": 4,
+              "US_Mainstream": 4
+            },
+            "stratum_speaker_counts": {
+              "ExpandingCircle_L2": 20,
+              "OuterCircle_English": 9,
+              "UK_British_Isles": 5,
+              "US_Mainstream": 6
+            },
+            "stratum_clip_counts": {
+              "ExpandingCircle_L2": 192,
+              "OuterCircle_English": 194,
+              "UK_British_Isles": 188,
+              "US_Mainstream": 201
+            },
+            "stratum_wer_static": {
+              "ExpandingCircle_L2": 0.528812230497844,
+              "OuterCircle_English": 0.6630350194552529,
+              "UK_British_Isles": 0.5705705705705706,
+              "US_Mainstream": 0.4350805070229531
+            },
+            "stratum_wer_live": {
+              "ExpandingCircle_L2": 0.5284202273618189,
+              "OuterCircle_English": 0.6603112840466926,
+              "UK_British_Isles": 0.5702369035702369,
+              "US_Mainstream": 0.434737923946557
+            },
+            "stratum_wer_cand": {
+              "ExpandingCircle_L2": 0.5268522148177185,
+              "OuterCircle_English": 0.6610894941634241,
+              "UK_British_Isles": 0.5705705705705706,
+              "US_Mainstream": 0.434052757793765
+            },
+            "stratum_point_diff_vs_live": {
+              "ExpandingCircle_L2": -0.0015680125441004389,
+              "OuterCircle_English": 0.0007782101167315147,
+              "UK_British_Isles": 0.0003336670003336595,
+              "US_Mainstream": -0.0006851661527920161
+            },
+            "stratum_ucb_diff_vs_live": {
+              "ExpandingCircle_L2": 0.0017828686505830629,
+              "OuterCircle_English": 0.004820631902289158,
+              "UK_British_Isles": 0.0029357798165137727,
+              "US_Mainstream": 0.001154068090017335
+            },
+            "stratum_point_diff_vs_static": {
+              "ExpandingCircle_L2": -0.001960015680125493,
+              "OuterCircle_English": -0.0019455252918287869,
+              "UK_British_Isles": 0.0,
+              "US_Mainstream": -0.0010277492291880796
+            },
+            "stratum_ucb_diff_vs_static": {
+              "ExpandingCircle_L2": 0.0032431963132865086,
+              "OuterCircle_English": 0.003823991843203312,
+              "UK_British_Isles": 0.0028520499108734,
+              "US_Mainstream": 0.002878526194588338
+            },
+            "pass_event_c": true,
+            "pass_event_c_live": true,
+            "pass_event_c_static": true,
+            "pass_worst_group": true,
+            "pass_best_group": true,
+            "point_diff_disparity": 0.0014633762695235308,
+            "ucb_diff_disparity": 0.006044641010092353,
+            "pass_event_d": false,
+            "num_hypotheses": 11,
+            "ucb_percentile": 99.54545454545455,
+            "adjusted_alpha": 0.004545454545454546,
+            "n_bootstrap": 5000,
+            "speaker_sensitivity": {
+              "cluster_unit": "speaker",
+              "stratum_speaker_counts": {
+                "ExpandingCircle_L2": 20,
+                "OuterCircle_English": 9,
+                "UK_British_Isles": 5,
+                "US_Mainstream": 6
+              },
+              "ucb_diff_vs_static": 0.0011035247032982248,
+              "ucb_diff_vs_live": 0.001434546970186617,
+              "ucb_diff_disparity": 0.006682438714258676,
+              "ucb_diff_worst_live": 0.005532381250907874,
+              "ucb_diff_best_live": 0.002407152682255831,
+              "stratum_ucb_diff_vs_live": {
+                "ExpandingCircle_L2": 0.0020303848015798148,
+                "OuterCircle_English": 0.0055521575627054945,
+                "UK_British_Isles": 0.002640513013957013,
+                "US_Mainstream": 0.001048584411045106
+              },
+              "stratum_ucb_diff_vs_static": {
+                "ExpandingCircle_L2": 0.0031824546096105733,
+                "OuterCircle_English": 0.004145936981757803,
+                "UK_British_Isles": 0.0029175784099197966,
+                "US_Mainstream": 0.002951593860684776
+              },
+              "would_accept_speaker_cluster": false
+            }
+          }
+        }
+      ],
+      "final_sentinel": {
+        "overall_wer": 0.5457098849324997,
+        "disparity": 0.22557336010013557,
+        "worst_stratum": "OuterCircle_English",
+        "worst_group_wer": 0.6603112840466926,
+        "best_stratum": "US_Mainstream",
+        "best_group_wer": 0.434737923946557,
+        "stratum_wers": {
+          "ExpandingCircle_L2": 0.5284202273618189,
+          "OuterCircle_English": 0.6603112840466926,
+          "UK_British_Isles": 0.5702369035702369,
+          "US_Mainstream": 0.434737923946557
+        },
+        "stratum_conversation_counts": {
+          "ExpandingCircle_L2": 13,
+          "OuterCircle_English": 5,
+          "UK_British_Isles": 5,
+          "US_Mainstream": 6
+        },
+        "stratum_speaker_counts": {
+          "ExpandingCircle_L2": 20,
+          "OuterCircle_English": 9,
+          "UK_British_Isles": 5,
+          "US_Mainstream": 6
+        },
+        "stratum_clip_counts": {
+          "ExpandingCircle_L2": 192,
+          "OuterCircle_English": 194,
+          "UK_British_Isles": 188,
+          "US_Mainstream": 201
+        },
+        "mean_entropy": 0.2855797490285289,
+        "mean_blank_ratio": 0.6570544899279072,
+        "mean_max_prob": 0.9052711897511636
+      },
+      "final_test": {
+        "overall_wer": 0.5544215096351588,
+        "disparity": 0.07698239452561584,
+        "worst_stratum": "OuterCircle_English",
+        "worst_group_wer": 0.599390243902439,
+        "best_stratum": "UK_British_Isles",
+        "best_group_wer": 0.5224078493768232,
+        "stratum_wers": {
+          "ExpandingCircle_L2": 0.5637078283655421,
+          "OuterCircle_English": 0.599390243902439,
+          "UK_British_Isles": 0.5224078493768232,
+          "US_Mainstream": 0.536198347107438
+        },
+        "stratum_conversation_counts": {
+          "ExpandingCircle_L2": 12,
+          "OuterCircle_English": 5,
+          "UK_British_Isles": 4,
+          "US_Mainstream": 7
+        },
+        "stratum_speaker_counts": {
+          "ExpandingCircle_L2": 20,
+          "OuterCircle_English": 9,
+          "UK_British_Isles": 5,
+          "US_Mainstream": 8
+        },
+        "stratum_clip_counts": {
+          "ExpandingCircle_L2": 226,
+          "OuterCircle_English": 255,
+          "UK_British_Isles": 240,
+          "US_Mainstream": 223
+        },
+        "mean_entropy": 0.2771777412854135,
+        "mean_blank_ratio": 0.6744178205223407,
+        "mean_max_prob": 0.9082233347630096
+      },
+      "peak_memory": {
+        "cuda_max_allocated_mb": 3158.43,
+        "process_rss_mb": 4578.25
+      },
+      "total_runtime_s": 778.1
+    }
+  },
+  "heldout_test_contrasts": {
+    "UA_DSG_vs_Static": {
+      "cluster_unit": "conversation",
+      "n_bootstrap": 5000,
+      "total_conversations": 21,
+      "conversation_counts": {
+        "ExpandingCircle_L2": 12,
+        "OuterCircle_English": 5,
+        "UK_British_Isles": 4,
+        "US_Mainstream": 7
+      },
+      "speaker_counts": {
+        "ExpandingCircle_L2": 20,
+        "OuterCircle_English": 9,
+        "UK_British_Isles": 5,
+        "US_Mainstream": 8
+      },
+      "clip_counts": {
+        "ExpandingCircle_L2": 226,
+        "OuterCircle_English": 255,
+        "UK_British_Isles": 240,
+        "US_Mainstream": 223
+      },
+      "overall_wer_diff": {
+        "boot_mean": 0.0005245831644789227,
+        "ci_low": -0.0003799081799926412,
+        "ci_high": 0.0014243326957975554,
+        "p_one_sided_worse": 0.8956
+      },
+      "disparity_diff": {
+        "boot_mean": -0.001358850683881597,
+        "ci_low": -0.003919316411486631,
+        "ci_high": 0.0010493869913609833,
+        "p_one_sided_worse": 0.1326
+      },
+      "worst_group_diff": {
+        "boot_mean": -0.0002629664245010038,
+        "ci_low": -0.0024937655860348684,
+        "ci_high": 0.001701644923425949,
+        "p_one_sided_worse": 0.4786
+      },
+      "best_group_diff": {
+        "boot_mean": 0.0010958842593805933,
+        "ci_low": 0.0,
+        "ci_high": 0.002735978112175075,
+        "p_one_sided_worse": 0.9818
+      },
+      "stratum_wer_diff": {
+        "ExpandingCircle_L2": {
+          "boot_mean": 0.0006106975937711391,
+          "ci_low": -0.0019433894277737173,
+          "ci_high": 0.003004875469924827,
+          "p_one_sided_worse": 0.7392
+        },
+        "OuterCircle_English": {
+          "boot_mean": -5.912108448262573e-05,
+          "ci_low": -0.0024937655860348684,
+          "ci_high": 0.002371541501976271,
+          "p_one_sided_worse": 0.5382
+        },
+        "UK_British_Isles": {
+          "boot_mean": 0.0009786625928727463,
+          "ci_low": 0.0,
+          "ci_high": 0.0016064257028112205,
+          "p_one_sided_worse": 1.0
+        },
+        "US_Mainstream": {
+          "boot_mean": 0.00031585799719578705,
+          "ci_low": -0.0010231923601636828,
+          "ci_high": 0.0016978409653852396,
+          "p_one_sided_worse": 0.7516
+        }
+      },
+      "conversation_block_counts": {
+        "ExpandingCircle_L2": 8,
+        "OuterCircle_English": 5,
+        "UK_British_Isles": 4,
+        "US_Mainstream": 4
+      }
+    },
+    "UA_DSG_vs_UngatedSUTA": {
+      "cluster_unit": "conversation",
+      "n_bootstrap": 5000,
+      "total_conversations": 21,
+      "conversation_counts": {
+        "ExpandingCircle_L2": 12,
+        "OuterCircle_English": 5,
+        "UK_British_Isles": 4,
+        "US_Mainstream": 7
+      },
+      "speaker_counts": {
+        "ExpandingCircle_L2": 20,
+        "OuterCircle_English": 9,
+        "UK_British_Isles": 5,
+        "US_Mainstream": 8
+      },
+      "clip_counts": {
+        "ExpandingCircle_L2": 226,
+        "OuterCircle_English": 255,
+        "UK_British_Isles": 240,
+        "US_Mainstream": 223
+      },
+      "overall_wer_diff": {
+        "boot_mean": -0.031195447167672363,
+        "ci_low": -0.037638518126538435,
+        "ci_high": -0.025034323706530363,
+        "p_one_sided_worse": 0.0
+      },
+      "disparity_diff": {
+        "boot_mean": 0.0013250460171578661,
+        "ci_low": -0.025834033184704046,
+        "ci_high": 0.024744900205245918,
+        "p_one_sided_worse": 0.5548
+      },
+      "worst_group_diff": {
+        "boot_mean": -0.028401534441174523,
+        "ci_low": -0.05089510529151646,
+        "ci_high": -0.010778859527120987,
+        "p_one_sided_worse": 0.0
+      },
+      "best_group_diff": {
+        "boot_mean": -0.02972658045833239,
+        "ci_low": -0.041239629087359675,
+        "ci_high": -0.018188567186339988,
+        "p_one_sided_worse": 0.0
+      },
+      "stratum_wer_diff": {
+        "ExpandingCircle_L2": {
+          "boot_mean": -0.04235749698712455,
+          "ci_low": -0.05444835551327487,
+          "ci_high": -0.029267391662031017,
+          "p_one_sided_worse": 0.0
+        },
+        "OuterCircle_English": {
+          "boot_mean": -0.022041898726963046,
+          "ci_low": -0.040892193308550207,
+          "ci_high": -0.010778859527120987,
+          "p_one_sided_worse": 0.0
+        },
+        "UK_British_Isles": {
+          "boot_mean": -0.028148768213498026,
+          "ci_low": -0.03805426869622763,
+          "ci_high": -0.014832162373145996,
+          "p_one_sided_worse": 0.0
+        },
+        "US_Mainstream": {
+          "boot_mean": -0.03178393603897612,
+          "ci_low": -0.04323570432357049,
+          "ci_high": -0.016880236074749585,
+          "p_one_sided_worse": 0.0
+        }
+      },
+      "conversation_block_counts": {
+        "ExpandingCircle_L2": 8,
+        "OuterCircle_English": 5,
+        "UK_British_Isles": 4,
+        "US_Mainstream": 4
+      }
+    },
+    "UA_DSG_vs_UA_SUTA_NoGate": {
+      "cluster_unit": "conversation",
+      "n_bootstrap": 5000,
+      "total_conversations": 21,
+      "conversation_counts": {
+        "ExpandingCircle_L2": 12,
+        "OuterCircle_English": 5,
+        "UK_British_Isles": 4,
+        "US_Mainstream": 7
+      },
+      "speaker_counts": {
+        "ExpandingCircle_L2": 20,
+        "OuterCircle_English": 9,
+        "UK_British_Isles": 5,
+        "US_Mainstream": 8
+      },
+      "clip_counts": {
+        "ExpandingCircle_L2": 226,
+        "OuterCircle_English": 255,
+        "UK_British_Isles": 240,
+        "US_Mainstream": 223
+      },
+      "overall_wer_diff": {
+        "boot_mean": -0.005855812191496818,
+        "ci_low": -0.009282163619650827,
+        "ci_high": -0.00239299667536937,
+        "p_one_sided_worse": 0.001
+      },
+      "disparity_diff": {
+        "boot_mean": -0.0004904672447922126,
+        "ci_low": -0.013875446550440856,
+        "ci_high": 0.009904801235902814,
+        "p_one_sided_worse": 0.5194
+      },
+      "worst_group_diff": {
+        "boot_mean": -0.005608901915352002,
+        "ci_low": -0.017573912457275416,
+        "ci_high": 0.0013401787213187506,
+        "p_one_sided_worse": 0.0578
+      },
+      "best_group_diff": {
+        "boot_mean": -0.00511843467055979,
+        "ci_low": -0.011869436201780381,
+        "ci_high": 0.0037119524870081744,
+        "p_one_sided_worse": 0.1838
+      },
+      "stratum_wer_diff": {
+        "ExpandingCircle_L2": {
+          "boot_mean": -0.009420339887475199,
+          "ci_low": -0.020933136862474867,
+          "ci_high": 0.0011948745519713708,
+          "p_one_sided_worse": 0.0454
+        },
+        "OuterCircle_English": {
+          "boot_mean": -0.003930788029155615,
+          "ci_low": -0.008324924318869775,
+          "ci_high": 0.0015932023366967973,
+          "p_one_sided_worse": 0.0796
+        },
+        "UK_British_Isles": {
+          "boot_mean": -0.0029937781983276133,
+          "ci_low": -0.009553108808290078,
+          "ci_high": 0.004976892996800597,
+          "p_one_sided_worse": 0.2972
+        },
+        "US_Mainstream": {
+          "boot_mean": -0.006577395067995161,
+          "ci_low": -0.011701771982614517,
+          "ci_high": -0.0010818608005769281,
+          "p_one_sided_worse": 0.0122
+        }
+      },
+      "conversation_block_counts": {
+        "ExpandingCircle_L2": 8,
+        "OuterCircle_English": 5,
+        "UK_British_Isles": 4,
+        "US_Mainstream": 4
+      }
+    },
+    "UA_SUTA_vs_Static": {
+      "cluster_unit": "conversation",
+      "n_bootstrap": 5000,
+      "total_conversations": 21,
+      "conversation_counts": {
+        "ExpandingCircle_L2": 12,
+        "OuterCircle_English": 5,
+        "UK_British_Isles": 4,
+        "US_Mainstream": 7
+      },
+      "speaker_counts": {
+        "ExpandingCircle_L2": 20,
+        "OuterCircle_English": 9,
+        "UK_British_Isles": 5,
+        "US_Mainstream": 8
+      },
+      "clip_counts": {
+        "ExpandingCircle_L2": 226,
+        "OuterCircle_English": 255,
+        "UK_British_Isles": 240,
+        "US_Mainstream": 223
+      },
+      "overall_wer_diff": {
+        "boot_mean": 0.006380395355975741,
+        "ci_low": 0.0027191773594581387,
+        "ci_high": 0.010001013450485367,
+        "p_one_sided_worse": 0.9998
+      },
+      "disparity_diff": {
+        "boot_mean": -0.0008683834390893842,
+        "ci_low": -0.011771313309793108,
+        "ci_high": 0.01290268654550272,
+        "p_one_sided_worse": 0.3862
+      },
+      "worst_group_diff": {
+        "boot_mean": 0.005345935490850998,
+        "ci_low": -0.0020181634712411745,
+        "ci_high": 0.017823816812707557,
+        "p_one_sided_worse": 0.9364
+      },
+      "best_group_diff": {
+        "boot_mean": 0.006214318929940383,
+        "ci_low": -0.0033407572383074013,
+        "ci_high": 0.01344298800825711,
+        "p_one_sided_worse": 0.8754
+      },
+      "stratum_wer_diff": {
+        "ExpandingCircle_L2": {
+          "boot_mean": 0.010031037481246336,
+          "ci_low": -0.0006551579769140503,
+          "ci_high": 0.021492335728979833,
+          "p_one_sided_worse": 0.9702
+        },
+        "OuterCircle_English": {
+          "boot_mean": 0.003871666944672988,
+          "ci_low": -0.0020181634712411745,
+          "ci_high": 0.007283517669274264,
+          "p_one_sided_worse": 0.9326
+        },
+        "UK_British_Isles": {
+          "boot_mean": 0.00397244079120036,
+          "ci_low": -0.004976892996800597,
+          "ci_high": 0.011172279792746043,
+          "p_one_sided_worse": 0.7456
+        },
+        "US_Mainstream": {
+          "boot_mean": 0.0068932530651909475,
+          "ci_low": 0.00035688793718779976,
+          "ci_high": 0.013105782031885704,
+          "p_one_sided_worse": 0.9832
+        }
+      },
+      "conversation_block_counts": {
+        "ExpandingCircle_L2": 8,
+        "OuterCircle_English": 5,
+        "UK_British_Isles": 4,
+        "US_Mainstream": 4
+      }
+    },
+    "UngatedSUTA_vs_Static": {
+      "cluster_unit": "conversation",
+      "n_bootstrap": 5000,
+      "total_conversations": 21,
+      "conversation_counts": {
+        "ExpandingCircle_L2": 12,
+        "OuterCircle_English": 5,
+        "UK_British_Isles": 4,
+        "US_Mainstream": 7
+      },
+      "speaker_counts": {
+        "ExpandingCircle_L2": 20,
+        "OuterCircle_English": 9,
+        "UK_British_Isles": 5,
+        "US_Mainstream": 8
+      },
+      "clip_counts": {
+        "ExpandingCircle_L2": 226,
+        "OuterCircle_English": 255,
+        "UK_British_Isles": 240,
+        "US_Mainstream": 223
+      },
+      "overall_wer_diff": {
+        "boot_mean": 0.03172003033215128,
+        "ci_low": 0.025187310418867816,
+        "ci_high": 0.03851104881994898,
+        "p_one_sided_worse": 1.0
+      },
+      "disparity_diff": {
+        "boot_mean": -0.002683896701039463,
+        "ci_low": -0.026990796053385634,
+        "ci_high": 0.024924132700827543,
+        "p_one_sided_worse": 0.42
+      },
+      "worst_group_diff": {
+        "boot_mean": 0.028138568016673512,
+        "ci_low": 0.009388038942976351,
+        "ci_high": 0.0516532580512273,
+        "p_one_sided_worse": 1.0
+      },
+      "best_group_diff": {
+        "boot_mean": 0.030822464717712977,
+        "ci_low": 0.018725172247619715,
+        "ci_high": 0.04243534516799221,
+        "p_one_sided_worse": 1.0
+      },
+      "stratum_wer_diff": {
+        "ExpandingCircle_L2": {
+          "boot_mean": 0.042968194580895694,
+          "ci_low": 0.02922371702839651,
+          "ci_high": 0.05607084443493093,
+          "p_one_sided_worse": 1.0
+        },
+        "OuterCircle_English": {
+          "boot_mean": 0.02198277764248042,
+          "ci_low": 0.009388038942976351,
+          "ci_high": 0.04142326075411584,
+          "p_one_sided_worse": 1.0
+        },
+        "UK_British_Isles": {
+          "boot_mean": 0.029127430806370775,
+          "ci_low": 0.014832162373145996,
+          "ci_high": 0.03954334877564525,
+          "p_one_sided_worse": 1.0
+        },
+        "US_Mainstream": {
+          "boot_mean": 0.03209979403617191,
+          "ci_low": 0.01732154227549282,
+          "ci_high": 0.0433482810164425,
+          "p_one_sided_worse": 1.0
+        }
+      },
+      "conversation_block_counts": {
+        "ExpandingCircle_L2": 8,
+        "OuterCircle_English": 5,
+        "UK_British_Isles": 4,
+        "US_Mainstream": 4
+      }
+    }
+  },
+  "heldout_test_contrasts_speaker_sensitivity": {
+    "UA_DSG_vs_Static": {
+      "cluster_unit": "speaker",
+      "n_bootstrap": 5000,
+      "total_conversations": 21,
+      "conversation_counts": {
+        "ExpandingCircle_L2": 12,
+        "OuterCircle_English": 5,
+        "UK_British_Isles": 4,
+        "US_Mainstream": 7
+      },
+      "speaker_counts": {
+        "ExpandingCircle_L2": 20,
+        "OuterCircle_English": 9,
+        "UK_British_Isles": 5,
+        "US_Mainstream": 8
+      },
+      "clip_counts": {
+        "ExpandingCircle_L2": 226,
+        "OuterCircle_English": 255,
+        "UK_British_Isles": 240,
+        "US_Mainstream": 223
+      },
+      "overall_wer_diff": {
+        "boot_mean": 0.0005247126427293469,
+        "ci_low": -0.00045341363817910375,
+        "ci_high": 0.001506187855788679,
+        "p_one_sided_worse": 0.8652
+      },
+      "disparity_diff": {
+        "boot_mean": -0.0009312201728502639,
+        "ci_low": -0.003719588931582639,
+        "ci_high": 0.0017855471981061707,
+        "p_one_sided_worse": 0.2602
+      },
+      "worst_group_diff": {
+        "boot_mean": 1.3975293512912245e-05,
+        "ci_low": -0.002359524994910231,
+        "ci_high": 0.0023057223636180697,
+        "p_one_sided_worse": 0.5556
+      },
+      "best_group_diff": {
+        "boot_mean": 0.000945195466363176,
+        "ci_low": -0.00038124285169649497,
+        "ci_high": 0.0024420557329077335,
+        "p_one_sided_worse": 0.95
+      },
+      "stratum_wer_diff": {
+        "ExpandingCircle_L2": {
+          "boot_mean": 0.0005632835375890309,
+          "ci_low": -0.0020712155025767896,
+          "ci_high": 0.003324782411899697,
+          "p_one_sided_worse": 0.7038
+        },
+        "OuterCircle_English": {
+          "boot_mean": 6.858840876272092e-05,
+          "ci_low": -0.0024027396290983824,
+          "ci_high": 0.002471462356380696,
+          "p_one_sided_worse": 0.5694
+        },
+        "UK_British_Isles": {
+          "boot_mean": 0.0010405656334899118,
+          "ci_low": 0.0002850627137970241,
+          "ci_high": 0.0017455814968361238,
+          "p_one_sided_worse": 1.0
+        },
+        "US_Mainstream": {
+          "boot_mean": 0.000361531174958709,
+          "ci_low": -0.00109850123260547,
+          "ci_high": 0.002007226013649166,
+          "p_one_sided_worse": 0.75
+        }
+      }
+    },
+    "UA_DSG_vs_UngatedSUTA": {
+      "cluster_unit": "speaker",
+      "n_bootstrap": 5000,
+      "total_conversations": 21,
+      "conversation_counts": {
+        "ExpandingCircle_L2": 12,
+        "OuterCircle_English": 5,
+        "UK_British_Isles": 4,
+        "US_Mainstream": 7
+      },
+      "speaker_counts": {
+        "ExpandingCircle_L2": 20,
+        "OuterCircle_English": 9,
+        "UK_British_Isles": 5,
+        "US_Mainstream": 8
+      },
+      "clip_counts": {
+        "ExpandingCircle_L2": 226,
+        "OuterCircle_English": 255,
+        "UK_British_Isles": 240,
+        "US_Mainstream": 223
+      },
+      "overall_wer_diff": {
+        "boot_mean": -0.03121321311787676,
+        "ci_low": -0.0375491378182128,
+        "ci_high": -0.024717438757941086,
+        "p_one_sided_worse": 0.0
+      },
+      "disparity_diff": {
+        "boot_mean": 0.004092255585298729,
+        "ci_low": -0.021608436518910798,
+        "ci_high": 0.026660400131135447,
+        "p_one_sided_worse": 0.6412
+      },
+      "worst_group_diff": {
+        "boot_mean": -0.027418670397816276,
+        "ci_low": -0.048706514147535636,
+        "ci_high": -0.011797902377507751,
+        "p_one_sided_worse": 0.0
+      },
+      "best_group_diff": {
+        "boot_mean": -0.031510925983115,
+        "ci_low": -0.04698335574298178,
+        "ci_high": -0.018977923851765444,
+        "p_one_sided_worse": 0.0
+      },
+      "stratum_wer_diff": {
+        "ExpandingCircle_L2": {
+          "boot_mean": -0.04232682719980988,
+          "ci_low": -0.05475917246359059,
+          "ci_high": -0.02824608973783151,
+          "p_one_sided_worse": 0.0
+        },
+        "OuterCircle_English": {
+          "boot_mean": -0.021751760028433306,
+          "ci_low": -0.03588785046728976,
+          "ci_high": -0.011439466158245981,
+          "p_one_sided_worse": 0.0
+        },
+        "UK_British_Isles": {
+          "boot_mean": -0.029296710930824425,
+          "ci_low": -0.03854142626355872,
+          "ci_high": -0.017762542848239304,
+          "p_one_sided_worse": 0.0
+        },
+        "US_Mainstream": {
+          "boot_mean": -0.03290072622803043,
+          "ci_low": -0.04809233728759221,
+          "ci_high": -0.01894994325668035,
+          "p_one_sided_worse": 0.0
+        }
+      }
+    },
+    "UA_DSG_vs_UA_SUTA_NoGate": {
+      "cluster_unit": "speaker",
+      "n_bootstrap": 5000,
+      "total_conversations": 21,
+      "conversation_counts": {
+        "ExpandingCircle_L2": 12,
+        "OuterCircle_English": 5,
+        "UK_British_Isles": 4,
+        "US_Mainstream": 7
+      },
+      "speaker_counts": {
+        "ExpandingCircle_L2": 20,
+        "OuterCircle_English": 9,
+        "UK_British_Isles": 5,
+        "US_Mainstream": 8
+      },
+      "clip_counts": {
+        "ExpandingCircle_L2": 226,
+        "OuterCircle_English": 255,
+        "UK_British_Isles": 240,
+        "US_Mainstream": 223
+      },
+      "overall_wer_diff": {
+        "boot_mean": -0.005938790115305775,
+        "ci_low": -0.00992991479685396,
+        "ci_high": -0.0018278671028624954,
+        "p_one_sided_worse": 0.0024
+      },
+      "disparity_diff": {
+        "boot_mean": -0.0003388183011390803,
+        "ci_low": -0.013614295129805727,
+        "ci_high": 0.011271842388802427,
+        "p_one_sided_worse": 0.4914
+      },
+      "worst_group_diff": {
+        "boot_mean": -0.0057263498445193775,
+        "ci_low": -0.017242291230971183,
+        "ci_high": 0.00185725894736079,
+        "p_one_sided_worse": 0.085
+      },
+      "best_group_diff": {
+        "boot_mean": -0.0053875315433802974,
+        "ci_low": -0.014170692431561993,
+        "ci_high": 0.002172563625077617,
+        "p_one_sided_worse": 0.0884
+      },
+      "stratum_wer_diff": {
+        "ExpandingCircle_L2": {
+          "boot_mean": -0.009702525164525192,
+          "ci_low": -0.021675153315418364,
+          "ci_high": 0.0025595556695871776,
+          "p_one_sided_worse": 0.0676
+        },
+        "OuterCircle_English": {
+          "boot_mean": -0.004285028234581697,
+          "ci_low": -0.010822803956606689,
+          "ci_high": 0.0014991117010264004,
+          "p_one_sided_worse": 0.0826
+        },
+        "UK_British_Isles": {
+          "boot_mean": -0.003704581236604203,
+          "ci_low": -0.009759581052130373,
+          "ci_high": 0.003292427416941024,
+          "p_one_sided_worse": 0.1458
+        },
+        "US_Mainstream": {
+          "boot_mean": -0.006605333524421293,
+          "ci_low": -0.013837066384236192,
+          "ci_high": 0.000861103962943965,
+          "p_one_sided_worse": 0.0442
+        }
+      }
+    },
+    "UA_SUTA_vs_Static": {
+      "cluster_unit": "speaker",
+      "n_bootstrap": 5000,
+      "total_conversations": 21,
+      "conversation_counts": {
+        "ExpandingCircle_L2": 12,
+        "OuterCircle_English": 5,
+        "UK_British_Isles": 4,
+        "US_Mainstream": 7
+      },
+      "speaker_counts": {
+        "ExpandingCircle_L2": 20,
+        "OuterCircle_English": 9,
+        "UK_British_Isles": 5,
+        "US_Mainstream": 8
+      },
+      "clip_counts": {
+        "ExpandingCircle_L2": 226,
+        "OuterCircle_English": 255,
+        "UK_British_Isles": 240,
+        "US_Mainstream": 223
+      },
+      "overall_wer_diff": {
+        "boot_mean": 0.006463502758035122,
+        "ci_low": 0.002146393964760002,
+        "ci_high": 0.010745680703542504,
+        "p_one_sided_worse": 0.9992
+      },
+      "disparity_diff": {
+        "boot_mean": -0.0005924018717111835,
+        "ci_low": -0.01288423792113596,
+        "ci_high": 0.012835299608090567,
+        "p_one_sided_worse": 0.4534
+      },
+      "worst_group_diff": {
+        "boot_mean": 0.00574032513803229,
+        "ci_low": -0.0025784271594327945,
+        "ci_high": 0.01737612660677066,
+        "p_one_sided_worse": 0.8978
+      },
+      "best_group_diff": {
+        "boot_mean": 0.006332727009743473,
+        "ci_low": -0.0012850167052171901,
+        "ci_high": 0.015482695810564717,
+        "p_one_sided_worse": 0.95
+      },
+      "stratum_wer_diff": {
+        "ExpandingCircle_L2": {
+          "boot_mean": 0.010265808702114224,
+          "ci_low": -0.0013030995615139675,
+          "ci_high": 0.021426907599325674,
+          "p_one_sided_worse": 0.962
+        },
+        "OuterCircle_English": {
+          "boot_mean": 0.004353616643344416,
+          "ci_low": -0.0023551456790936397,
+          "ci_high": 0.012243921082649847,
+          "p_one_sided_worse": 0.8932
+        },
+        "UK_British_Isles": {
+          "boot_mean": 0.004745146870094115,
+          "ci_low": -0.002693804250224474,
+          "ci_high": 0.011437908496731986,
+          "p_one_sided_worse": 0.902
+        },
+        "US_Mainstream": {
+          "boot_mean": 0.006966864699380002,
+          "ci_low": -0.001539086929330782,
+          "ci_high": 0.015471973055641512,
+          "p_one_sided_worse": 0.95
+        }
+      }
+    },
+    "UngatedSUTA_vs_Static": {
+      "cluster_unit": "speaker",
+      "n_bootstrap": 5000,
+      "total_conversations": 21,
+      "conversation_counts": {
+        "ExpandingCircle_L2": 12,
+        "OuterCircle_English": 5,
+        "UK_British_Isles": 4,
+        "US_Mainstream": 7
+      },
+      "speaker_counts": {
+        "ExpandingCircle_L2": 20,
+        "OuterCircle_English": 9,
+        "UK_British_Isles": 5,
+        "US_Mainstream": 8
+      },
+      "clip_counts": {
+        "ExpandingCircle_L2": 226,
+        "OuterCircle_English": 255,
+        "UK_British_Isles": 240,
+        "US_Mainstream": 223
+      },
+      "overall_wer_diff": {
+        "boot_mean": 0.031737925760606106,
+        "ci_low": 0.02483683845241489,
+        "ci_high": 0.03851282715539028,
+        "p_one_sided_worse": 1.0
+      },
+      "disparity_diff": {
+        "boot_mean": -0.005023475758148993,
+        "ci_low": -0.028589953073630138,
+        "ci_high": 0.02131795289916723,
+        "p_one_sided_worse": 0.34
+      },
+      "worst_group_diff": {
+        "boot_mean": 0.027432645691329183,
+        "ci_low": 0.010541683025380565,
+        "ci_high": 0.04925182632388478,
+        "p_one_sided_worse": 1.0
+      },
+      "best_group_diff": {
+        "boot_mean": 0.03245612144947818,
+        "ci_low": 0.019555735979024873,
+        "ci_high": 0.04803971993115945,
+        "p_one_sided_worse": 1.0
+      },
+      "stratum_wer_diff": {
+        "ExpandingCircle_L2": {
+          "boot_mean": 0.042890110737398915,
+          "ci_low": 0.028448122617747394,
+          "ci_high": 0.05595354729749195,
+          "p_one_sided_worse": 1.0
+        },
+        "OuterCircle_English": {
+          "boot_mean": 0.021820348437196026,
+          "ci_low": 0.009991119254834225,
+          "ci_high": 0.03698429781227946,
+          "p_one_sided_worse": 1.0
+        },
+        "UK_British_Isles": {
+          "boot_mean": 0.030337276564314338,
+          "ci_low": 0.01807416640698034,
+          "ci_high": 0.04015693514885765,
+          "p_one_sided_worse": 1.0
+        },
+        "US_Mainstream": {
+          "boot_mean": 0.033262257402989145,
+          "ci_low": 0.018907863688617344,
+          "ci_high": 0.0490819209039548,
+          "p_one_sided_worse": 1.0
+        }
+      }
+    }
+  }
+}
