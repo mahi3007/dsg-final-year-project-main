@@ -184,8 +184,10 @@ def evaluate_model_on_clips(
                     rec["conv_id"] = str(row["conv_id"])
                 if "conversation_id" in row and pd.notna(row["conversation_id"]):
                     rec["conversation_id"] = str(row["conversation_id"])
-                if str(row.get("corpus_src", "")).lower() == "edacc" and not (
-                    rec.get("conv_id") or rec.get("conversation_id")
+                if (
+                    str(row.get("split", "")).lower() in ("canary_sentinel", "test_heldout")
+                    and str(row.get("corpus_src", "")).lower() == "edacc"
+                    and not (rec.get("conv_id") or rec.get("conversation_id"))
                 ):
                     raise ValueError(f"EDACC evaluation record missing conv_id for clip_id={cid}")
                 if "accent" in row:

@@ -905,7 +905,7 @@ def load_dialects_supplementary_df(
     seed: int = 42,
 ) -> pd.DataFrame:
     """Load optional ylacombe/english_dialects British Isles read-speech evaluation (kept separate from EDACC)."""
-    from datasets import load_dataset
+    from datasets import Audio, load_dataset
 
     repo_id = cfg["data"]["supplementary"]["dialects_repo"]
     if configs_subset is None:
@@ -915,20 +915,26 @@ def load_dialects_supplementary_df(
     rows: list[dict[str, Any]] = []
     AUDIO_CACHE_DIR.mkdir(parents=True, exist_ok=True)
     for sub_cfg in configs_subset:
-        ds = load_dataset(repo_id, sub_cfg, split="train")
+        ds = load_dataset(repo_id, sub_cfg, split="train").cast_column("audio", Audio(decode=False))
         idxs = np.arange(len(ds))
         if len(idxs) > max_per_config:
             idxs = rng.choice(idxs, size=max_per_config, replace=False)
         for idx in idxs:
             item = ds[int(idx)]
             aud = item["audio"]
-            arr = np.asarray(aud["array"], dtype=np.float32)
-            sr = int(aud["sampling_rate"])
-            if arr.ndim > 1:
-                arr = arr.mean(axis=1)
-            if sr != TARGET_SR and len(arr) > 0:
-                arr = resample_poly(arr, TARGET_SR, sr).astype(np.float32)
-            dur = float(len(arr) / TARGET_SR)
+            raw_bytes = aud.get("bytes") if isinstance(aud, dict) else None
+            if raw_bytes is not None:
+                arr, _, dur = decode_audio_bytes(raw_bytes, TARGET_SR)
+            elif isinstance(aud, dict) and aud.get("path"):
+                arr, _, dur = load_and_resample_audio(aud["path"], target_sr=TARGET_SR)
+            else:
+                arr = np.asarray(aud["array"], dtype=np.float32)
+                sr = int(aud["sampling_rate"])
+                if arr.ndim > 1:
+                    arr = arr.mean(axis=1)
+                if sr != TARGET_SR and len(arr) > 0:
+                    arr = resample_poly(arr, TARGET_SR, sr).astype(np.float32)
+                dur = float(len(arr) / TARGET_SR)
             ref = normalize_text(item["text"])
             if dur < 1.2 or dur > 12.0 or len(ref.split()) < 3:
                 continue

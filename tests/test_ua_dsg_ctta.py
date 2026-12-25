@@ -490,6 +490,12 @@ def test_dsg_conversation_primary_speaker_sensitivity_and_multiseed():
     with pytest.raises(ValueError):
         evaluate_model_on_clips(m, proc, eval_in.drop(columns=["conv_id"]), include_refs=True, batch_size=2, waveform_mem_cache=mem)
 
+    # Supplementary Westbrook EDACC records do not carry conversation IDs and must still evaluate cleanly
+    wb_edacc_in = eval_in.drop(columns=["conv_id"]).copy()
+    wb_edacc_in["split"] = "supp_westbrook"
+    wb_out = evaluate_model_on_clips(m, proc, wb_edacc_in, include_refs=True, batch_size=2, waveform_mem_cache=mem)
+    assert len(wb_out) == 1
+
     # Verify multi-seed aggregate across 2 stream seeds keeps conversation count fixed at N_conv (12)
     def _arm_sum(wer_val: float, accepted: int = 1) -> dict:
         return {
