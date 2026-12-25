@@ -19,7 +19,14 @@ from ua_dsg_ctta.data import (
     verify_partition_disjointness,
 )
 from ua_dsg_ctta.dsg import DsgConfig, evaluate_dsg_gate
-from ua_dsg_ctta.metrics import compute_disparity, compute_word_edit_counts, paired_speaker_cluster_bootstrap, pooled_wer_from_counts
+from ua_dsg_ctta.metrics import (
+    compute_disparity,
+    compute_word_edit_counts,
+    paired_conversation_cluster_bootstrap,
+    paired_speaker_cluster_bootstrap,
+    pooled_wer_from_counts,
+    summarize_paired_contrast,
+)
 from ua_dsg_ctta.models import (
     freeze_except_layernorm,
     restore_trainable_state,
@@ -27,7 +34,13 @@ from ua_dsg_ctta.models import (
     validate_blank_id,
     verify_static_anchor_immutable,
 )
-from ua_dsg_ctta.runner import _adapt_model_on_window, build_canonical_batches, evaluate_model_on_clips, verify_t0_pre_adaptation_equivalence
+from ua_dsg_ctta.runner import (
+    _adapt_model_on_window,
+    build_canonical_batches,
+    compute_multi_seed_aggregate,
+    evaluate_model_on_clips,
+    verify_t0_pre_adaptation_equivalence,
+)
 from ua_dsg_ctta.suta import SutaConfig, compute_suta_loss, suta_adapt_batch, suta_adapt_joint_step
 
 
@@ -367,6 +380,145 @@ def test_cv27_gpu_parity_fail_closed(tmp_path: Path, monkeypatch):
     assert set(stream_df["clip_id"]) == {"cv_clean_a", "cv_clean_b"}
 
 
+def test_conversation_cluster_bootstrap_and_dyad_correlation():
+    # 1. Exact cancellation across two speakers inside each dyad: conversation WER == 40% identically
+    rows_cancel_a, rows_cancel_b = [], []
+    for c in range(4):
+        for role, err in (("A", 1), ("B", 7)):
+            cid = f"c_cancel_{c}_{role}_u0"
+            rows_cancel_a.append({
+                "clip_id": cid, "conv_id": f"conv_{c}", "speaker_id": f"conv_{c}-{role}",
+                "stratum": "S0", "subs": err, "dels": 0, "ins": 0, "ref_words": 10,
+            })
+            rows_cancel_b.append({
+                "clip_id": cid, "conv_id": f"conv_{c}", "speaker_id": f"conv_{c}-{role}",
+                "stratum": "S0", "subs": 1, "dels": 0, "ins": 0, "ref_words": 10,
+            })
+    df_ca, df_cb = pd.DataFrame(rows_cancel_a), pd.DataFrame(rows_cancel_b)
+    b_conv_cancel = paired_conversation_cluster_bootstrap({"a": df_ca, "b": df_cb}, n_bootstrap=400, seed=11)
+    b_spk_cancel = paired_speaker_cluster_bootstrap({"a": df_ca, "b": df_cb}, n_bootstrap=400, seed=11)
+    assert float(np.std(b_conv_cancel["boot_overall"]["a"] - b_conv_cancel["boot_overall"]["b"])) < 1e-12
+    assert float(np.std(b_spk_cancel["boot_overall"]["a"] - b_spk_cancel["boot_overall"]["b"])) > 0.08
+
+    # 2. Shared conversation-level correlation: both dyad speakers have high or low error together
+    rows_corr_a, rows_corr_b = [], []
+    for c in range(4):
+        err = 7 if c < 2 else 1
+        for role in ("A", "B"):
+            for u in range(3):
+                cid = f"c_corr_{c}_{role}_u{u}"
+                rows_corr_a.append({
+                    "clip_id": cid, "conv_id": f"conv_{c}", "speaker_id": f"conv_{c}-{role}",
+                    "stratum": "S0", "subs": err, "dels": 0, "ins": 0, "ref_words": 10,
+                })
+                rows_corr_b.append({
+                    "clip_id": cid, "conv_id": f"conv_{c}", "speaker_id": f"conv_{c}-{role}",
+                    "stratum": "S0", "subs": 2, "dels": 0, "ins": 0, "ref_words": 10,
+                })
+    df_corr_a, df_corr_b = pd.DataFrame(rows_corr_a), pd.DataFrame(rows_corr_b)
+    b_conv_corr = paired_conversation_cluster_bootstrap({"a": df_corr_a, "b": df_corr_b}, n_bootstrap=800, seed=13)
+    b_spk_corr = paired_speaker_cluster_bootstrap({"a": df_corr_a, "b": df_corr_b}, n_bootstrap=800, seed=13)
+    std_conv = float(np.std(b_conv_corr["boot_overall"]["a"] - b_conv_corr["boot_overall"]["b"]))
+    std_spk = float(np.std(b_spk_corr["boot_overall"]["a"] - b_spk_corr["boot_overall"]["b"]))
+    assert std_conv > std_spk * 1.15
+
+    # 3. Mixed-stratum conversation: speaker A in S0 and speaker B in S1 stay locked atomically
+    rows_mix_ref, rows_mix_cand = [], []
+    mix_specs = [
+        ("C_mix", [("S0", 6, 4), ("S1", 2, 1)]),   # A worse in ref, better in cand; B also better together
+        ("C_s0_1", [("S0", 5, 4), ("S0", 5, 4)]),
+        ("C_s1_1", [("S1", 2, 2), ("S1", 2, 2)]),
+        ("C_s1_2", [("S1", 3, 2), ("S1", 3, 2)]),
+    ]
+    for cname, spk_list in mix_specs:
+        for role_idx, (st, e_r, e_c) in enumerate(spk_list):
+            sid = f"{cname}-{role_idx}"
+            cid = f"{sid}_u0"
+            rows_mix_ref.append({"clip_id": cid, "conv_id": cname, "speaker_id": sid, "stratum": st, "subs": e_r, "dels": 0, "ins": 0, "ref_words": 10})
+            rows_mix_cand.append({"clip_id": cid, "conv_id": cname, "speaker_id": sid, "stratum": st, "subs": e_c, "dels": 0, "ins": 0, "ref_words": 10})
+    df_mr, df_mc = pd.DataFrame(rows_mix_ref), pd.DataFrame(rows_mix_cand)
+    contrast_conv = summarize_paired_contrast(df_mc, df_mr, n_bootstrap=500, seed=42, cluster_unit="conversation")
+    contrast_spk = summarize_paired_contrast(df_mc, df_mr, n_bootstrap=500, seed=42, cluster_unit="speaker")
+    assert contrast_conv["cluster_unit"] == "conversation"
+    assert contrast_spk["cluster_unit"] == "speaker"
+    assert contrast_conv["total_conversations"] == 4
+    assert contrast_conv["conversation_counts"] == {"S0": 2, "S1": 3}
+    assert set(["overall_wer_diff", "disparity_diff", "worst_group_diff", "best_group_diff", "stratum_wer_diff"]).issubset(contrast_conv.keys())
+
+
+def test_dsg_conversation_primary_speaker_sensitivity_and_multiseed():
+    rows_s, rows_l, rows_good = [], [], []
+    # 4 conversations per stratum, 2 speakers per conversation
+    for g in range(3):
+        for c in range(4):
+            conv = f"conv_g{g}_{c}"
+            for role in ("A", "B"):
+                sid = f"{conv}-{role}"
+                for u in range(3):
+                    cid = f"{sid}_u{u}"
+                    err_s = 5 if g == 2 else (1 if g == 0 else 3)
+                    rows_s.append({"clip_id": cid, "conv_id": conv, "speaker_id": sid, "stratum": f"S{g}", "subs": err_s, "dels": 0, "ins": 0, "ref_words": 10})
+                    rows_l.append({"clip_id": cid, "conv_id": conv, "speaker_id": sid, "stratum": f"S{g}", "subs": err_s, "dels": 0, "ins": 0, "ref_words": 10})
+                    rows_good.append({"clip_id": cid, "conv_id": conv, "speaker_id": sid, "stratum": f"S{g}", "subs": max(0, err_s - 1), "dels": 0, "ins": 0, "ref_words": 10})
+    df_s, df_l, df_g = pd.DataFrame(rows_s), pd.DataFrame(rows_l), pd.DataFrame(rows_good)
+
+    cfg = DsgConfig(n_bootstrap=400, seed=42, cluster_unit="conversation", include_speaker_sensitivity=True)
+    res = evaluate_dsg_gate(df_s, df_l, df_g, cfg=cfg)
+    assert res["accepted"] is True
+    assert res["cluster_unit"] == "conversation"
+    assert res["total_conversations"] == 12
+    assert res["speaker_sensitivity"] is not None
+    assert res["speaker_sensitivity"]["cluster_unit"] == "speaker"
+    assert res["speaker_sensitivity"]["would_accept_speaker_cluster"] is True
+
+    # Fail closed when cluster_unit="conversation" and conv_id is stripped
+    with pytest.raises(ValueError):
+        evaluate_dsg_gate(df_s.drop(columns=["conv_id"]), df_l.drop(columns=["conv_id"]), df_g.drop(columns=["conv_id"]), cfg=cfg)
+
+    # Verify evaluate_model_on_clips preserves conv_id and fails closed for EDACC missing conv_id
+    m = _TinyCTC()
+    proc = _DummyProc()
+    mem = {"ed_c1": np.ones(20, dtype=np.float32) * 0.05}
+    eval_in = pd.DataFrame([{
+        "clip_id": "ed_c1", "filepath": "ed_c1.npy", "conv_id": "EDACC-C01",
+        "speaker_id": "EDACC-C01-A", "stratum": "ExpandingCircle_L2", "corpus_src": "edacc",
+        "split": "test_heldout", "window": 0, "duration_s": 1.5, "real_ref": "hello world",
+    }])
+    eval_out = evaluate_model_on_clips(m, proc, eval_in, include_refs=True, batch_size=2, waveform_mem_cache=mem)
+    assert eval_out.loc[0, "conv_id"] == "EDACC-C01"
+
+    with pytest.raises(ValueError):
+        evaluate_model_on_clips(m, proc, eval_in.drop(columns=["conv_id"]), include_refs=True, batch_size=2, waveform_mem_cache=mem)
+
+    # Verify multi-seed aggregate across 2 stream seeds keeps conversation count fixed at N_conv (12)
+    def _arm_sum(wer_val: float, accepted: int = 1) -> dict:
+        return {
+            "final_test": {"overall_wer": wer_val, "worst_group_wer": wer_val + 0.1, "best_group_wer": wer_val - 0.1, "disparity": 0.2},
+            "accepted_windows": accepted,
+            "total_windows": 2,
+            "windows": [{"param_drift_l2": 0.01}],
+        }
+
+    s_res = [
+        {
+            "stream_seed": 42,
+            "arms": {"static": {"test_metrics": _arm_sum(0.30)["final_test"]}, "ungated_suta": _arm_sum(0.29, 2), "ua_suta_nogate": _arm_sum(0.28, 2), "ua_dsg_ctta": _arm_sum(0.27, 2)},
+        },
+        {
+            "stream_seed": 101,
+            "arms": {"static": {"test_metrics": _arm_sum(0.30)["final_test"]}, "ungated_suta": _arm_sum(0.31, 2), "ua_suta_nogate": _arm_sum(0.29, 2), "ua_dsg_ctta": _arm_sum(0.27, 2)},
+        },
+    ]
+    st_frames = [
+        {"static": df_s, "ungated_suta": df_s, "ua_suta_nogate": df_l, "ua_dsg_ctta": df_g},
+        {"static": df_s, "ungated_suta": df_s, "ua_suta_nogate": df_l, "ua_dsg_ctta": df_g},
+    ]
+    agg = compute_multi_seed_aggregate(s_res, st_frames, n_bootstrap=300, seed=42)
+    assert agg["n_seeds"] == 2
+    assert agg["paired_contrasts_conversation"]["UA_DSG_vs_Static"]["total_conversations"] == 12
+    assert agg["paired_contrasts_speaker_sensitivity"]["UA_DSG_vs_Static"]["cluster_unit"] == "speaker"
+
+
 if __name__ == "__main__":
     import tempfile
     test_confident_blank_exclusion_and_empty_mask_safety()
@@ -379,5 +531,6 @@ if __name__ == "__main__":
     test_speaker_cluster_bootstrap_and_best_group_protection()
     test_identical_t0_predictions_and_edacc_cleaning()
     test_wer_and_disparity_metrics()
-    test_wer_and_disparity_metrics()
+    test_conversation_cluster_bootstrap_and_dyad_correlation()
+    test_dsg_conversation_primary_speaker_sensitivity_and_multiseed()
     print("ALL TECHNICAL VALIDITY TESTS PASSED!")

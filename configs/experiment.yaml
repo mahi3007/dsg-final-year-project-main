@@ -112,6 +112,7 @@ ua_suta:
   min_lr: 1.0e-5
 
 dsg:
+  cluster_unit: "conversation"  # Primary conversation-clustered bootstrap (retains speaker-cluster sensitivity)
   alpha: 0.05
   seed: 42
   margin_vs_static: 0.015

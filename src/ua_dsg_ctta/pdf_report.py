@@ -107,41 +107,86 @@ def generate_run_results_pdf(
 
     # 2. Per-Stratum Breakdown on Held-Out Test
     story.append(Paragraph("2. Per-Accent Stratum WER on Unseen Held-Out Test", h1_style))
+    story.append(Paragraph(
+        "Note: The four EDACC strata are broad analytical groupings aggregating distinct linguist-annotated accents rather than single homogeneous accents.",
+        note_style,
+    ))
     strata = sorted(arms["static"]["test_metrics"]["stratum_wers"].keys())
-    st_rows = [["Stratum (Spk / Clips)", "Static", "Ungated SUTA", "UA-SUTA", "UA-DSG-CTTA"]]
+    st_rows = [["Accent Stratum (Spk / Clips)", "Static", "Ungated SUTA", "UA-SUTA", "UA-DSG-CTTA"]]
     sp_counts = arms["static"]["test_metrics"]["stratum_speaker_counts"]
     cl_counts = arms["static"]["test_metrics"]["stratum_clip_counts"]
+    conv_counts = arms["static"]["test_metrics"].get("stratum_conversation_counts", {})
     for g in strata:
+        unit_desc = f"{conv_counts[g]}d / {sp_counts[g]}s / {cl_counts[g]}c" if conv_counts else f"{sp_counts[g]}s / {cl_counts[g]}c"
         st_rows.append([
-            f"{g} ({sp_counts[g]}s / {cl_counts[g]}c)",
+            f"{g} ({unit_desc})",
             f"{arms['static']['test_metrics']['stratum_wers'][g]*100:.2f}%",
             f"{arms['ungated_suta']['final_test']['stratum_wers'][g]*100:.2f}%",
             f"{arms['ua_suta_nogate']['final_test']['stratum_wers'][g]*100:.2f}%",
             f"{arms['ua_dsg_ctta']['final_test']['stratum_wers'][g]*100:.2f}%",
         ])
-    t_st = Table(st_rows, colWidths=[2.2*inch, 1.0*inch, 1.05*inch, 1.05*inch, 1.15*inch])
+    t_st = Table(st_rows, colWidths=[2.3*inch, 0.98*inch, 1.02*inch, 1.02*inch, 1.13*inch])
     t_st.setStyle(_table_style())
     story.append(t_st)
     story.append(Spacer(1, 8))
 
-    # 3. Speaker-Clustered Paired Confidence Intervals
-    story.append(Paragraph("3. Speaker-Clustered Paired 95% CIs on Unseen Held-Out Test", h1_style))
-    ci_rows = [["Contrast", "Delta WER (95% CI)", "p (worse)", "Delta Disparity (95% CI)", "Delta Worst Grp (95% CI)"]]
-    for cname, cdata in sr["heldout_test_contrasts"].items():
-        w = cdata["overall_wer_diff"]
-        d = cdata["disparity_diff"]
-        wg = cdata["worst_group_diff"]
-        ci_rows.append([
-            cname,
-            f"[{w['ci_low']*100:+.2f}, {w['ci_high']*100:+.2f}]%",
-            f"{w['p_one_sided_worse']:.3f}",
-            f"[{d['ci_low']*100:+.2f}, {d['ci_high']*100:+.2f}]%",
-            f"[{wg['ci_low']*100:+.2f}, {wg['ci_high']*100:+.2f}]%",
-        ])
-    t_ci = Table(ci_rows, colWidths=[1.75*inch, 1.4*inch, 0.7*inch, 1.35*inch, 1.35*inch])
-    t_ci.setStyle(_table_style())
-    story.append(t_ci)
-    story.append(Spacer(1, 8))
+    def _add_contrast_table(title: str, contrast_map: dict[str, Any]) -> None:
+        story.append(Paragraph(title, h1_style))
+        ci_rows = [["Contrast", "dWER (95% CI)", "p (worse)", "dDisp (95% CI)", "dWorst (95% CI)", "dBest (95% CI)"]]
+        for cname, cdata in contrast_map.items():
+            w = cdata["overall_wer_diff"]
+            d = cdata["disparity_diff"]
+            wg = cdata["worst_group_diff"]
+            bg = cdata["best_group_diff"]
+            ci_rows.append([
+                cname,
+                f"[{w['ci_low']*100:+.2f}, {w['ci_high']*100:+.2f}]%",
+                f"{w['p_one_sided_worse']:.3f}",
+                f"[{d['ci_low']*100:+.2f}, {d['ci_high']*100:+.2f}]%",
+                f"[{wg['ci_low']*100:+.2f}, {wg['ci_high']*100:+.2f}]%",
+                f"[{bg['ci_low']*100:+.2f}, {bg['ci_high']*100:+.2f}]%",
+            ])
+        t_ci = Table(ci_rows, colWidths=[1.48*inch, 1.12*inch, 0.56*inch, 1.12*inch, 1.08*inch, 1.08*inch])
+        t_ci.setStyle(_table_style())
+        story.append(t_ci)
+        story.append(Spacer(1, 8))
+
+    # 3. Conversation-Clustered Paired CIs (Primary) & Speaker Sensitivity (Secondary)
+    primary_unit = next(iter(sr["heldout_test_contrasts"].values())).get("cluster_unit", "conversation")
+    primary_title = (
+        "3. Conversation-Clustered Paired 95% CIs on Unseen Held-Out Test (Primary)"
+        if primary_unit == "conversation"
+        else "3. Paired Cluster-Bootstrap 95% CIs on Unseen Held-Out Test"
+    )
+    _add_contrast_table(primary_title, sr["heldout_test_contrasts"])
+    if sr.get("heldout_test_contrasts_speaker_sensitivity"):
+        _add_contrast_table(
+            "3b. Speaker-Clustered Paired 95% CIs (Secondary Sensitivity Analysis)",
+            sr["heldout_test_contrasts_speaker_sensitivity"],
+        )
+
+    if suite.get("multi_seed_aggregate") and suite["multi_seed_aggregate"].get("n_seeds", 1) > 1:
+        ms = suite["multi_seed_aggregate"]
+        story.append(Paragraph(f"3c. Multi-Seed Summary ({ms['n_seeds']} Stream Seeds: {ms['stream_seeds']})", h1_style))
+        ms_rows = [["Arm", "WER Mean +/- Std", "Min..Max WER", "Disp Mean +/- Std", "Worst Mean", "Best Mean"]]
+        for k, label in [("static", "Static"), ("ungated_suta", "Ungated SUTA"), ("ua_suta_nogate", "UA-SUTA (No Gate)"), ("ua_dsg_ctta", "UA-DSG-CTTA (Full)")]:
+            st = ms["arm_stats"][k]
+            ms_rows.append([
+                label,
+                f"{st['wer_mean']*100:.2f}% +/- {st['wer_std']*100:.2f}%",
+                f"{st['wer_min']*100:.2f}..{st['wer_max']*100:.2f}%",
+                f"{st['disparity_mean']*100:.2f}% +/- {st['disparity_std']*100:.2f}%",
+                f"{st['worst_group_mean']*100:.2f}%",
+                f"{st['best_group_mean']*100:.2f}%",
+            ])
+        t_ms = Table(ms_rows, colWidths=[1.35*inch, 1.25*inch, 1.15*inch, 1.2*inch, 0.75*inch, 0.75*inch])
+        t_ms.setStyle(_table_style())
+        story.append(t_ms)
+        story.append(Spacer(1, 6))
+        _add_contrast_table(
+            "3d. Multi-Seed Paired Conversation-Clustered 95% CIs (Seed-Averaged Held-Out Test)",
+            ms["paired_contrasts_conversation"],
+        )
 
     # 4. DSG Canary Window Log
     story.append(Paragraph("4. UA-DSG-CTTA Window-by-Window Canary Gate & Rollback History", h1_style))

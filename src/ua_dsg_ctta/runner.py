@@ -81,6 +81,8 @@ def _dsg_cfg_from_dict(d: dict[str, Any], n_bootstrap: int) -> DsgConfig:
         alpha=float(d.get("alpha", 0.05)),
         n_bootstrap=int(n_bootstrap),
         seed=int(d.get("seed", 42)),
+        cluster_unit=str(d.get("cluster_unit", "auto")),
+        include_speaker_sensitivity=bool(d.get("include_speaker_sensitivity", True)),
         margin_vs_static=float(d.get("margin_vs_static", 0.015)),
         margin_vs_live=float(d.get("margin_vs_live", 0.015)),
         margin_stratum_reg=float(d.get("margin_stratum_reg", 0.035)),
@@ -178,8 +180,14 @@ def evaluate_model_on_clips(
                 }
                 if "speaker_id" in row:
                     rec["speaker_id"] = str(row["speaker_id"])
-                if "conv_id" in row:
+                if "conv_id" in row and pd.notna(row["conv_id"]):
                     rec["conv_id"] = str(row["conv_id"])
+                if "conversation_id" in row and pd.notna(row["conversation_id"]):
+                    rec["conversation_id"] = str(row["conversation_id"])
+                if str(row.get("corpus_src", "")).lower() == "edacc" and not (
+                    rec.get("conv_id") or rec.get("conversation_id")
+                ):
+                    raise ValueError(f"EDACC evaluation record missing conv_id for clip_id={cid}")
                 if "accent" in row:
                     rec["accent"] = str(row["accent"])
                 if include_refs and "real_ref" in row and pd.notna(row["real_ref"]):
@@ -203,12 +211,15 @@ def summarize_eval_df(df: pd.DataFrame) -> dict[str, Any]:
     overall_wer = pooled_wer_from_counts(df["subs"], df["dels"], df["ins"], df["ref_words"])
     stratum_wers: dict[str, float] = {}
     stratum_speakers: dict[str, int] = {}
+    stratum_conversations: dict[str, int] = {}
     stratum_clips: dict[str, int] = {}
+    conv_col = "conv_id" if "conv_id" in df.columns else ("conversation_id" if "conversation_id" in df.columns else None)
     for g, gdf in df.groupby("stratum"):
         sg = str(g)
         stratum_wers[sg] = float(pooled_wer_from_counts(gdf["subs"], gdf["dels"], gdf["ins"], gdf["ref_words"]))
         stratum_clips[sg] = int(len(gdf))
         stratum_speakers[sg] = int(gdf["speaker_id"].nunique()) if "speaker_id" in gdf else 0
+        stratum_conversations[sg] = int(gdf[conv_col].nunique()) if conv_col is not None else 0
 
     disp, worst_g, best_g = compute_disparity(stratum_wers)
     return {
@@ -219,6 +230,7 @@ def summarize_eval_df(df: pd.DataFrame) -> dict[str, Any]:
         "best_stratum": best_g,
         "best_group_wer": float(stratum_wers[best_g]) if best_g else float("nan"),
         "stratum_wers": {k: float(v) for k, v in sorted(stratum_wers.items())},
+        "stratum_conversation_counts": stratum_conversations,
         "stratum_speaker_counts": stratum_speakers,
         "stratum_clip_counts": stratum_clips,
         "mean_entropy": float(df["mean_entropy"].mean()),
@@ -635,6 +647,94 @@ def run_adaptive_arm(
     return summary, stream_all, final_test_df
 
 
+def compute_multi_seed_aggregate(
+    seed_results: list[dict[str, Any]],
+    seed_test_frames: list[dict[str, pd.DataFrame]],
+    n_bootstrap: int,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Compute cross-seed descriptive summaries and paired conversation-clustered inference on the shared held-out test set."""
+    if not seed_results or len(seed_results) != len(seed_test_frames):
+        raise ValueError("seed_results and seed_test_frames must be aligned and non-empty")
+
+    arm_keys = ["static", "ungated_suta", "ua_suta_nogate", "ua_dsg_ctta"]
+    per_seed_summary: list[dict[str, Any]] = []
+    for sr in seed_results:
+        row: dict[str, Any] = {"stream_seed": int(sr["stream_seed"]), "arms": {}}
+        for k in arm_keys:
+            tm = sr["arms"][k]["test_metrics"] if k == "static" else sr["arms"][k]["final_test"]
+            if k == "static":
+                acc = None
+                drift = 0.0
+            else:
+                tot_w = sr["arms"][k].get("total_windows", len(sr["arms"][k].get("windows", [])))
+                acc = f"{sr['arms'][k]['accepted_windows']}/{tot_w}"
+                drift = float(sr["arms"][k]["windows"][-1]["param_drift_l2"])
+            row["arms"][k] = {
+                "overall_wer": float(tm["overall_wer"]),
+                "worst_group_wer": float(tm["worst_group_wer"]),
+                "best_group_wer": float(tm["best_group_wer"]),
+                "disparity": float(tm["disparity"]),
+                "accepted_windows": acc,
+                "param_drift_l2": drift,
+            }
+        per_seed_summary.append(row)
+
+    arm_stats: dict[str, dict[str, float]] = {}
+    for k in arm_keys:
+        wers = [r["arms"][k]["overall_wer"] for r in per_seed_summary]
+        disps = [r["arms"][k]["disparity"] for r in per_seed_summary]
+        worsts = [r["arms"][k]["worst_group_wer"] for r in per_seed_summary]
+        bests = [r["arms"][k]["best_group_wer"] for r in per_seed_summary]
+        arm_stats[k] = {
+            "wer_mean": float(np.mean(wers)),
+            "wer_std": float(np.std(wers, ddof=1)) if len(wers) > 1 else 0.0,
+            "wer_min": float(np.min(wers)),
+            "wer_max": float(np.max(wers)),
+            "disparity_mean": float(np.mean(disps)),
+            "disparity_std": float(np.std(disps, ddof=1)) if len(disps) > 1 else 0.0,
+            "worst_group_mean": float(np.mean(worsts)),
+            "best_group_mean": float(np.mean(bests)),
+        }
+
+    # Seed-averaged clip errors on the exact same held-out test set (never inflates conversation N)
+    ref_template = seed_test_frames[0]["static"].sort_values("clip_id").reset_index(drop=True)
+    avg_frames: dict[str, pd.DataFrame] = {}
+    for k in arm_keys:
+        aligned = [stf[k].sort_values("clip_id").reset_index(drop=True) for stf in seed_test_frames]
+        for adf in aligned:
+            if not (adf["clip_id"].astype(str).values == ref_template["clip_id"].astype(str).values).all():
+                raise AssertionError(f"Cross-seed held-out test clip mismatch in arm={k}")
+        err_stack = np.stack(
+            [(adf["subs"].to_numpy(dtype=np.float64) + adf["dels"].to_numpy(dtype=np.float64) + adf["ins"].to_numpy(dtype=np.float64)) for adf in aligned],
+            axis=0,
+        )
+        mean_errs = err_stack.mean(axis=0)
+        agg_df = ref_template.copy()
+        agg_df["subs"] = mean_errs
+        agg_df["dels"] = 0.0
+        agg_df["ins"] = 0.0
+        avg_frames[k] = agg_df
+
+    def _contrast_pack(unit: str) -> dict[str, Any]:
+        return {
+            "UA_DSG_vs_Static": summarize_paired_contrast(avg_frames["ua_dsg_ctta"], avg_frames["static"], n_bootstrap=n_bootstrap, seed=seed, cluster_unit=unit),
+            "UA_DSG_vs_UngatedSUTA": summarize_paired_contrast(avg_frames["ua_dsg_ctta"], avg_frames["ungated_suta"], n_bootstrap=n_bootstrap, seed=seed, cluster_unit=unit),
+            "UA_DSG_vs_UA_SUTA_NoGate": summarize_paired_contrast(avg_frames["ua_dsg_ctta"], avg_frames["ua_suta_nogate"], n_bootstrap=n_bootstrap, seed=seed, cluster_unit=unit),
+            "UA_SUTA_vs_Static": summarize_paired_contrast(avg_frames["ua_suta_nogate"], avg_frames["static"], n_bootstrap=n_bootstrap, seed=seed, cluster_unit=unit),
+            "UngatedSUTA_vs_Static": summarize_paired_contrast(avg_frames["ungated_suta"], avg_frames["static"], n_bootstrap=n_bootstrap, seed=seed, cluster_unit=unit),
+        }
+
+    return {
+        "n_seeds": len(seed_results),
+        "stream_seeds": [int(sr["stream_seed"]) for sr in seed_results],
+        "per_seed_summary": per_seed_summary,
+        "arm_stats": arm_stats,
+        "paired_contrasts_conversation": _contrast_pack("conversation"),
+        "paired_contrasts_speaker_sensitivity": _contrast_pack("speaker"),
+    }
+
+
 def verify_t0_pre_adaptation_equivalence(
     static_stream_df: pd.DataFrame,
     arm_streams: dict[str, pd.DataFrame],
@@ -691,6 +791,7 @@ def run_profile_suite(
     waveform_mem_cache: dict[str, np.ndarray] | None = {} if get_default_device() == "cuda" else None
 
     seed_results: list[dict[str, Any]] = []
+    seed_test_frames: list[dict[str, pd.DataFrame]] = []
     for seed in stream_seeds:
         seed_dir = run_dir / f"seed_{seed}"
         seed_dir.mkdir(parents=True, exist_ok=True)
@@ -728,13 +829,21 @@ def run_profile_suite(
             },
         )
 
-        # Speaker-clustered paired CIs strictly on Unseen Held-Out Test Set
-        contrasts = {
-            "UA_DSG_vs_Static": summarize_paired_contrast(uadsg_test_df, static_test_df, n_bootstrap=n_bootstrap, seed=42),
-            "UA_DSG_vs_UngatedSUTA": summarize_paired_contrast(uadsg_test_df, ungated_test_df, n_bootstrap=n_bootstrap, seed=42),
-            "UA_DSG_vs_UA_SUTA_NoGate": summarize_paired_contrast(uadsg_test_df, uasuta_test_df, n_bootstrap=n_bootstrap, seed=42),
-            "UA_SUTA_vs_Static": summarize_paired_contrast(uasuta_test_df, static_test_df, n_bootstrap=n_bootstrap, seed=42),
-            "UngatedSUTA_vs_Static": summarize_paired_contrast(ungated_test_df, static_test_df, n_bootstrap=n_bootstrap, seed=42),
+        # Primary: conversation-clustered paired CIs strictly on Unseen Held-Out Test Set
+        contrasts_conv = {
+            "UA_DSG_vs_Static": summarize_paired_contrast(uadsg_test_df, static_test_df, n_bootstrap=n_bootstrap, seed=42, cluster_unit="conversation"),
+            "UA_DSG_vs_UngatedSUTA": summarize_paired_contrast(uadsg_test_df, ungated_test_df, n_bootstrap=n_bootstrap, seed=42, cluster_unit="conversation"),
+            "UA_DSG_vs_UA_SUTA_NoGate": summarize_paired_contrast(uadsg_test_df, uasuta_test_df, n_bootstrap=n_bootstrap, seed=42, cluster_unit="conversation"),
+            "UA_SUTA_vs_Static": summarize_paired_contrast(uasuta_test_df, static_test_df, n_bootstrap=n_bootstrap, seed=42, cluster_unit="conversation"),
+            "UngatedSUTA_vs_Static": summarize_paired_contrast(ungated_test_df, static_test_df, n_bootstrap=n_bootstrap, seed=42, cluster_unit="conversation"),
+        }
+        # Secondary sensitivity analysis: speaker-clustered paired CIs
+        contrasts_spk = {
+            "UA_DSG_vs_Static": summarize_paired_contrast(uadsg_test_df, static_test_df, n_bootstrap=n_bootstrap, seed=42, cluster_unit="speaker"),
+            "UA_DSG_vs_UngatedSUTA": summarize_paired_contrast(uadsg_test_df, ungated_test_df, n_bootstrap=n_bootstrap, seed=42, cluster_unit="speaker"),
+            "UA_DSG_vs_UA_SUTA_NoGate": summarize_paired_contrast(uadsg_test_df, uasuta_test_df, n_bootstrap=n_bootstrap, seed=42, cluster_unit="speaker"),
+            "UA_SUTA_vs_Static": summarize_paired_contrast(uasuta_test_df, static_test_df, n_bootstrap=n_bootstrap, seed=42, cluster_unit="speaker"),
+            "UngatedSUTA_vs_Static": summarize_paired_contrast(ungated_test_df, static_test_df, n_bootstrap=n_bootstrap, seed=42, cluster_unit="speaker"),
         }
 
         seed_payload = {
@@ -748,11 +857,20 @@ def run_profile_suite(
                 "ua_suta_nogate": uasuta_sum,
                 "ua_dsg_ctta": uadsg_sum,
             },
-            "heldout_test_contrasts": contrasts,
+            "heldout_test_contrasts": contrasts_conv,
+            "heldout_test_contrasts_speaker_sensitivity": contrasts_spk,
         }
         with open(seed_dir / "seed_results.json", "w", encoding="utf-8") as f:
             json.dump(seed_payload, f, indent=2)
         seed_results.append(seed_payload)
+        seed_test_frames.append({
+            "static": static_test_df,
+            "ungated_suta": ungated_test_df,
+            "ua_suta_nogate": uasuta_test_df,
+            "ua_dsg_ctta": uadsg_test_df,
+        })
+
+    multi_seed_agg = compute_multi_seed_aggregate(seed_results, seed_test_frames, n_bootstrap=n_bootstrap, seed=42)
 
     # Separate Acoustic Stress Experiment (L2-ARCTIC + corrupted shifts)
     stress_results: dict[str, Any] | None = None
@@ -789,9 +907,14 @@ def run_profile_suite(
                     "ua_dsg_ctta": st_uadsg,
                 },
                 "contrasts_vs_static": {
-                    "ungated_suta": summarize_paired_contrast(st_ungated_test, s_test, n_bootstrap=n_bootstrap, seed=42),
-                    "ua_suta_nogate": summarize_paired_contrast(st_uasuta_test, s_test, n_bootstrap=n_bootstrap, seed=42),
-                    "ua_dsg_ctta": summarize_paired_contrast(st_uadsg_test, s_test, n_bootstrap=n_bootstrap, seed=42),
+                    "ungated_suta": summarize_paired_contrast(st_ungated_test, s_test, n_bootstrap=n_bootstrap, seed=42, cluster_unit="conversation"),
+                    "ua_suta_nogate": summarize_paired_contrast(st_uasuta_test, s_test, n_bootstrap=n_bootstrap, seed=42, cluster_unit="conversation"),
+                    "ua_dsg_ctta": summarize_paired_contrast(st_uadsg_test, s_test, n_bootstrap=n_bootstrap, seed=42, cluster_unit="conversation"),
+                },
+                "contrasts_vs_static_speaker_sensitivity": {
+                    "ungated_suta": summarize_paired_contrast(st_ungated_test, s_test, n_bootstrap=n_bootstrap, seed=42, cluster_unit="speaker"),
+                    "ua_suta_nogate": summarize_paired_contrast(st_uasuta_test, s_test, n_bootstrap=n_bootstrap, seed=42, cluster_unit="speaker"),
+                    "ua_dsg_ctta": summarize_paired_contrast(st_uadsg_test, s_test, n_bootstrap=n_bootstrap, seed=42, cluster_unit="speaker"),
                 },
             }
 
@@ -822,6 +945,7 @@ def run_profile_suite(
         "run_id": run_id,
         "edacc_inventory": edacc_inv,
         "seed_results": seed_results,
+        "multi_seed_aggregate": multi_seed_agg,
         "acoustic_stress": stress_results,
         "supplementary_westbrook_by_corpus": supp_westbrook,
         "supplementary_english_dialects": supp_dialects,

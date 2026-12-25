@@ -317,7 +317,7 @@ def clean_edacc_reference(text: Any) -> str:
 
 
 def map_edacc_accent_stratum(accent: str, cfg: dict[str, Any]) -> str | None:
-    """Map linguist-standardized EDACC `accent` field (never `l1`) to analysis strata."""
+    """Map linguist-standardized EDACC `accent` field (never `l1`) to broad accent strata."""
     ed_cfg = cfg["data"]["edacc"]
     excluded = set(ed_cfg.get("exclude_accents", []))
     if accent in excluded or not isinstance(accent, str) or not accent.strip():
@@ -982,6 +982,10 @@ def verify_partition_disjointness(
         "stream_has_ref_column": int(any(c in stream_df.columns for c in ("real_ref", "ref", "text", "silver_ref"))),
         "sentinel_empty_refs": int((sentinel_df["real_ref"].fillna("").str.strip() == "").sum()),
         "test_empty_refs": int((test_df["real_ref"].fillna("").str.strip() == "").sum()),
+        "sentinel_missing_conv_id": int((sentinel_df["conv_id"].isna() | (sentinel_df["conv_id"].astype(str).str.strip() == "")).sum()),
+        "test_missing_conv_id": int((test_df["conv_id"].isna() | (test_df["conv_id"].astype(str).str.strip() == "")).sum()),
+        "sentinel_missing_speaker_id": int((sentinel_df["speaker_id"].isna() | (sentinel_df["speaker_id"].astype(str).str.strip() == "")).sum()),
+        "test_missing_speaker_id": int((test_df["speaker_id"].isna() | (test_df["speaker_id"].astype(str).str.strip() == "")).sum()),
     }
     bad = {k: v for k, v in checks.items() if v != 0}
     if bad:

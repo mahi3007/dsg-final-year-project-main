@@ -1,4 +1,4 @@
-"""Speaker-clustered Disparity Safety Gate (DSG) for UA-DSG-CTTA."""
+"""Conversation-clustered Disparity Safety Gate (DSG) with speaker-cluster sensitivity analysis."""
 
 from __future__ import annotations
 
@@ -8,7 +8,12 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .metrics import paired_speaker_cluster_bootstrap, pooled_wer_from_counts
+from .metrics import (
+    paired_conversation_cluster_bootstrap,
+    paired_speaker_cluster_bootstrap,
+    pooled_wer_from_counts,
+    resolve_conv_col,
+)
 
 
 @dataclass
@@ -16,6 +21,8 @@ class DsgConfig:
     alpha: float = 0.05
     n_bootstrap: int = 2000
     seed: int = 42
+    cluster_unit: str = "auto"  # "auto" -> conversation when conv_id/conversation_id is present; "conversation" strict
+    include_speaker_sensitivity: bool = True
     margin_vs_static: float = 0.015
     margin_vs_live: float = 0.015
     margin_stratum_reg: float = 0.035
@@ -43,6 +50,37 @@ def _stratum_wers_from_df(df: pd.DataFrame, strata: list[str]) -> dict[str, floa
     return out
 
 
+def _compute_boot_ucbs(
+    boot: dict[str, Any],
+    strata: list[str],
+    pct: float,
+) -> dict[str, Any]:
+    """Compute Bonferroni-adjusted bootstrap UCBs for all DSG hypotheses from aligned replicates."""
+    diff_a = boot["boot_overall"]["cand"] - boot["boot_overall"]["static"]
+    diff_b = boot["boot_overall"]["cand"] - boot["boot_overall"]["live"]
+    diff_d = boot["boot_disparity"]["cand"] - boot["boot_disparity"]["live"]
+    diff_worst_live = boot["boot_worst"]["cand"] - boot["boot_worst"]["live"]
+    diff_best_live = boot["boot_best"]["cand"] - boot["boot_best"]["live"]
+
+    ucb_c_live: dict[str, float] = {}
+    ucb_c_static: dict[str, float] = {}
+    for i, g in enumerate(strata):
+        d_cl = boot["boot_strata"]["cand"][:, i] - boot["boot_strata"]["live"][:, i]
+        d_cs = boot["boot_strata"]["cand"][:, i] - boot["boot_strata"]["static"][:, i]
+        ucb_c_live[g] = float(np.nanpercentile(d_cl, pct))
+        ucb_c_static[g] = float(np.nanpercentile(d_cs, pct))
+
+    return {
+        "ucb_a": float(np.nanpercentile(diff_a, pct)),
+        "ucb_b": float(np.nanpercentile(diff_b, pct)),
+        "ucb_d": float(np.nanpercentile(diff_d, pct)),
+        "ucb_worst_live": float(np.nanpercentile(diff_worst_live, pct)),
+        "ucb_best_live": float(np.nanpercentile(diff_best_live, pct)),
+        "ucb_c_live": ucb_c_live,
+        "ucb_c_static": ucb_c_static,
+    }
+
+
 def evaluate_dsg_gate(
     static_df: pd.DataFrame,
     live_df: pd.DataFrame,
@@ -50,10 +88,11 @@ def evaluate_dsg_gate(
     cfg: DsgConfig | None = None,
     strata: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Run paired speaker-cluster stratified bootstrap DSG evaluation on Canary Sentinel.
+    """Run paired conversation-cluster (primary) & speaker-cluster (sensitivity) DSG evaluation.
 
     All three DataFrames must contain ``clip_id``, ``speaker_id``, ``stratum``,
-    ``subs``, ``dels``, ``ins``, and ``ref_words`` with identical aligned rows.
+    ``subs``, ``dels``, ``ins``, and ``ref_words`` with identical aligned rows, and
+    ``conv_id``/``conversation_id`` for EDACC conversation-level resampling.
     """
     if cfg is None:
         cfg = DsgConfig()
@@ -64,12 +103,25 @@ def evaluate_dsg_gate(
     l_df = live_df.sort_values("clip_id").reset_index(drop=True)
     c_df = cand_df.sort_values("clip_id").reset_index(drop=True)
 
-    boot = paired_speaker_cluster_bootstrap(
-        {"static": s_df, "live": l_df, "cand": c_df},
-        strata=strata,
-        n_bootstrap=cfg.n_bootstrap,
-        seed=cfg.seed,
-    )
+    has_conv = all(resolve_conv_col(df) is not None for df in (s_df, l_df, c_df))
+    if cfg.cluster_unit == "conversation":
+        use_conv = True
+    elif cfg.cluster_unit == "speaker":
+        use_conv = False
+    elif cfg.cluster_unit == "auto":
+        use_conv = has_conv
+    else:
+        raise ValueError(f"Unsupported DsgConfig.cluster_unit={cfg.cluster_unit!r}")
+
+    arm_map = {"static": s_df, "live": l_df, "cand": c_df}
+    if use_conv:
+        boot = paired_conversation_cluster_bootstrap(
+            arm_map, strata=strata, n_bootstrap=cfg.n_bootstrap, seed=cfg.seed
+        )
+    else:
+        boot = paired_speaker_cluster_bootstrap(
+            arm_map, strata=strata, n_bootstrap=cfg.n_bootstrap, seed=cfg.seed
+        )
 
     n_strata = len(strata)
     pct = cfg.ucb_percentile(n_strata)
@@ -97,28 +149,16 @@ def evaluate_dsg_gate(
     d_live = float(worst_live - best_live)
     d_cand = float(worst_cand - best_cand)
 
-    # Bootstrap UCBs from paired speaker-cluster replicates
-    diff_a = boot["boot_overall"]["cand"] - boot["boot_overall"]["static"]
-    diff_b = boot["boot_overall"]["cand"] - boot["boot_overall"]["live"]
-    diff_d = boot["boot_disparity"]["cand"] - boot["boot_disparity"]["live"]
+    # Bootstrap UCBs from primary paired cluster replicates
+    ucbs = _compute_boot_ucbs(boot, strata, pct)
+    ucb_a = ucbs["ucb_a"]
+    ucb_b = ucbs["ucb_b"]
+    ucb_d = ucbs["ucb_d"]
+    ucb_c_live = ucbs["ucb_c_live"]
+    ucb_c_static = ucbs["ucb_c_static"]
 
-    ucb_a = float(np.nanpercentile(diff_a, pct))
-    ucb_b = float(np.nanpercentile(diff_b, pct))
-    ucb_d = float(np.nanpercentile(diff_d, pct))
-
-    ucb_c_live: dict[str, float] = {}
-    ucb_c_static: dict[str, float] = {}
-    point_c_live: dict[str, float] = {}
-    point_c_static: dict[str, float] = {}
-
-    for i, g in enumerate(strata):
-        point_c_live[g] = float(c_g[g] - l_g[g])
-        point_c_static[g] = float(c_g[g] - s_g[g])
-        d_cl = boot["boot_strata"]["cand"][:, i] - boot["boot_strata"]["live"][:, i]
-        d_cs = boot["boot_strata"]["cand"][:, i] - boot["boot_strata"]["static"][:, i]
-        ucb_c_live[g] = float(np.nanpercentile(d_cl, pct))
-        ucb_c_static[g] = float(np.nanpercentile(d_cs, pct))
-
+    point_c_live = {g: float(c_g[g] - l_g[g]) for g in strata}
+    point_c_static = {g: float(c_g[g] - s_g[g]) for g in strata}
     point_a = float(wer_cand - wer_static)
     point_b = float(wer_cand - wer_live)
     point_d = float(d_cand - d_live)
@@ -161,8 +201,46 @@ def evaluate_dsg_gate(
 
     accepted = len(rejection_reasons) == 0
 
+    # Secondary speaker-cluster sensitivity analysis when primary is conversation-clustered
+    speaker_sensitivity: dict[str, Any] | None = None
+    if use_conv and cfg.include_speaker_sensitivity and all("speaker_id" in df.columns for df in (s_df, l_df, c_df)):
+        spk_boot = paired_speaker_cluster_bootstrap(
+            arm_map, strata=strata, n_bootstrap=cfg.n_bootstrap, seed=cfg.seed
+        )
+        spk_ucbs = _compute_boot_ucbs(spk_boot, strata, pct)
+        spk_pass_c_live = all(
+            (point_c_live[g] <= cfg.margin_stratum_point) and (spk_ucbs["ucb_c_live"][g] <= cfg.margin_stratum_reg)
+            for g in strata
+        )
+        spk_pass_c_static = all(
+            (point_c_static[g] <= cfg.margin_stratum_point) and (spk_ucbs["ucb_c_static"][g] <= cfg.margin_stratum_reg)
+            for g in strata
+        )
+        spk_accepted = (
+            (point_a <= 0.0 and spk_ucbs["ucb_a"] <= cfg.margin_vs_static)
+            and (point_b <= 0.0 and spk_ucbs["ucb_b"] <= cfg.margin_vs_live)
+            and spk_pass_c_live
+            and spk_pass_c_static
+            and pass_worst
+            and pass_best
+            and (point_d <= 0.0 and spk_ucbs["ucb_d"] <= cfg.margin_disparity)
+        )
+        speaker_sensitivity = {
+            "cluster_unit": "speaker",
+            "stratum_speaker_counts": spk_boot["speaker_counts"],
+            "ucb_diff_vs_static": spk_ucbs["ucb_a"],
+            "ucb_diff_vs_live": spk_ucbs["ucb_b"],
+            "ucb_diff_disparity": spk_ucbs["ucb_d"],
+            "ucb_diff_worst_live": spk_ucbs["ucb_worst_live"],
+            "ucb_diff_best_live": spk_ucbs["ucb_best_live"],
+            "stratum_ucb_diff_vs_live": spk_ucbs["ucb_c_live"],
+            "stratum_ucb_diff_vs_static": spk_ucbs["ucb_c_static"],
+            "would_accept_speaker_cluster": bool(spk_accepted),
+        }
+
     return {
         "accepted": bool(accepted),
+        "cluster_unit": boot["cluster_unit"],
         "rejection_reasons": rejection_reasons,
         "wer_static": wer_static,
         "wer_live": wer_live,
@@ -182,7 +260,16 @@ def evaluate_dsg_gate(
         "point_diff_vs_live": point_b,
         "ucb_diff_vs_live": ucb_b,
         "pass_event_b": bool(pass_b),
+        "point_diff_worst_live": point_worst_live,
+        "point_diff_worst_static": point_worst_static,
+        "ucb_diff_worst_live": ucbs["ucb_worst_live"],
+        "point_diff_best_live": point_best_live,
+        "point_diff_best_static": point_best_static,
+        "ucb_diff_best_live": ucbs["ucb_best_live"],
         "stratum_names": strata,
+        "total_conversations": boot.get("total_conversations", 0),
+        "stratum_conversation_counts": boot.get("conversation_counts", {}),
+        "stratum_conversation_block_counts": boot.get("conversation_block_counts", {}),
         "stratum_speaker_counts": boot["speaker_counts"],
         "stratum_clip_counts": boot["clip_counts"],
         "stratum_wer_static": s_g,
@@ -204,4 +291,5 @@ def evaluate_dsg_gate(
         "ucb_percentile": pct,
         "adjusted_alpha": adj_alpha,
         "n_bootstrap": int(cfg.n_bootstrap),
+        "speaker_sensitivity": speaker_sensitivity,
     }

@@ -156,9 +156,9 @@ print("UA-SUTA (No Gate) Final Held-Out Test:", json.dumps(uasuta_sum["final_tes
 def build_nb3() -> None:
     cells = [
         _md("""
-# 03 — Full UA-DSG-CTTA (Speaker-Clustered DSG + Transactional Rollback)
+# 03 — Full UA-DSG-CTTA (Conversation-Clustered DSG + Transactional Rollback)
 Evaluates **UA-DSG-CTTA** using:
-- Paired **speaker-cluster** stratified bootstrap on Canary Sentinel ($M = 2 + 2K + 1$ multiplicity-adjusted UCB)
+- Paired **conversation-cluster** stratified bootstrap on Canary Sentinel ($M = 2 + 2K + 1$ multiplicity-adjusted UCB, keeping both dyadic speakers and their utterances together) + secondary **speaker-cluster** sensitivity tracking
 - Independent protection for overall WER, worst-group WER, best-group WER, per-stratum WER (vs. Static & Live), and disparity
 - Exact rollback of LayerNorm weights + AdamW optimizer state and rollback-triggered LR backoff
 """),
@@ -198,7 +198,7 @@ def build_nb4() -> None:
     cells = [
         _md("""
 # 04 — Full 4-Arm Benchmark, Acoustic Stress Experiment & PDF Report
-Runs (or loads cached) full suite for `PROFILE` (`full_gpu` on Colab/Kaggle GPU, `cpu_pilot` on CPU), computes speaker-clustered 95% CIs on the Unseen Held-Out Test Set, plots comparisons, and compiles the PDF report under `results/<run_id>/`.
+Runs (or loads cached) full suite for `PROFILE` (`full_gpu` on Colab/Kaggle GPU, `cpu_pilot` on CPU), computes primary **conversation-clustered** 95% CIs (+ secondary **speaker-clustered** sensitivity CIs) across EDACC accent strata on the Unseen Held-Out Test Set, plots comparisons, and compiles the PDF report under `results/<run_id>/`.
 """),
         _code(COLAB_KAGGLE_SETUP),
         _code("""
@@ -213,7 +213,9 @@ suite = run_profile_suite(profile_name=PROFILE, use_cache=True)
 plot_suite_figures(suite, run_dir)
 pdf_path = generate_run_results_pdf(run_dir)
 print("Saved PDF report:", pdf_path)
-print("Held-Out Contrasts:", json.dumps(suite["seed_results"][0]["heldout_test_contrasts"], indent=2))
+print("Held-Out Contrasts (Primary Conversation-Clustered):", json.dumps(suite["seed_results"][0]["heldout_test_contrasts"], indent=2))
+if suite.get("multi_seed_aggregate"):
+    print("Multi-Seed Paired Aggregate:", json.dumps(suite["multi_seed_aggregate"]["paired_contrasts_conversation"], indent=2))
 """),
     ]
     _save_nb(cells, ROOT / "04_comparison_and_pdf_report.ipynb")
