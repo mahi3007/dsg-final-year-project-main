@@ -408,7 +408,8 @@ def _unstratified_rejection_conv_bootstrap(
     max_proposed = int(n_bootstrap) * max_attempts_factor
 
     while collected < int(n_bootstrap) and total_proposed < max_proposed:
-        batch_b = min(max(2000, (int(n_bootstrap) - collected) * 2), 50_000)
+        rem_budget = max_proposed - total_proposed
+        batch_b = min(rem_budget, max(2000, (int(n_bootstrap) - collected) * 2), 50_000)
         draws = rng.integers(0, n_conv, size=(batch_b, n_conv))
         total_proposed += batch_b
         stratum_refs = ref_baseline[draws].sum(axis=1)  # (batch_b, n_strata)
@@ -422,20 +423,16 @@ def _unstratified_rejection_conv_bootstrap(
             valid_draws.append(kept[:need])
             collected += need
 
+    if collected < int(n_bootstrap):
+        raise RuntimeError(
+            f"_unstratified_rejection_conv_bootstrap underfilled: collected only {collected}/{int(n_bootstrap)} "
+            f"valid draws after {total_proposed} proposals (max_attempts_factor={max_attempts_factor}, "
+            f"invalid_missing_stratum_draws={invalid_missing_stratum_draws}, "
+            f"extra_valid_draws_discarded={extra_valid_draws_discarded})."
+        )
+
     invalid_rej_rate = float(invalid_missing_stratum_draws / max(1, total_proposed))
     unused_valid_frac = float(extra_valid_draws_discarded / max(1, total_proposed))
-    if collected == 0:
-        return {
-            "valid_draws": 0,
-            "valid_draws_retained": 0,
-            "proposed_draws": int(total_proposed),
-            "total_proposed_draws": int(total_proposed),
-            "invalid_missing_stratum_draws": int(invalid_missing_stratum_draws),
-            "extra_valid_draws_discarded": int(extra_valid_draws_discarded),
-            "rejection_rate": invalid_rej_rate,
-            "invalid_rejection_rate": invalid_rej_rate,
-            "unused_valid_draw_fraction": unused_valid_frac,
-        }
 
     sampled = np.concatenate(valid_draws, axis=0)
     b_ov, _b_st, b_dp, _b_w, _b_b = _compute_boot_metrics_from_group_matrices(

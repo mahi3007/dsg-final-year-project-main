@@ -45,6 +45,7 @@ from ua_dsg_ctta.v2 import (
     classify_gate_usefulness,
     clean_v2_text,
     collect_reproducibility_manifest,
+    compute_model_weight_sha256,
     compute_ni_operating_characteristics,
     compute_official_suta_loss,
     compute_state_sha256,
@@ -54,6 +55,7 @@ from ua_dsg_ctta.v2 import (
     freeze_model_for_sealed_eval,
     load_official_apptek_word_mappings,
     load_v2_config,
+    load_v2_wav2vec2_asr,
     restore_atomic_state,
     run_v2_arm_trajectory,
     run_v2_suite,
@@ -63,8 +65,12 @@ from ua_dsg_ctta.v2 import (
     summarize_v2_paired_contrast,
     summarize_v2_primary_comparisons,
     summarize_westbrook_by_corpus,
+    validate_immutable_revision,
+    validate_v2_provenance_config,
 )
+from ua_dsg_ctta.v2.runner_v2 import _compact_trajectory_for_deferred_eval
 from ua_dsg_ctta.v2.state import capture_rng_state, restore_rng_state
+from ua_dsg_ctta.v2.stats import _unstratified_rejection_conv_bootstrap
 
 
 class _TinyV2CTC(torch.nn.Module):
@@ -155,6 +161,12 @@ def test_reconciled_9_arm_manifest_and_yaml_parity():
     assert set(manifest["tier2_target_reference_ids"]) == {"tier2_episodic_suta", "tier2_dsuta_full"}
     assert set(manifest["comparable_cross_corpus_arm_ids"]).isdisjoint(set(TIER2_REFERENCES.keys()))
 
+    assert cfg["model"]["revision"] == "22aad52d435eb6dbaf354bdad9b0da84ce7d6156"
+    assert cfg["data"]["edacc"]["revision"] == "d9ae7bd344f0562b766ec93ee5ce8f2f9568ce66"
+    assert cfg["data"]["external"]["apptek_revision"] == "8e1faa723f9b65fccc1ffb701323ec707ceb3b97"
+    assert cfg["data"]["external"]["westbrook_revision"] == "7b840c4249fdb79e196bef1f747bccde5eedb4fc"
+    assert cfg["data"]["external"]["dialects_revision"] == "ed3d69abb765fd304ccdcc646ec6ca3c49740d15"
+    assert cfg["profiles"]["full_gpu"]["stress_n_windows"] == 6
     assert cfg["data"]["edacc"]["stratum_map"]["Irish English"] == "UK_British_Isles"
     assert cfg["data"]["stream"]["require_exact_cv27"] is True
     assert cfg["data"]["stream"]["allow_hf_fallback"] is False
@@ -1042,6 +1054,18 @@ def test_stage3b_runner_dry_run_end_to_end_and_deferred_guard(tmp_path):
 
     suite = json.loads((tmp_path / "suite_summary_v2.json").read_text(encoding="utf-8"))
     assert suite["deferred_scoring_verified"] is True
+    assert suite["gate_horizons"] == {
+        "primary_n_windows": 8,
+        "primary_total_hypotheses_per_trajectory": 120,
+        "stress_n_windows": 6,
+        "stress_total_hypotheses_per_trajectory": 90,
+    }
+    lc = suite["retained_model_lifecycle"]
+    assert lc["primary_external_seed"] == 42
+    assert all(v == [] for v in lc["trajectories_retained_model_keys"].values())
+    assert lc["stress_retained_model_keys"] == []
+    assert lc["post_external_checkpoints_released"] is True
+    assert lc["deferred_eval_uses_compact_predictions_only"] is True
     assert suite["pooled_multi_seed"]["primary_non_inferiority_comparison"] == "UA_DSG_vs_Static"
     assert suite["external_benchmarks"]["apptek_summary"]["inference_only_sealed"] is True
     assert "tier2_episodic_suta" not in suite["external_benchmarks"]["apptek_summary"]["contrasts_vs_reference"]
@@ -1050,9 +1074,154 @@ def test_stage3b_runner_dry_run_end_to_end_and_deferred_guard(tmp_path):
 
     receipt = json.loads((tmp_path / "experiment_receipt.json").read_text(encoding="utf-8"))
     assert receipt["deferred_scoring_verified"] is True
+    assert len(receipt["model_provenance"]["weight_sha256"]) == 64
+    assert receipt["model_provenance"]["revision"] == "22aad52d435eb6dbaf354bdad9b0da84ce7d6156"
+    assert receipt["gate_horizons"] == suite["gate_horizons"]
+    assert len(receipt["pinned_revisions"]) == 5
     assert receipt["artifact_count"] >= 25
     for rel_p, expected_sha in receipt["artifact_sha256"].items():
         actual_sha = hashlib.sha256((tmp_path / rel_p).read_bytes()).hexdigest()
         assert actual_sha == expected_sha
+
+
+def test_provenance_fail_closed_and_revision_passing(monkeypatch):
+    for bad_rev in (None, "", "main", "latest", "HEAD", "1234abcd"):
+        with pytest.raises(ValueError):
+            validate_immutable_revision(bad_rev, label="test_repo")
+        with pytest.raises(ValueError):
+            load_v2_wav2vec2_asr("facebook/wav2vec2-base-960h", bad_rev)  # type: ignore[arg-type]
+
+    with pytest.raises(ValueError):
+        load_official_apptek_word_mappings(revision="main")
+
+    cfg = copy.deepcopy(load_v2_config())
+    revs = validate_v2_provenance_config(cfg)
+    assert len(revs) == 5
+    bad_cfg = copy.deepcopy(cfg)
+    bad_cfg["data"]["edacc"]["revision"] = "main"
+    with pytest.raises(ValueError):
+        validate_v2_provenance_config(bad_cfg)
+
+    seen_calls: list[tuple[str, str, str | None]] = []
+
+    class _FakeProcCls:
+        @staticmethod
+        def from_pretrained(model_id, **kwargs):
+            seen_calls.append(("processor", str(model_id), kwargs.get("revision")))
+            return _DummyV2Proc()
+
+    class _FakeModelCls:
+        @staticmethod
+        def from_pretrained(model_id, **kwargs):
+            seen_calls.append(("model", str(model_id), kwargs.get("revision")))
+            return _TinyV2CTC()
+
+    import ua_dsg_ctta.v2.provenance as prov_mod
+
+    monkeypatch.setattr(prov_mod, "Wav2Vec2Processor", _FakeProcCls)
+    monkeypatch.setattr(prov_mod, "Wav2Vec2ForCTC", _FakeModelCls)
+    target_rev = "22aad52d435eb6dbaf354bdad9b0da84ce7d6156"
+    m, p, info = load_v2_wav2vec2_asr("facebook/wav2vec2-base-960h", target_rev, device="cpu", local_files_only=True)
+    assert seen_calls == [
+        ("processor", "facebook/wav2vec2-base-960h", target_rev),
+        ("model", "facebook/wav2vec2-base-960h", target_rev),
+    ]
+    assert info["revision"] == target_rev
+    assert len(info["weight_sha256"]) == 64
+    assert len(compute_model_weight_sha256(m)) == 64 and p is not None
+
+
+def test_stress_6_window_vs_primary_8_window_gate_horizons():
+    cfg_primary = V2DsgConfig(n_windows=8, gate_mode="full_v2")
+    cfg_stress = V2DsgConfig(n_windows=6, gate_mode="full_v2")
+    assert cfg_primary.total_family_hypotheses(4) == 120
+    assert cfg_stress.total_family_hypotheses(4) == 90
+    assert cfg_primary.adjusted_alpha_per_look(4) == pytest.approx(0.05 / 120.0)
+    assert cfg_stress.adjusted_alpha_per_look(4) == pytest.approx(0.05 / 90.0)
+
+    df = _make_edacc_fixture_df("canary_sentinel", "hor", ["A", "B", "C", "D"], n_convs_per_stratum=2)
+    df["subs"] = 1
+    df["dels"] = 0
+    df["ins"] = 0
+    df["ref_words"] = 20
+    res_p = evaluate_v2_dsg_gate(df, df, df, cfg=V2DsgConfig(n_windows=8, n_bootstrap=500, gate_mode="full_v2"))
+    res_s = evaluate_v2_dsg_gate(df, df, df, cfg=V2DsgConfig(n_windows=6, n_bootstrap=500, gate_mode="full_v2"))
+    assert res_p["n_windows"] == 8 and res_p["total_family_hypotheses"] == 120
+    assert res_s["n_windows"] == 6 and res_s["total_family_hypotheses"] == 90
+    assert res_p["ucb_percentile"] > res_s["ucb_percentile"]
+
+
+def test_bootstrap_underfill_fail_closed_and_accounting_cases():
+    # (1) Normal success + (2) conservation accounting (invalid vs extra unused valid draws)
+    rows_b, rows_a = [], []
+    cid = 0
+    for g, n_c in (("A", 1), ("B", 6)):
+        for k in range(n_c):
+            cid += 1
+            rows_b.append({"clip_id": f"u_{cid}", "conv_id": f"ucv_{cid}", "speaker_id": f"sp_{cid}", "stratum": g, "subs": 2, "dels": 0, "ins": 0, "ref_words": 20})
+            rows_a.append({"clip_id": f"u_{cid}", "conv_id": f"ucv_{cid}", "speaker_id": f"sp_{cid}", "stratum": g, "subs": 2 + (1 if (g == "B" and k == 0) else 0), "dels": 0, "ins": 0, "ref_words": 20})
+    df_b, df_a = pd.DataFrame(rows_b), pd.DataFrame(rows_a)
+    ok = _unstratified_rejection_conv_bootstrap(df_a, df_b, "cand", "ref", ["A", "B"], n_bootstrap=500, seed=42, max_attempts_factor=20)
+    assert ok["valid_draws_retained"] == 500
+    assert ok["total_proposed_draws"] == (
+        ok["invalid_missing_stratum_draws"] + ok["valid_draws_retained"] + ok["extra_valid_draws_discarded"]
+    )
+    assert ok["invalid_missing_stratum_draws"] > 0 and ok["invalid_rejection_rate"] > 0.0
+
+    # (3) Zero valid draws (one stratum has 0 reference words across all clusters -> impossible to populate)
+    df_zero_b = df_b.copy()
+    df_zero_b.loc[df_zero_b["stratum"] == "A", "ref_words"] = 0
+    with pytest.raises(RuntimeError, match="collected only 0/"):
+        _unstratified_rejection_conv_bootstrap(df_a, df_zero_b, "cand", "ref", ["A", "B"], n_bootstrap=200, seed=42, max_attempts_factor=1)
+
+    # (4) Partial collection under proposal budget (0 < collected < n_bootstrap -> must fail closed, never return partial)
+    rows_pb, rows_pa = [], []
+    cid = 0
+    for g, n_c in (("A", 1), ("B", 25)):
+        for _ in range(n_c):
+            cid += 1
+            rows_pb.append({"clip_id": f"p_{cid}", "conv_id": f"pcv_{cid}", "speaker_id": f"psp_{cid}", "stratum": g, "subs": 2, "dels": 0, "ins": 0, "ref_words": 20})
+            rows_pa.append({"clip_id": f"p_{cid}", "conv_id": f"pcv_{cid}", "speaker_id": f"psp_{cid}", "stratum": g, "subs": 3 if g == "B" else 2, "dels": 0, "ins": 0, "ref_words": 20})
+    with pytest.raises(RuntimeError, match="underfilled"):
+        _unstratified_rejection_conv_bootstrap(
+            pd.DataFrame(rows_pa), pd.DataFrame(rows_pb), "cand", "ref", ["A", "B"],
+            n_bootstrap=3000, seed=42, max_attempts_factor=1,
+        )
+
+
+def test_compact_deferred_evaluation_works_without_model_objects():
+    strata = ["A", "B"]
+    ho_df = _make_edacc_fixture_df("test_heldout", "cmp", strata, n_convs_per_stratum=2)
+    vault = SealedHeldOutVault(ho_df)
+    unlabelled_ho = vault.unlabelled_eval_manifest()
+    pred_df = unlabelled_ho[["clip_id", "stratum", "conv_id", "speaker_id"]].copy()
+    pred_df["hyp"] = "hello word"
+
+    fake_traj_with_model = {
+        "arm_id": "static",
+        "accepted_windows": 0,
+        "total_windows": 1,
+        "canary_final_df": ho_df.head(1),
+        "heldout_final_pred_df": pred_df,
+        "pre_rollback_cand_preds": {1: pred_df},
+        "window_logs": [{"window": 1, "accepted": True, "rejection_reason": ""}],
+        "model": _TinyV2CTC(),
+        "adapter_obj": object(),
+    }
+    compact_st = _compact_trajectory_for_deferred_eval(fake_traj_with_model)
+    compact_ad = _compact_trajectory_for_deferred_eval({**fake_traj_with_model, "arm_id": "ua_dsg_ctta"})
+    assert "model" not in compact_st and "adapter_obj" not in compact_st
+    assert "model" not in compact_ad and "adapter_obj" not in compact_ad
+
+    out = evaluate_deferred_heldout_suite(
+        vault,
+        {"static": compact_st, "ua_dsg_ctta": compact_ad},
+        strata=strata,
+        n_bootstrap=200,
+        n_bootstrap_counterfactual=100,
+        seed=42,
+    )
+    assert out["deferred_scoring_only"] is True
+    assert set(out["scored_arms"].keys()) == {"static", "ua_dsg_ctta"}
 
 

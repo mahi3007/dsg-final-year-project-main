@@ -21,6 +21,15 @@ from .external import (
     summarize_westbrook_by_corpus,
 )
 from .gate import V2DsgConfig, assess_bootstrap_tail_stability, evaluate_v2_dsg_gate
+from .provenance import (
+    build_edacc_v2_partitions,
+    compute_model_weight_sha256,
+    load_dialects_v2_df,
+    load_v2_wav2vec2_asr,
+    load_westbrook_v2_df,
+    validate_immutable_revision,
+    validate_v2_provenance_config,
+)
 from .runner_v2 import (
     collect_reproducibility_manifest,
     evaluate_deferred_heldout_suite,
@@ -71,6 +80,13 @@ __all__ = [
     "V2DsgConfig",
     "assess_bootstrap_tail_stability",
     "evaluate_v2_dsg_gate",
+    "build_edacc_v2_partitions",
+    "compute_model_weight_sha256",
+    "load_dialects_v2_df",
+    "load_v2_wav2vec2_asr",
+    "load_westbrook_v2_df",
+    "validate_immutable_revision",
+    "validate_v2_provenance_config",
     "collect_reproducibility_manifest",
     "evaluate_deferred_heldout_suite",
     "evaluate_v2_model_unlabelled",

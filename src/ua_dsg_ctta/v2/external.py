@@ -218,13 +218,16 @@ def build_apptek_connected_components(
 
 def load_official_apptek_word_mappings(
     repo_id: str = "apptek-com/apptek_callcenter_dialogues",
+    revision: str = "8e1faa723f9b65fccc1ffb701323ec707ceb3b97",
 ) -> tuple[dict[str, str], str]:
-    """Load official AppTek word_mappings.py word_dict_to_map and its SHA-256 digest."""
+    """Load official AppTek word_mappings.py pinned to an immutable dataset commit SHA."""
     import hashlib
     import importlib.util
     from huggingface_hub import hf_hub_download
+    from .provenance import validate_immutable_revision
 
-    mapping_path = hf_hub_download(repo_id=repo_id, filename="word_mappings.py", repo_type="dataset")
+    rev = validate_immutable_revision(revision, label=f"apptek word_mappings ({repo_id})")
+    mapping_path = hf_hub_download(repo_id=repo_id, filename="word_mappings.py", repo_type="dataset", revision=rev)
     with open(mapping_path, "rb") as f:
         digest = hashlib.sha256(f.read()).hexdigest()
     spec = importlib.util.spec_from_file_location("apptek_official_word_mappings", mapping_path)

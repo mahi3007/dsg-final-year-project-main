@@ -182,7 +182,8 @@ def _chunked_paired_conversation_bootstrap(
     if resampling_method == "unstratified_rejection":
         max_proposed = int(n_bootstrap) * max_attempts_factor
         while collected < int(n_bootstrap) and total_proposed < max_proposed:
-            cur_prop = min(chunk_size, max(2000, int((int(n_bootstrap) - collected) * 1.25)))
+            rem_budget = max_proposed - total_proposed
+            cur_prop = min(rem_budget, chunk_size, max(2000, int((int(n_bootstrap) - collected) * 1.25)))
             draws = rng.integers(0, n_conv, size=(cur_prop, n_conv))
             total_proposed += cur_prop
             stratum_refs = ref_r[draws].sum(axis=1)

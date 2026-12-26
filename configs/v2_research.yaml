@@ -13,6 +13,7 @@ protocol:
 
 model:
   model_id: "facebook/wav2vec2-base-960h"
+  revision: "22aad52d435eb6dbaf354bdad9b0da84ce7d6156"
   target_sr: 16000
   blank_id: 0
 
@@ -46,6 +47,7 @@ data:
   seed: 42
   edacc:
     repo_id: "edinburghcstr/edacc"
+    revision: "d9ae7bd344f0562b766ec93ee5ce8f2f9568ce66"
     exclude_exposed_refs: "artifacts/sentinel_refs.csv"
     min_words: 3
     min_duration_s: 1.2
@@ -91,14 +93,17 @@ data:
         source: "primary_recovery"
   external:
     apptek_repo: "apptek-com/apptek_callcenter_dialogues"
+    apptek_revision: "8e1faa723f9b65fccc1ffb701323ec707ceb3b97"
     apptek_config: "leaderboard_shortform"
     apptek_inference_only: true
     apptek_cluster_unit: "connected_component"
     require_official_scorer_parity: true
     whisper_package_version: "openai-whisper==20250625"
     westbrook_repo: "westbrook/English_Accent_DataSet"
+    westbrook_revision: "7b840c4249fdb79e196bef1f747bccde5eedb4fc"
     westbrook_separate_corpora_only: true
     dialects_repo: "ylacombe/english_dialects"
+    dialects_revision: "ed3d69abb765fd304ccdcc646ec6ca3c49740d15"
     dialects_separate_from_edacc: true
 
 legacy_ungated_continual:
@@ -231,6 +236,7 @@ profiles:
     sentinel_max_clips: 800
     test_max_clips: 1000
     n_windows: 8
+    stress_n_windows: 6
     clips_per_window: 400
     eval_batch_size: 16
     adapt_batch_size: 4

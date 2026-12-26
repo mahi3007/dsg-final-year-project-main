@@ -24,12 +24,9 @@ from ..data import (
     PROJECT_ROOT,
     TARGET_SR,
     build_acoustic_stress_stream,
-    build_edacc_partitions,
     build_unlabelled_stream_manifest,
     decode_audio_bytes,
     load_cached_waveform,
-    load_dialects_supplementary_df,
-    load_westbrook_supplementary_df,
     verify_partition_disjointness,
 )
 from ..metrics import compute_ctc_uncertainty, pooled_wer_from_counts
@@ -38,7 +35,6 @@ from ..models import (
     freeze_except_layernorm,
     get_ctc_output_lengths,
     get_default_device,
-    load_wav2vec2_asr,
     snapshot_trainable_state,
     validate_blank_id,
     verify_static_anchor_immutable,
@@ -64,6 +60,15 @@ from .external import (
     summarize_westbrook_by_corpus,
 )
 from .gate import V2DsgConfig, evaluate_v2_dsg_gate
+from .provenance import (
+    build_edacc_v2_partitions,
+    compute_model_weight_sha256,
+    load_dialects_v2_df,
+    load_v2_wav2vec2_asr,
+    load_westbrook_v2_df,
+    validate_immutable_revision,
+    validate_v2_provenance_config,
+)
 from .state import capture_atomic_state, restore_atomic_state
 from .stats import (
     CanaryEvalFrame,
@@ -85,11 +90,12 @@ DEFAULT_V2_CONFIG_PATH = PROJECT_ROOT / "configs" / "v2_research.yaml"
 
 
 def load_v2_config(path: str | Path | None = None) -> dict[str, Any]:
-    """Load and validate the locked v2_research YAML configuration."""
+    """Load and validate locked v2_research YAML configuration including immutable revisions."""
     cfg_path = Path(path) if path is not None else DEFAULT_V2_CONFIG_PATH
     with open(cfg_path, "r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
     build_machine_readable_arm_manifest(cfg)
+    validate_v2_provenance_config(cfg)
     return cfg
 
 
@@ -101,13 +107,41 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def _release_model_references(*objs: Any) -> None:
+    """Drop heavy model/adapter references and reclaim CPU + CUDA allocations."""
+    for obj in objs:
+        if isinstance(obj, dict):
+            obj.clear()
+        elif isinstance(obj, list):
+            obj.clear()
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
+def _compact_trajectory_for_deferred_eval(traj: dict[str, Any]) -> dict[str, Any]:
+    """Strip model/adapter objects so only lightweight predictions & logs persist to deferred eval."""
+    keep_keys = (
+        "arm_id",
+        "accepted_windows",
+        "total_windows",
+        "canary_final_df",
+        "heldout_final_pred_df",
+        "pre_rollback_cand_preds",
+        "window_logs",
+    )
+    return {k: traj[k] for k in keep_keys if k in traj}
+
+
 def collect_reproducibility_manifest(
     cfg: dict[str, Any],
     *,
     config_path: str | Path = DEFAULT_V2_CONFIG_PATH,
     project_root: Path | None = None,
+    model_provenance_extra: dict[str, Any] | None = None,
+    dataset_provenance_extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Compute SHA-256 hashes of v2 config, v2 & v1 source files, git state, and data manifests."""
+    """Compute SHA-256 hashes of v2 config, source files, immutable revisions, and data manifests."""
     root = Path(project_root) if project_root is not None else PROJECT_ROOT
     cfg_file = Path(config_path)
     file_hashes: dict[str, str] = {}
@@ -149,12 +183,53 @@ def collect_reproducibility_manifest(
         "cuda_device": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
     }
 
+    pinned_revisions = validate_v2_provenance_config(cfg)
+    model_cfg = cfg["model"]
+    data_cfg = cfg["data"]
+    ext_cfg = data_cfg["external"]
+    model_prov: dict[str, Any] = {
+        "model_id": str(model_cfg["model_id"]),
+        "revision": str(model_cfg["revision"]),
+        "target_sr": int(model_cfg.get("target_sr", TARGET_SR)),
+        "blank_id": int(model_cfg.get("blank_id", 0)),
+    }
+    if model_provenance_extra:
+        model_prov.update(model_provenance_extra)
+
+    dataset_prov: dict[str, Any] = {
+        "edacc": {
+            "repo_id": str(data_cfg["edacc"]["repo_id"]),
+            "revision": str(data_cfg["edacc"]["revision"]),
+            "splits": ["validation", "test"],
+        },
+        "apptek": {
+            "repo_id": str(ext_cfg["apptek_repo"]),
+            "revision": str(ext_cfg["apptek_revision"]),
+            "config": str(ext_cfg["apptek_config"]),
+        },
+        "westbrook": {
+            "repo_id": str(ext_cfg["westbrook_repo"]),
+            "revision": str(ext_cfg["westbrook_revision"]),
+            "splits": ["validation", "test"],
+        },
+        "english_dialects": {
+            "repo_id": str(ext_cfg["dialects_repo"]),
+            "revision": str(ext_cfg["dialects_revision"]),
+            "split": "train",
+        },
+    }
+    if dataset_provenance_extra:
+        dataset_prov.update(dataset_provenance_extra)
+
     arm_manifest = build_machine_readable_arm_manifest(cfg)
     return {
         "protocol_id": cfg.get("protocol", {}).get("id", "v2_research"),
         "stage": "stage3a_engineering",
         "git_head": git_head,
         "git_status_count": len(git_dirty),
+        "pinned_revisions": pinned_revisions,
+        "model_provenance": model_prov,
+        "dataset_provenance": dataset_prov,
         "file_sha256": file_hashes,
         "manifest_hashes": manifest_files,
         "environment": env_versions,
@@ -456,11 +531,12 @@ def run_v2_arm_trajectory(
 
     device = get_default_device()
     model_id = str(cfg["model"]["model_id"])
+    model_rev = validate_immutable_revision(cfg["model"].get("revision"), label=f"model ({model_id})")
     blank_id = int(cfg["model"].get("blank_id", 0))
     eval_bs = int(eval_bs_override or cfg["profiles"]["full_gpu"]["eval_batch_size"])
 
     if model_and_processor is None:
-        model, processor = load_wav2vec2_asr(model_id, device=device)
+        model, processor, _ = load_v2_wav2vec2_asr(model_id, model_rev, device=device)
     else:
         model, processor = model_and_processor
     model.eval()
@@ -520,7 +596,7 @@ def run_v2_arm_trajectory(
             if static_teacher_model is not None:
                 static_model = static_teacher_model
             else:
-                static_model, _ = load_wav2vec2_asr(model_id, device=device)
+                static_model, _, _ = load_v2_wav2vec2_asr(model_id, model_rev, device=device)
             freeze_model_for_sealed_eval(static_model)
             static_teacher_snap = snapshot_trainable_state(static_model, trainable_names)
     elif arm_id == "csuta":
@@ -1116,9 +1192,10 @@ def _build_default_dry_run_fixture(cfg: dict[str, Any]) -> dict[str, Any]:
 
 
 def _prepare_real_stage3b_inputs(cfg: dict[str, Any], out_dir: Path) -> dict[str, Any]:
-    """Load validated disjoint EDACC partitions, exact CV27 streams, acoustic stress, and external benchmarks."""
+    """Load validated disjoint EDACC, exact CV27 streams, stress, and external datasets under pinned revisions."""
+    validate_v2_provenance_config(cfg)
     v1_cfg = _data_cfg_for_v1(cfg)
-    can_raw, ho_raw, edacc_inv = build_edacc_partitions(v1_cfg, "full_gpu", out_dir, use_cache=True)
+    can_raw, ho_raw, edacc_inv = build_edacc_v2_partitions(v1_cfg, "full_gpu", out_dir, use_cache=True)
     for d, split_lbl in ((can_raw, "canary_sentinel"), (ho_raw, "test_heldout")):
         d["ref"] = d["real_ref"].astype(str).map(clean_v2_text)
         d["split"] = split_lbl
@@ -1128,24 +1205,38 @@ def _prepare_real_stage3b_inputs(cfg: dict[str, Any], out_dir: Path) -> dict[str
     canary_frame.assert_disjoint_from(heldout_vault)
 
     streams_by_seed: dict[int, pd.DataFrame] = {}
+    stream_meta_by_seed: dict[str, Any] = {}
     for seed in cfg["profiles"]["full_gpu"]["stream_seeds"]:
-        s_df, _ = build_unlabelled_stream_manifest(v1_cfg, "full_gpu", out_dir / f"seed_{int(seed)}", stream_seed=int(seed), use_cache=True)
+        s_dir = out_dir / f"seed_{int(seed)}"
+        s_df, s_meta = build_unlabelled_stream_manifest(v1_cfg, "full_gpu", s_dir, stream_seed=int(seed), use_cache=True)
         for bad_c in list(_FORBIDDEN_REF_COLS & set(s_df.columns)):
             s_df = s_df.drop(columns=[bad_c])
         streams_by_seed[int(seed)] = s_df
+        manifest_file = s_dir / f"stream_manifest_seed{int(seed)}.csv"
+        stream_meta_by_seed[str(int(seed))] = {
+            "source": s_meta.get("source"),
+            "parity_status": s_meta.get("parity_status"),
+            "manifest_sha256": _sha256_file(manifest_file) if manifest_file.exists() else None,
+        }
 
     stress_df = build_acoustic_stress_stream(v1_cfg)
     if stress_df.empty:
         raise FileNotFoundError("Acoustic stress stream assets not found under data.acoustic_stress paths.")
+    stress_manifest_path = out_dir / "acoustic_stress" / "stress_stream_manifest.csv"
+    stress_manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    stress_df.drop(columns=list(_FORBIDDEN_REF_COLS & set(stress_df.columns)), errors="ignore").to_csv(stress_manifest_path, index=False)
 
     from datasets import load_dataset
 
     ext_cfg = cfg["data"]["external"]
-    word_map, _ = load_official_apptek_word_mappings(str(ext_cfg["apptek_repo"]))
-    ds_app = load_dataset(str(ext_cfg["apptek_repo"]), str(ext_cfg["apptek_config"]))
+    app_repo = str(ext_cfg["apptek_repo"])
+    app_cfg = str(ext_cfg["apptek_config"])
+    app_rev = validate_immutable_revision(ext_cfg.get("apptek_revision"), label=f"apptek ({app_repo})")
+    word_map, word_map_sha256 = load_official_apptek_word_mappings(app_repo, revision=app_rev)
+    ds_app = load_dataset(app_repo, app_cfg, revision=app_rev)
     split_name = "test" if "test" in ds_app else sorted(ds_app.keys())[0]
     app_rows: list[dict[str, Any]] = []
-    app_cache_dir = PROJECT_ROOT / "cache_audio" / "apptek_shortform"
+    app_cache_dir = PROJECT_ROOT / "cache_audio" / f"apptek_shortform_{app_rev[:12]}"
     app_cache_dir.mkdir(parents=True, exist_ok=True)
     for idx, item in enumerate(ds_app[split_name]):
         cid = str(item.get("segment_id", item.get("file_name", f"app_{idx:06d}")))
@@ -1171,11 +1262,16 @@ def _prepare_real_stage3b_inputs(cfg: dict[str, Any], out_dir: Path) -> dict[str
             "ref": str(item.get("text", item.get("transcript", ""))),
         })
     apptek_df, apptek_comp_sum = build_apptek_connected_components(pd.DataFrame(app_rows))
-    westbrook_df = load_westbrook_supplementary_df(v1_cfg)
-    dialects_df = load_dialects_supplementary_df(v1_cfg)
+    westbrook_df = load_westbrook_v2_df(cfg)
+    dialects_df = load_dialects_v2_df(cfg)
 
     device = get_default_device()
     model_id = str(cfg["model"]["model_id"])
+    model_rev = validate_immutable_revision(cfg["model"].get("revision"), label=f"model ({model_id})")
+    base_m, base_p, model_prov = load_v2_wav2vec2_asr(model_id, model_rev, device=device)
+    model_weight_sha = model_prov["weight_sha256"]
+    _release_model_references(base_m, base_p)
+
     return {
         "canary_frame": canary_frame,
         "heldout_vault": heldout_vault,
@@ -1188,7 +1284,25 @@ def _prepare_real_stage3b_inputs(cfg: dict[str, Any], out_dir: Path) -> dict[str
         "require_official_scorer_parity": bool(ext_cfg.get("require_official_scorer_parity", True)),
         "westbrook_df": westbrook_df,
         "dialects_df": dialects_df,
-        "model_factory": lambda: load_wav2vec2_asr(model_id, device=device),
+        "model_factory": lambda: load_v2_wav2vec2_asr(model_id, model_rev, device=device)[:2],
+        "model_provenance_extra": {"weight_sha256": model_weight_sha},
+        "dataset_provenance_extra": {
+            "edacc": {**edacc_inv, "revision": str(cfg["data"]["edacc"]["revision"]), "splits": ["validation", "test"]},
+            "apptek": {
+                "repo_id": app_repo, "revision": app_rev, "config": app_cfg,
+                "split": split_name, "word_mappings_sha256": word_map_sha256,
+            },
+            "westbrook": {
+                "repo_id": str(ext_cfg["westbrook_repo"]), "revision": str(ext_cfg["westbrook_revision"]),
+                "splits": ["validation", "test"], "clips": int(len(westbrook_df)),
+            },
+            "english_dialects": {
+                "repo_id": str(ext_cfg["dialects_repo"]), "revision": str(ext_cfg["dialects_revision"]),
+                "split": "train", "clips": int(len(dialects_df)),
+            },
+            "cv27_streams": stream_meta_by_seed,
+            "acoustic_stress_manifest_sha256": _sha256_file(stress_manifest_path),
+        },
         "n_bootstrap_gate": int(cfg["dsg"]["n_bootstrap_gate"]),
         "n_bootstrap_eval": int(cfg["dsg"]["n_bootstrap_eval"]),
         "n_bootstrap_counterfactual": 5_000,
@@ -1209,8 +1323,9 @@ def _run_seed_trajectories(
     eval_bs: int,
     seed_dir: Path,
     waveform_mem_cache: dict[str, np.ndarray] | None,
-) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
-    """Execute all 9 Tier 0/1 arms and 2 Tier 2 references with zero Held-Out transcript access."""
+    keep_external_checkpoints: bool = False,
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], dict[str, Any] | None]:
+    """Execute all 9+2 arms with bounded model memory (retains models ONLY when keep_external_checkpoints=True)."""
     seed_dir.mkdir(parents=True, exist_ok=True)
     _set_all_seeds(seed)
     base_model, proc = model_factory()
@@ -1224,9 +1339,15 @@ def _run_seed_trajectories(
     static_traj["canary_final_df"].to_csv(seed_dir / "static_sentinel.csv", index=False)
     static_traj["heldout_final_pred_df"].to_csv(seed_dir / "static_test_unlabelled_pred.csv", index=False)
 
-    arm_trajs: dict[str, dict[str, Any]] = {"static": static_traj}
-    dsuta_slow_adapter = None
+    ext_checkpoints: dict[str, Any] | None = (
+        {"processor": proc, "arms": {"static": {"model": freeze_model_for_sealed_eval(static_traj["model"]), "adapter_obj": None}}}
+        if keep_external_checkpoints
+        else None
+    )
+    arm_trajs: dict[str, dict[str, Any]] = {"static": _compact_trajectory_for_deferred_eval(static_traj)}
+    _release_model_references(None if keep_external_checkpoints else static_traj)
 
+    dsuta_slow_adapter = None
     for arm_id in ARM_MANIFEST:
         if arm_id == "static":
             continue
@@ -1238,8 +1359,8 @@ def _run_seed_trajectories(
             stream_df=stream_df,
             canary_frame=canary_frame,
             heldout_unlabelled_manifest=unlabelled_ho,
-            static_canary_scored_df=static_traj["canary_final_df"],
-            static_heldout_pred_df=static_traj["heldout_final_pred_df"],
+            static_canary_scored_df=arm_trajs["static"]["canary_final_df"],
+            static_heldout_pred_df=arm_trajs["static"]["heldout_final_pred_df"],
             model_and_processor=(copy.deepcopy(base_model), proc),
             static_teacher_model=copy.deepcopy(base_model),
             waveform_mem_cache=waveform_mem_cache,
@@ -1250,9 +1371,18 @@ def _run_seed_trajectories(
         res["heldout_final_pred_df"].to_csv(seed_dir / f"{arm_id}_test_unlabelled_pred.csv", index=False)
         if res["window_logs"]:
             pd.DataFrame(res["window_logs"]).to_csv(seed_dir / f"{arm_id}_window_logs.csv", index=False)
-        arm_trajs[arm_id] = res
+        arm_trajs[arm_id] = _compact_trajectory_for_deferred_eval(res)
+
         if arm_id == "dsuta_slow":
-            dsuta_slow_adapter = res.get("adapter_obj")
+            dsuta_slow_copy = copy.deepcopy(res.get("adapter_obj"))
+        if ext_checkpoints is not None:
+            frozen_m = freeze_model_for_sealed_eval(res["model"])
+            ext_checkpoints["arms"][arm_id] = {
+                "model": frozen_m,
+                "adapter_obj": res.get("adapter_obj") if arm_id == "dmsuta_bank" else None,
+            }
+        else:
+            _release_model_references(res)
 
     blank_id = int(cfg["model"].get("blank_id", 0))
     ep_cfg = cfg["baselines"]["episodic_suta_tier2"]
@@ -1262,20 +1392,21 @@ def _run_seed_trajectories(
         blank_id=blank_id, episodic_steps=int(ep_cfg["steps"]), lr=float(ep_cfg["lr"]),
         waveform_mem_cache=waveform_mem_cache,
     )
-    dsuta_slow_copy = copy.deepcopy(dsuta_slow_adapter)
+    assert dsuta_slow_copy is not None
     t2_ds = run_v2_tier2_reference_arm(
         "tier2_dsuta_full", dsuta_slow_copy.model, proc, unlabelled_ho,
         blank_id=blank_id, dsuta_slow_adapter=dsuta_slow_copy, fast_steps=int(ds_cfg["fast_steps"]),
         lr=float(ds_cfg["lr"]), waveform_mem_cache=waveform_mem_cache,
     )
-    return arm_trajs, {"tier2_episodic_suta": t2_ep, "tier2_dsuta_full": t2_ds}
+    _release_model_references(base_model, dsuta_slow_copy)
+    del dsuta_slow_copy, base_model
+    return arm_trajs, {"tier2_episodic_suta": t2_ep, "tier2_dsuta_full": t2_ds}, ext_checkpoints
 
 
 def _evaluate_external_sealed_suite(
     cfg: dict[str, Any],
     *,
-    arm_trajs: dict[str, dict[str, Any]],
-    processor: Any,
+    ext_checkpoints: dict[str, Any],
     inputs: dict[str, Any],
     ext_dir: Path,
     eval_bs: int,
@@ -1286,16 +1417,18 @@ def _evaluate_external_sealed_suite(
     """Evaluate frozen post-CV27 Tier 0/1 checkpoints inference-only across AppTek, Westbrook, and Dialects."""
     ext_dir.mkdir(parents=True, exist_ok=True)
     blank_id = int(cfg["model"].get("blank_id", 0))
+    processor = ext_checkpoints["processor"]
+    arm_ckpt_map = ext_checkpoints["arms"]
 
     frozen_models: dict[str, torch.nn.Module] = {}
     dmsuta_adapters: dict[str, DMSUTABankAdapter | None] = {}
-    for arm_id, traj in arm_trajs.items():
+    for arm_id, ckpt in arm_ckpt_map.items():
         if arm_id in TIER2_REFERENCES:
             raise PermissionError(f"Tier 2 arm {arm_id!r} cannot enter sealed external evaluation.")
-        mdl = freeze_model_for_sealed_eval(traj["model"])
+        mdl = ckpt["model"]
         assert_model_frozen_for_sealed_eval(mdl, arm_id)
         frozen_models[arm_id] = mdl
-        dmsuta_adapters[arm_id] = traj.get("adapter_obj") if arm_id == "dmsuta_bank" else None
+        dmsuta_adapters[arm_id] = ckpt.get("adapter_obj") if arm_id == "dmsuta_bank" else None
 
     # 1. AppTek leaderboard_shortform (connected-component bootstrap)
     app_df = inputs["apptek_df"]
@@ -1401,11 +1534,6 @@ def run_v2_suite(
 
     with open(out_dir / "frozen_experiment_v2.yaml", "w", encoding="utf-8") as f:
         yaml.safe_dump(cfg, f, sort_keys=False)
-    repro = collect_reproducibility_manifest(cfg, config_path=config_path or DEFAULT_V2_CONFIG_PATH)
-    with open(out_dir / "reproducibility_manifest.json", "w", encoding="utf-8") as f:
-        json.dump(repro, f, indent=2)
-    with open(out_dir / "git_commit.txt", "w", encoding="utf-8") as f:
-        f.write(str(repro.get("git_head", "unknown")) + "\n")
     with open(out_dir / "edacc_inventory.json", "w", encoding="utf-8") as f:
         json.dump(inputs["edacc_inventory"], f, indent=2, default=str)
 
@@ -1419,7 +1547,9 @@ def run_v2_suite(
     n_boot_eval = int(inputs.get("n_bootstrap_eval", cfg["dsg"]["n_bootstrap_eval"]))
     n_boot_cf = int(inputs.get("n_bootstrap_counterfactual", 5_000))
     n_windows = int(cfg["profiles"]["full_gpu"]["n_windows"])
+    stress_n_windows = int(cfg["profiles"]["full_gpu"].get("stress_n_windows", len(cfg["data"]["acoustic_stress"]["phases"])))
     seeds = [int(s) for s in cfg["profiles"]["full_gpu"]["stream_seeds"]]
+    primary_seed = 42 if 42 in seeds else seeds[0]
 
     gate_cfg = V2DsgConfig(
         alpha_seq=float(cfg["dsg"]["alpha_seq"]), n_windows=n_windows, n_seeds_experiment=len(seeds),
@@ -1429,37 +1559,62 @@ def run_v2_suite(
         mc_indeterminacy_tol=float(cfg["dsg"].get("mc_indeterminacy_tol", 0.0002)),
     )
     wer_gate_cfg = V2DsgConfig(**{**gate_cfg.__dict__, "gate_mode": "wer_only"})
+    stress_gate_cfg = V2DsgConfig(**{**gate_cfg.__dict__, "n_windows": stress_n_windows})
+    stress_wer_gate_cfg = V2DsgConfig(**{**stress_gate_cfg.__dict__, "gate_mode": "wer_only"})
     waveform_mem_cache: dict[str, np.ndarray] = {}
 
-    # Stage 1: Execute all 5-seed adaptation & Tier 2 trajectories WITHOUT Held-Out transcripts
+    if dry_run and "model_provenance_extra" not in inputs:
+        dry_m, _ = inputs["model_factory"]()
+        model_prov_extra = {"weight_sha256": compute_model_weight_sha256(dry_m), "synthetic_dry_run_model": True}
+        _release_model_references(dry_m)
+    else:
+        model_prov_extra = inputs.get("model_provenance_extra")
+
+    repro = collect_reproducibility_manifest(
+        cfg,
+        config_path=config_path or DEFAULT_V2_CONFIG_PATH,
+        model_provenance_extra=model_prov_extra,
+        dataset_provenance_extra=inputs.get("dataset_provenance_extra"),
+    )
+    with open(out_dir / "reproducibility_manifest.json", "w", encoding="utf-8") as f:
+        json.dump(repro, f, indent=2)
+    with open(out_dir / "git_commit.txt", "w", encoding="utf-8") as f:
+        f.write(str(repro.get("git_head", "unknown")) + "\n")
+
+    # Stage 1 & Stage 3: Execute primary seed (retaining frozen checkpoints for external eval), run external eval,
+    # immediately release seed-42 checkpoints, then execute remaining seeds with bounded <=1-2 model memory.
     trajs_by_seed: dict[int, dict[str, dict[str, Any]]] = {}
     t2_by_seed: dict[int, dict[str, dict[str, Any]]] = {}
-    for seed in seeds:
-        arm_t, t2_t = _run_seed_trajectories(
+    ordered_seeds = [primary_seed] + [s for s in seeds if s != primary_seed]
+    ext_results: dict[str, Any] = {}
+    for seed in ordered_seeds:
+        is_primary = seed == primary_seed
+        arm_t, t2_t, ext_ckpts = _run_seed_trajectories(
             cfg, seed=seed, stream_df=inputs["streams_by_seed"][seed],
             canary_frame=canary_frame, unlabelled_ho=unlabelled_ho,
             model_factory=inputs["model_factory"], gate_cfg=gate_cfg, wer_gate_cfg=wer_gate_cfg,
             eval_bs=eval_bs, seed_dir=out_dir / f"seed_{seed}", waveform_mem_cache=waveform_mem_cache,
+            keep_external_checkpoints=is_primary,
         )
         trajs_by_seed[seed] = arm_t
         t2_by_seed[seed] = t2_t
+        if is_primary:
+            assert ext_ckpts is not None
+            ext_results = _evaluate_external_sealed_suite(
+                cfg, ext_checkpoints=ext_ckpts, inputs=inputs, ext_dir=out_dir / "external",
+                eval_bs=eval_bs, n_boot_eval=n_boot_eval, seed=primary_seed,
+                waveform_mem_cache=waveform_mem_cache,
+            )
+            _release_model_references(ext_ckpts["arms"], ext_ckpts)
 
-    # Stage 2: Acoustic Stress Sequence (unlabelled stream, Canary gating, zero Held-Out transcripts)
+    # Stage 2: 6-Window Acoustic Stress Sequence (stress_n_windows=6 -> 90 hypotheses; releases models cleanly)
     stress_dir = out_dir / "acoustic_stress"
-    stress_arm_t, stress_t2_t = _run_seed_trajectories(
+    stress_arm_t, stress_t2_t, _ = _run_seed_trajectories(
         cfg, seed=int(cfg["data"]["seed"]), stream_df=inputs["stress_stream_df"],
         canary_frame=canary_frame, unlabelled_ho=unlabelled_ho,
-        model_factory=inputs["model_factory"], gate_cfg=gate_cfg, wer_gate_cfg=wer_gate_cfg,
+        model_factory=inputs["model_factory"], gate_cfg=stress_gate_cfg, wer_gate_cfg=stress_wer_gate_cfg,
         eval_bs=eval_bs, seed_dir=stress_dir, waveform_mem_cache=waveform_mem_cache,
-    )
-
-    # Stage 3: Sealed External Inference-Only Evaluation on primary seed checkpoints (Tier 2 excluded)
-    primary_seed = seeds[0]
-    _, ext_proc = inputs["model_factory"]()
-    ext_results = _evaluate_external_sealed_suite(
-        cfg, arm_trajs=trajs_by_seed[primary_seed], processor=ext_proc,
-        inputs=inputs, ext_dir=out_dir / "external", eval_bs=eval_bs,
-        n_boot_eval=n_boot_eval, seed=primary_seed, waveform_mem_cache=waveform_mem_cache,
+        keep_external_checkpoints=False,
     )
 
     # Stage 4: Strictly Deferred Offline Held-Out Scoring & Multi-Seed Pooling
@@ -1512,6 +1667,22 @@ def run_v2_suite(
     with open(stress_dir / "stress_summary_v2.json", "w", encoding="utf-8") as f:
         json.dump(stress_payload, f, indent=2, default=str)
 
+    retained_lifecycle = {
+        "primary_external_seed": primary_seed,
+        "trajectories_retained_model_keys": {
+            str(s): sorted(k for k, v in trajs_by_seed[s].items() if "model" in v or "adapter_obj" in v)
+            for s in seeds
+        },
+        "stress_retained_model_keys": sorted(k for k, v in stress_arm_t.items() if "model" in v or "adapter_obj" in v),
+        "post_external_checkpoints_released": True,
+        "deferred_eval_uses_compact_predictions_only": True,
+    }
+    gate_horizons = {
+        "primary_n_windows": int(gate_cfg.n_windows),
+        "primary_total_hypotheses_per_trajectory": int(gate_cfg.total_family_hypotheses(len(strata))),
+        "stress_n_windows": int(stress_gate_cfg.n_windows),
+        "stress_total_hypotheses_per_trajectory": int(stress_gate_cfg.total_family_hypotheses(len(strata))),
+    }
     suite_summary = {
         "protocol_id": cfg["protocol"]["id"],
         "execution_mode": "dry_run_fixture" if dry_run else "stage3b_confirmatory",
@@ -1519,6 +1690,9 @@ def run_v2_suite(
         "seeds_completed": seeds,
         "tier0_1_arms_completed": list(ARM_MANIFEST.keys()),
         "tier2_references_completed": list(TIER2_REFERENCES.keys()),
+        "gate_horizons": gate_horizons,
+        "retained_model_lifecycle": retained_lifecycle,
+        "pinned_revisions": repro["pinned_revisions"],
         "pooled_multi_seed": pooled_summary,
         "per_seed_summaries": per_seed_deferred,
         "acoustic_stress": stress_payload,
@@ -1540,6 +1714,12 @@ def run_v2_suite(
         "results_dir": str(out_dir),
         "deferred_scoring_verified": True,
         "git_head": repro.get("git_head", "unknown"),
+        "pinned_revisions": repro["pinned_revisions"],
+        "model_provenance": repro["model_provenance"],
+        "dataset_provenance": repro["dataset_provenance"],
+        "manifest_hashes": repro["manifest_hashes"],
+        "gate_horizons": gate_horizons,
+        "retained_model_lifecycle": retained_lifecycle,
         "artifact_count": len(artifact_hashes),
         "artifact_sha256": artifact_hashes,
     }
@@ -1553,6 +1733,8 @@ def run_v2_suite(
         "seeds_completed": seeds,
         "tier0_1_arms_completed": suite_summary["tier0_1_arms_completed"],
         "tier2_references_completed": suite_summary["tier2_references_completed"],
+        "gate_horizons": gate_horizons,
+        "retained_model_lifecycle": retained_lifecycle,
         "suite_summary_path": str(out_dir / "suite_summary_v2.json"),
         "receipt_path": str(out_dir / "experiment_receipt.json"),
         "artifact_count": len(artifact_hashes),
