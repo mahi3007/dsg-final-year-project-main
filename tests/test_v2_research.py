@@ -51,6 +51,7 @@ from ua_dsg_ctta.v2 import (
     clean_v2_text,
     collect_reproducibility_manifest,
     compute_audio_collection_sha256,
+    compute_cv27_pool_inventory_sha256,
     compute_model_weight_sha256,
     compute_ni_operating_characteristics,
     compute_official_suta_loss,
@@ -59,6 +60,7 @@ from ua_dsg_ctta.v2 import (
     evaluate_deferred_heldout_suite,
     evaluate_v2_dsg_gate,
     evaluate_v2_model_unlabelled,
+    fetch_edacc_v2_blind_canary_candidates,
     freeze_model_for_sealed_eval,
     get_v2_revision_cache_path,
     load_dialects_v2_df,
@@ -1430,7 +1432,8 @@ def test_cv27_manifest_cache_integrity_and_soundfile_mp3(tmp_path, monkeypatch):
     df3, meta3 = build_v2_unlabelled_stream_manifest(
         cfg, "full_gpu", run_dir, stream_seed=42, cache_root=cache_root, use_cache=True, validation_cache=vcache
     )
-    assert meta3["cache_status"] == "rebuilt_source_sha256_mismatch"
+    # Pool inventory SHA-256 validates all eligible source MP3s upfront before row checks
+    assert meta3["cache_status"] == "rebuilt_eligible_pool_inventory_mismatch"
     assert meta3["audio_content_sha256"] != meta1["audio_content_sha256"]
     row3 = df3.loc[df3["clip_id"] == first_row["clip_id"]].iloc[0].to_dict()
     assert row3["source_sha256"] != first_row["source_sha256"]
@@ -1703,7 +1706,8 @@ def test_cache_config_identity_window_layout_and_cv27_dir_switching(tmp_path):
     df_dirb, meta_dirb = build_v2_unlabelled_stream_manifest(
         cfg, "full_gpu", run_dir, stream_seed=42, cache_root=cache_root, use_cache=True, validation_cache=vcache
     )
-    assert meta_dirb["cache_status"] == "rebuilt_config_digest_mismatch"
+    # Changing to dir_b with different clips alters the eligible pool inventory checked upfront
+    assert meta_dirb["cache_status"] == "rebuilt_eligible_pool_inventory_mismatch"
     assert meta_dirb["resolved_cv27_dir"] == str(cv27_dir_b.resolve())
     assert all(Path(sp).resolve().parent == cv27_dir_b.resolve() for sp in df_dirb["source_path"])
 
@@ -1790,15 +1794,353 @@ def test_run_v2_gpu_preflight_checks_cv27_rng_firewall_and_9ckpt_lifecycle(tmp_p
         dataset_loader_override=lambda cfg: {"status": "mocked_pinned_ok", "heldout_transcripts_touched": False},
     )
     assert report["stage3b_execution_blocked_by_default"] is True
-    assert report["heldout_firewall_verified"] is True
+    assert report["overall_status"] == "partial_or_cpu_only_not_gpu_ready"
+    assert report["heldout_firewall"]["deferred_scoring_boundary_verified"] is True
+    assert report["heldout_firewall"]["unlabelled_manifest_strips_transcripts"] is True
+    assert report["heldout_firewall"]["edacc_preflight_transcript_text_materialized"] is False
+    assert report["heldout_firewall"]["edacc_preflight_heldout_transcripts_scored"] is False
     assert report["soundfile_support"]["mp3_supported"] is True
     assert report["soundfile_support"]["soundfile"] == "0.14.0"
     assert report["rng_parity"]["cpu_rng_parity"] is True
     assert report["cv27_mp3_preflight"]["decoded_sample_count"] == 2
     assert len(report["cv27_mp3_preflight"]["audio_content_sha256"]) == 64
+    assert report["vram_lifecycle_preflight"]["status"] == "cpu_synthetic_not_cuda"
+    assert report["vram_lifecycle_preflight"]["adapt_batch_size_exercised"] == 4
+    assert report["vram_lifecycle_preflight"]["eval_batch_size_exercised"] == 16
     assert report["vram_lifecycle_preflight"]["simultaneously_retained_checkpoints"] == 9
     assert report["vram_lifecycle_preflight"]["dmsuta_bank_retained"] is True
     assert (pf_out / "preflight_report.json").is_file()
+
+
+def test_preflight_fail_closed_vram_budget_cuda_guard_and_batch_sizes(tmp_path):
+    from ua_dsg_ctta.v2.runner_v2 import _DryRunDummyProc, _DryRunTinyCTC
+
+    cv27_dir = tmp_path / "pf_vram_cv27"
+    cv27_dir.mkdir(parents=True, exist_ok=True)
+    t_axis = np.linspace(0.0, 1.5, 24000, endpoint=False, dtype=np.float32)
+    for idx in range(2):
+        sf.write(str(cv27_dir / f"vram_pf_{idx}.mp3"), 0.20 * np.sin(2.0 * np.pi * (260.0 + 30.0 * idx) * t_axis), 16000, format="MP3")
+
+    # 1. require_cuda=True on CPU-only host fails closed
+    with pytest.raises(RuntimeError, match="CUDA"):
+        run_v2_gpu_preflight(
+            max_cv27_samples=2,
+            run_hf_dataset_checks=False,
+            run_vram_lifecycle=True,
+            require_cuda=True,
+            cv27_dir_override=cv27_dir,
+            model_factory=lambda: (_DryRunTinyCTC(), _DryRunDummyProc()),
+        )
+
+    # 2. Simulated CUDA probe within conservative 16GB T4 budget verifies batch sizes & passes
+    def _within_budget_probe(*args, **kwargs):
+        return {
+            "device_name": "Tesla T4 (sim)",
+            "total_vram_mb": 15360.0,
+            "device_total_vram_mb": 15360.0,
+            "pre_alloc_mb": 380.0,
+            "peak_allocated_mb": 4200.0,
+            "peak_vram_allocated_mb": 4200.0,
+            "peak_reserved_mb": 5600.0,
+            "peak_vram_reserved_mb": 5600.0,
+            "post_alloc_mb": 500.0,
+            "post_release_allocated_mb": 500.0,
+            "post_release_vram_allocated_mb": 500.0,
+            "post_res_mb": 640.0,
+            "post_release_reserved_mb": 640.0,
+            "post_release_vram_reserved_mb": 640.0,
+        }
+
+    ok_report = run_v2_gpu_preflight(
+        max_cv27_samples=2,
+        run_hf_dataset_checks=False,
+        run_vram_lifecycle=True,
+        require_cuda=False,
+        cv27_dir_override=cv27_dir,
+        model_factory=lambda: (_DryRunTinyCTC(), _DryRunDummyProc()),
+        dataset_loader_override=lambda cfg: {"status": "mocked_pinned_ok", "heldout_transcripts_materialized": False, "heldout_transcripts_scored": False},
+        cuda_mem_probe=_within_budget_probe,
+    )
+    ok_vram = ok_report["vram_lifecycle_preflight"]
+    assert ok_vram["status"] == "verified_cuda"
+    assert ok_vram["fits_16gb_t4_budget"] is True
+    assert ok_vram["adapt_batch_size_exercised"] == 4
+    assert ok_vram["eval_batch_size_exercised"] == 16
+    assert ok_vram["adapt_tensor_shape"][0] == 4
+    assert ok_vram["eval_tensor_shape"][0] == 16
+    assert ok_vram["simultaneously_retained_checkpoints"] == 9
+    assert ok_vram["dmsuta_bank_retained"] is True
+    assert ok_vram["effective_budget_mb"] == pytest.approx(13824.0)
+
+    # 3. Over-budget peak reserved VRAM must never report "verified" even without require_t4_budget
+    def _over_budget_probe(*args, **kwargs):
+        return {
+            "device_name": "Tesla T4 (sim-over)",
+            "total_vram_mb": 15360.0,
+            "device_total_vram_mb": 15360.0,
+            "pre_alloc_mb": 400.0,
+            "peak_allocated_mb": 11800.0,
+            "peak_vram_allocated_mb": 11800.0,
+            "peak_reserved_mb": 14100.0,
+            "peak_vram_reserved_mb": 14100.0,
+            "post_alloc_mb": 600.0,
+            "post_release_allocated_mb": 600.0,
+            "post_release_vram_allocated_mb": 600.0,
+            "post_res_mb": 800.0,
+            "post_release_reserved_mb": 800.0,
+            "post_release_vram_reserved_mb": 800.0,
+        }
+
+    bad_report = run_v2_gpu_preflight(
+        max_cv27_samples=2,
+        run_hf_dataset_checks=False,
+        run_vram_lifecycle=True,
+        require_cuda=False,
+        require_t4_budget=False,
+        cv27_dir_override=cv27_dir,
+        model_factory=lambda: (_DryRunTinyCTC(), _DryRunDummyProc()),
+        dataset_loader_override=lambda cfg: {"status": "mocked_pinned_ok", "heldout_transcripts_materialized": False, "heldout_transcripts_scored": False},
+        cuda_mem_probe=_over_budget_probe,
+    )
+    assert bad_report["vram_lifecycle_preflight"]["status"] == "failed_over_t4_budget"
+    assert bad_report["vram_lifecycle_preflight"]["fits_16gb_t4_budget"] is False
+    assert bad_report["overall_status"] == "failed_over_t4_budget"
+
+    # 4. Over-budget with require_t4_budget=True fails closed (and writes diagnostic JSON first)
+    fail_out = tmp_path / "pf_fail_out"
+    with pytest.raises(RuntimeError, match="T4 budget"):
+        run_v2_gpu_preflight(
+            output_dir_override=fail_out,
+            max_cv27_samples=2,
+            run_hf_dataset_checks=False,
+            run_vram_lifecycle=True,
+            require_cuda=False,
+            require_t4_budget=True,
+            cv27_dir_override=cv27_dir,
+            model_factory=lambda: (_DryRunTinyCTC(), _DryRunDummyProc()),
+            dataset_loader_override=lambda cfg: {"status": "mocked_pinned_ok", "heldout_transcripts_materialized": False, "heldout_transcripts_scored": False},
+            cuda_mem_probe=_over_budget_probe,
+        )
+    written = json.loads((fail_out / "preflight_report.json").read_text(encoding="utf-8"))
+    assert written["overall_status"] == "failed_over_t4_budget"
+    assert written["vram_lifecycle_preflight"]["fits_16gb_t4_budget"] is False
+
+
+def test_cv27_eligible_pool_inventory_fingerprints_add_remove_rename_modify(tmp_path):
+    cfg = copy.deepcopy(load_v2_config())
+    cv27_dir = tmp_path / "cv27_pool"
+    cv27_dir.mkdir(parents=True, exist_ok=True)
+    exposed_csv = tmp_path / "exposed_manifest.csv"
+    refs_csv = tmp_path / "exposed_refs.csv"
+    pd.DataFrame({"split": ["train"], "clip_id": ["cv27_exposed_00"]}).to_csv(exposed_csv, index=False)
+    pd.DataFrame({"speaker_id": ["unused_spk"], "corpus_src": ["other"]}).to_csv(refs_csv, index=False)
+
+    cfg["data"]["stream"]["local_cv27_dir"] = str(cv27_dir)
+    cfg["data"]["stream"]["exclude_exposed_manifest"] = str(exposed_csv)
+    cfg["data"]["edacc"]["exclude_exposed_refs"] = str(refs_csv)
+    cfg["profiles"]["full_gpu"]["n_windows"] = 1
+    cfg["profiles"]["full_gpu"]["clips_per_window"] = 2
+
+    t_axis = np.linspace(0.0, 1.5, 24000, endpoint=False, dtype=np.float32)
+    sf.write(str(cv27_dir / "cv27_exposed_00.mp3"), 0.25 * np.sin(2.0 * np.pi * 150.0 * t_axis).astype(np.float32), 16000, format="MP3")
+    for idx in range(1, 7):
+        sf.write(
+            str(cv27_dir / f"cv27_pool_{idx:02d}.mp3"),
+            0.25 * np.sin(2.0 * np.pi * (200.0 + 35.0 * idx) * t_axis).astype(np.float32),
+            16000,
+            format="MP3",
+        )
+
+    run_dir = tmp_path / "run_pool"
+    cache_root = tmp_path / "cache_pool"
+    vcache = V2ValidationCache()
+
+    df1, meta1 = build_v2_unlabelled_stream_manifest(
+        cfg, "full_gpu", run_dir, stream_seed=42, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert meta1["cache_status"] == "built"
+    assert len(meta1["eligible_pool_sha256"]) == 64
+
+    df2, meta2 = build_v2_unlabelled_stream_manifest(
+        cfg, "full_gpu", run_dir, stream_seed=42, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert meta2["cache_status"] == "hit"
+    assert meta2["eligible_pool_sha256"] == meta1["eligible_pool_sha256"]
+
+    # 1. Modifying an unselected eligible MP3 invalidates cache via eligible_pool_sha256
+    unselected = [p for p in sorted(cv27_dir.glob("cv27_pool_*.mp3")) if p.stem not in set(df1["clip_id"])]
+    assert len(unselected) == 4
+    sf.write(str(unselected[0]), 0.30 * np.cos(2.0 * np.pi * 710.0 * t_axis).astype(np.float32), 16000, format="MP3")
+    df_mod, meta_mod = build_v2_unlabelled_stream_manifest(
+        cfg, "full_gpu", run_dir, stream_seed=42, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert meta_mod["cache_status"] == "rebuilt_eligible_pool_inventory_mismatch"
+    assert meta_mod["eligible_pool_sha256"] != meta1["eligible_pool_sha256"]
+
+    # 2. Adding a new eligible MP3 invalidates cache
+    sf.write(str(cv27_dir / "cv27_pool_added.mp3"), 0.25 * np.sin(2.0 * np.pi * 820.0 * t_axis).astype(np.float32), 16000, format="MP3")
+    df_add, meta_add = build_v2_unlabelled_stream_manifest(
+        cfg, "full_gpu", run_dir, stream_seed=42, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert meta_add["cache_status"] == "rebuilt_eligible_pool_inventory_mismatch"
+    assert meta_add["eligible_pool_sha256"] != meta_mod["eligible_pool_sha256"]
+
+    # 3. Renaming an unselected eligible MP3 invalidates cache
+    unselected_add = [p for p in sorted(cv27_dir.glob("cv27_pool_*.mp3")) if p.stem not in set(df_add["clip_id"])]
+    unselected_add[0].rename(cv27_dir / "cv27_pool_renamed.mp3")
+    df_ren, meta_ren = build_v2_unlabelled_stream_manifest(
+        cfg, "full_gpu", run_dir, stream_seed=42, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert meta_ren["cache_status"] == "rebuilt_eligible_pool_inventory_mismatch"
+    assert meta_ren["eligible_pool_sha256"] != meta_add["eligible_pool_sha256"]
+
+    # 4. Removing an unselected eligible MP3 invalidates cache
+    unselected_ren = [p for p in sorted(cv27_dir.glob("cv27_pool_*.mp3")) if p.stem not in set(df_ren["clip_id"])]
+    unselected_ren[0].unlink()
+    df_rem, meta_rem = build_v2_unlabelled_stream_manifest(
+        cfg, "full_gpu", run_dir, stream_seed=42, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert meta_rem["cache_status"] == "rebuilt_eligible_pool_inventory_mismatch"
+    assert meta_rem["eligible_pool_sha256"] != meta_ren["eligible_pool_sha256"]
+    assert len(df_rem) == 2
+
+
+def test_edacc_blind_preflight_never_reads_text_column_and_reports_accurately(tmp_path, monkeypatch):
+    import huggingface_hub
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    refs_csv = tmp_path / "empty_exposed_refs.csv"
+    pd.DataFrame({"speaker_id": ["EDACC-EXPOSED-A"], "corpus_src": ["edacc"]}).to_csv(refs_csv, index=False)
+
+    cfg = copy.deepcopy(load_v2_config())
+    cfg["data"]["edacc"]["exclude_exposed_refs"] = str(refs_csv)
+
+    def _make_shard(path: Path, conv_specs: list[tuple[str, str]]) -> None:
+        speakers, accents, raw_accents, genders, l1s, texts = [], [], [], [], [], []
+        for idx, (spk, acc) in enumerate(conv_specs):
+            speakers.append(spk)
+            accents.append(acc)
+            raw_accents.append(acc)
+            genders.append("female" if idx % 2 == 0 else "male")
+            l1s.append("English")
+            texts.append(f"SECRET_HELDOUT_TRANSCRIPT_DO_NOT_READ_{spk}_{idx}")
+        tbl = pa.table({
+            "speaker": speakers,
+            "accent": accents,
+            "raw_accent": raw_accents,
+            "gender": genders,
+            "l1": l1s,
+            "text": texts,
+        })
+        pq.write_table(tbl, str(path))
+
+    val_pq = tmp_path / "validation-00000-of-00001.parquet"
+    test_pq = tmp_path / "test-00000-of-00001.parquet"
+    val_convs = []
+    for c_i in range(1, 5):
+        val_convs.append((f"EDACC-C{c_i:02d}-A", "Scottish English"))
+        val_convs.append((f"EDACC-C{c_i:02d}-B", "Scottish English"))
+    test_convs = []
+    for c_i in range(5, 9):
+        test_convs.append((f"EDACC-C{c_i:02d}-A", "Indian English"))
+        test_convs.append((f"EDACC-C{c_i:02d}-B", "Indian English"))
+    _make_shard(val_pq, val_convs)
+    _make_shard(test_pq, test_convs)
+
+    requested_cols_log: list[list[str] | None] = []
+    orig_parquet_file = pq.ParquetFile
+
+    class _SpyParquetFile:
+        def __init__(self, source, *args, **kwargs):
+            self._inner = orig_parquet_file(source, *args, **kwargs)
+            self.schema_arrow = self._inner.schema_arrow
+            self.metadata = self._inner.metadata
+
+        def read(self, columns=None, *args, **kwargs):
+            requested_cols_log.append(list(columns) if columns is not None else None)
+            if columns is None or "text" in columns:
+                raise AssertionError(f"Blind preflight attempted to read forbidden 'text' column: {columns}")
+            return self._inner.read(columns=columns, *args, **kwargs)
+
+    from types import SimpleNamespace
+    import requests
+    from requests.structures import CaseInsensitiveDict
+
+    monkeypatch.setattr(pq, "ParquetFile", _SpyParquetFile)
+    shard_paths = [
+        "data/validation-00000-of-00001.parquet",
+        "data/test-00000-of-00001.parquet",
+    ]
+    shard_blobs = {
+        "https://mock-hf.local/data/validation-00000-of-00001.parquet": val_pq.read_bytes(),
+        "https://mock-hf.local/data/test-00000-of-00001.parquet": test_pq.read_bytes(),
+    }
+
+    class _FakeResp:
+        def __init__(self, url: str, content: bytes = b"", status_code: int = 200, headers=None):
+            self.url = url
+            self.content = content
+            self.status_code = status_code
+            self.headers = CaseInsensitiveDict(headers or {})
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise RuntimeError(f"HTTP {self.status_code}")
+
+    class _FakeSession:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def head(self, url, **kwargs):
+            blob = shard_blobs[url]
+            return _FakeResp(url, b"", 200, {"Content-Length": str(len(blob))})
+
+        def get(self, url, headers=None, **kwargs):
+            blob = shard_blobs[url]
+            rng = (headers or {}).get("Range", "")
+            if rng.startswith("bytes="):
+                s_str, e_str = rng[6:].split("-", 1)
+                start = int(s_str)
+                end = int(e_str) if e_str else len(blob) - 1
+                return _FakeResp(url, blob[start : end + 1], 206, {"Content-Length": str(end - start + 1)})
+            return _FakeResp(url, blob, 200, {"Content-Length": str(len(blob))})
+
+    monkeypatch.setattr(requests, "Session", _FakeSession)
+    monkeypatch.setattr(
+        huggingface_hub.HfApi,
+        "dataset_info",
+        lambda self, repo_id, revision=None, **kwargs: SimpleNamespace(
+            siblings=[SimpleNamespace(rfilename=p) for p in shard_paths]
+        ),
+    )
+    monkeypatch.setattr(
+        huggingface_hub,
+        "hf_hub_url",
+        lambda repo_id, filename, revision=None, repo_type=None, **kwargs: f"https://mock-hf.local/{filename}",
+    )
+
+    canary_df, meta = fetch_edacc_v2_blind_canary_candidates(
+        str(cfg["data"]["edacc"]["repo_id"]),
+        str(cfg["data"]["edacc"]["revision"]),
+        cfg,
+    )
+    assert len(requested_cols_log) == 2
+    for cols in requested_cols_log:
+        assert cols is not None
+        assert "text" not in cols
+        assert "audio" not in cols
+        assert set(cols) == {"speaker", "accent", "raw_accent", "gender", "l1"}
+    assert set(canary_df.columns).isdisjoint({"text", "ref", "audio"})
+    assert len(canary_df) > 0
+    assert 0 < canary_df["conv_id"].nunique() < 8
+    assert meta["heldout_transcripts_materialized"] is False
+    assert meta["heldout_transcripts_read"] is False
+    assert meta["heldout_transcripts_scored"] is False
+
 
 
 

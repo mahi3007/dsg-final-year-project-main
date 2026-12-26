@@ -126,13 +126,37 @@ def compute_edacc_config_digest(cfg: dict[str, Any], profile_name: str) -> tuple
     return _sha256_bytes(json.dumps(payload, sort_keys=True).encode("utf-8")), payload
 
 
+def compute_cv27_pool_inventory_sha256(
+    eligible_files: list[Path],
+    *,
+    source_hash_memo: dict[Path, str] | None = None,
+    pool_inventory_memo: dict[tuple[str, ...], str] | None = None,
+) -> str:
+    """Canonical SHA-256 fingerprint over sorted eligible unexposed CV27 filenames, stems, and content hashes."""
+    sorted_files = sorted(eligible_files, key=lambda p: p.name)
+    mkey = tuple(str(p.resolve()) for p in sorted_files)
+    if pool_inventory_memo is not None and mkey in pool_inventory_memo:
+        return pool_inventory_memo[mkey]
+    h = hashlib.sha256()
+    h.update(f"pool_count:{len(sorted_files)}\n".encode("utf-8"))
+    for p in sorted_files:
+        src_sha = _memoized_sha256(p, source_hash_memo)
+        h.update(f"{p.name}|{p.stem}|{src_sha}\n".encode("utf-8"))
+    digest = h.hexdigest()
+    if pool_inventory_memo is not None:
+        pool_inventory_memo[mkey] = digest
+    return digest
+
+
 def compute_stream_config_digest(
     cfg: dict[str, Any],
     profile_name: str,
     stream_seed: int,
     resolved_cv27_dir: Path,
+    *,
+    eligible_pool_sha256: str = "",
 ) -> tuple[str, dict[str, Any]]:
-    """Compute canonical SHA-256 digest of all CV27 stream source, window layout, and filter parameters."""
+    """Compute canonical SHA-256 digest of CV27 stream source, pool inventory, window layout, and filter settings."""
     st_cfg = cfg["data"]["stream"]
     prof = cfg["profiles"][profile_name]
     payload = {
@@ -142,6 +166,7 @@ def compute_stream_config_digest(
         "clips_per_window": int(prof["clips_per_window"]),
         "local_cv27_dir_cfg": str(st_cfg.get("local_cv27_dir", "")),
         "resolved_cv27_dir": str(resolved_cv27_dir.resolve()),
+        "eligible_pool_sha256": str(eligible_pool_sha256),
         "require_exact_cv27": bool(st_cfg.get("require_exact_cv27", True)),
         "allow_hf_fallback": bool(st_cfg.get("allow_hf_fallback", False)),
         "min_duration_s": float(st_cfg["min_duration_s"]),
@@ -524,6 +549,64 @@ def fetch_edacc_v2_metadata_inventory(
     return ed
 
 
+def fetch_edacc_v2_blind_canary_candidates(
+    repo_id: str,
+    revision: str,
+    cfg: dict[str, Any],
+) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """Fetch non-transcript EDACC shard metadata (no 'text' column over HTTP) and return Canary rows only."""
+    from huggingface_hub import HfApi, hf_hub_url
+
+    rev = validate_immutable_revision(revision, label=f"edacc ({repo_id})")
+    projected_cols = ["speaker", "accent", "raw_accent", "gender", "l1"]
+    api = HfApi()
+    ds_info = api.dataset_info(repo_id, revision=rev)
+    shards = sorted(s.rfilename for s in ds_info.siblings if s.rfilename.endswith(".parquet"))
+
+    def _fetch_shard_blind(rf: str) -> pd.DataFrame:
+        sess = requests.Session()
+        url = hf_hub_url(repo_id, rf, repo_type="dataset", revision=rev)
+        h = sess.head(url, allow_redirects=True, timeout=20)
+        pf = pq.ParquetFile(_HttpRangeFile(h.url, int(h.headers["Content-Length"]), sess))
+        df = pf.read(columns=projected_cols).to_pandas()
+        df["hf_split"] = "validation" if "validation-" in rf else "test"
+        df["shard"] = rf
+        df["shard_row"] = np.arange(len(df), dtype=np.int64)
+        return df
+
+    ed = pd.concat([_fetch_shard_blind(rf) for rf in shards], ignore_index=True)
+    ed["speaker_id"] = ed["speaker"].astype(str)
+    ed["conv_id"] = ed["speaker_id"].str.rsplit("-", n=1).str[0]
+    ed["clip_id"] = (
+        "edacc_"
+        + ed["hf_split"]
+        + "_"
+        + ed["speaker_id"]
+        + "_"
+        + ed["shard"].str.extract(r"(\d+)-of-")[0]
+        + "_"
+        + ed["shard_row"].astype(str)
+    )
+    exposed = load_exposed_registry(cfg)
+    elig = ed[
+        ~ed["conv_id"].isin(exposed["exposed_edacc_convs"])
+        & ~ed["speaker_id"].isin(exposed["exposed_edacc_speakers"])
+    ].copy()
+    elig["stratum"] = elig["accent"].map(lambda a: map_edacc_accent_stratum(a, cfg))
+    elig = elig[elig["stratum"].notna()].reset_index(drop=True)
+    strata = sorted(elig["stratum"].unique().tolist())
+    part_map = assign_conversations_to_partitions(elig, strata=strata)
+    canary_only = elig[elig["conv_id"].map(part_map) == "canary_sentinel"].reset_index(drop=True)
+    return canary_only, {
+        "projected_columns": list(projected_cols),
+        "heldout_transcripts_materialized": False,
+        "heldout_transcripts_read": False,
+        "heldout_transcripts_scored": False,
+        "canary_candidate_rows": int(len(canary_only)),
+        "canary_conversations": int(canary_only["conv_id"].nunique()),
+    }
+
+
 def _validate_cached_edacc_partitions(
     sent_csv: Path,
     test_csv: Path,
@@ -823,6 +906,7 @@ def _validate_cached_cv27_stream_manifest(
     *,
     stream_seed: int,
     expected_cv27_dir: Path,
+    expected_pool_sha: str,
     expected_config_sha: str,
     exposed_clips: set[str],
     cache_root: Path,
@@ -830,7 +914,7 @@ def _validate_cached_cv27_stream_manifest(
     call_npy_hashes: dict[Path, str],
     validation_cache: V2ValidationCache | None,
 ) -> tuple[pd.DataFrame, dict[str, Any], set[str], str | None]:
-    """Verify every cached CV27 record's config identity, window layout, source root/hash, NPY hash, sidecar, and content digest."""
+    """Verify every cached CV27 record's pool digest, config identity, window layout, source root/hash, NPY hash, sidecar, and content digest."""
     try:
         df = pd.read_csv(stream_csv)
     except Exception:
@@ -846,6 +930,9 @@ def _validate_cached_cv27_stream_manifest(
     expected_n = n_windows * clips_per_window
     if df.empty or not req_cols.issubset(df.columns) or len(df) != expected_n:
         return pd.DataFrame(), {}, set(), "manifest_shape_or_columns_mismatch"
+
+    if meta.get("eligible_pool_sha256") != expected_pool_sha:
+        return pd.DataFrame(), {}, set(), "eligible_pool_inventory_mismatch"
 
     if meta.get("config_sha256") != expected_config_sha:
         return pd.DataFrame(), {}, set(), "config_digest_mismatch"
@@ -945,6 +1032,7 @@ def _validate_cached_cv27_stream_manifest(
         meta_sha = _sha256_bytes(meta_json.read_bytes())
         vkey = (
             "cv27_stream",
+            expected_pool_sha,
             expected_config_sha,
             str(stream_csv.resolve()),
             actual_csv_sha,
@@ -971,9 +1059,10 @@ def build_v2_unlabelled_stream_manifest(
     cache_root: Path = V2_AUDIO_CACHE_DIR,
     use_cache: bool = True,
     source_hash_memo: dict[Path, str] | None = None,
+    pool_inventory_memo: dict[tuple[str, ...], str] | None = None,
     validation_cache: V2ValidationCache | None = None,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """Build exact unexposed CV27 stream manifest with full config, window layout, source, NPY, sidecar, and digest verification."""
+    """Build exact unexposed CV27 stream manifest with pool-inventory, config, window, source, NPY, sidecar & digest verification."""
     prof = cfg["profiles"][profile_name]
     st_cfg = cfg["data"]["stream"]
     if not bool(st_cfg.get("require_exact_cv27", True)) or bool(st_cfg.get("allow_hf_fallback", False)):
@@ -986,13 +1075,25 @@ def build_v2_unlabelled_stream_manifest(
         raise FileNotFoundError(
             "Exact unexposed Common Voice 27 audio directory not found while require_exact_cv27=true."
         )
-    expected_config_sha, _ = compute_stream_config_digest(cfg, profile_name, stream_seed, cv27_dir)
+    exposed_clips = load_exposed_registry(cfg)["exposed_stream_clips"]
+    call_src_hashes = source_hash_memo if source_hash_memo is not None else {}
+
+    all_files = sorted(cv27_dir.glob("*.mp3"), key=lambda p: p.name)
+    if all_files:
+        validate_v2_soundfile_mp3_support(cfg)
+    else:
+        all_files = sorted(cv27_dir.glob("*.wav"), key=lambda p: p.name)
+    unexposed_files = sorted([p for p in all_files if p.stem not in exposed_clips], key=lambda p: p.name)
+    expected_pool_sha = compute_cv27_pool_inventory_sha256(
+        unexposed_files, source_hash_memo=call_src_hashes, pool_inventory_memo=pool_inventory_memo
+    )
+    expected_config_sha, _ = compute_stream_config_digest(
+        cfg, profile_name, stream_seed, cv27_dir, eligible_pool_sha256=expected_pool_sha
+    )
 
     run_dir.mkdir(parents=True, exist_ok=True)
     stream_csv = run_dir / f"stream_manifest_seed{stream_seed}.csv"
     meta_json = run_dir / f"stream_metadata_seed{stream_seed}.json"
-    exposed_clips = load_exposed_registry(cfg)["exposed_stream_clips"]
-    call_src_hashes = source_hash_memo if source_hash_memo is not None else {}
     call_npy_hashes: dict[Path, str] = {}
     forced_regen_cids: set[str] = set()
     rebuild_reason = "built"
@@ -1004,6 +1105,7 @@ def build_v2_unlabelled_stream_manifest(
             meta_json,
             stream_seed=stream_seed,
             expected_cv27_dir=cv27_dir,
+            expected_pool_sha=expected_pool_sha,
             expected_config_sha=expected_config_sha,
             exposed_clips=exposed_clips,
             cache_root=cache_root,
@@ -1022,12 +1124,6 @@ def build_v2_unlabelled_stream_manifest(
     n_stream = n_windows * clips_per_window
     min_dur, max_dur, min_rms = float(st_cfg["min_duration_s"]), float(st_cfg["max_duration_s"]), float(st_cfg["min_rms"])
 
-    all_files = sorted(cv27_dir.glob("*.mp3"), key=lambda p: p.name)
-    if all_files:
-        validate_v2_soundfile_mp3_support(cfg)
-    else:
-        all_files = sorted(cv27_dir.glob("*.wav"), key=lambda p: p.name)
-    unexposed_files = [p for p in all_files if p.stem not in exposed_clips]
     rng = np.random.default_rng(stream_seed)
     perm = rng.permutation(len(unexposed_files))
 
@@ -1083,6 +1179,7 @@ def build_v2_unlabelled_stream_manifest(
         "source": "local_cv27_cohort3_unexposed",
         "parity_status": "exact_cv27_unexposed",
         "profile": str(profile_name),
+        "eligible_pool_sha256": expected_pool_sha,
         "config_sha256": expected_config_sha,
         "resolved_cv27_dir": str(cv27_dir.resolve()),
         "n_windows": int(n_windows),

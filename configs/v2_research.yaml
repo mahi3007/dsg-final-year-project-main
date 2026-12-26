@@ -246,3 +246,8 @@ profiles:
     eval_batch_size: 16
     adapt_batch_size: 4
     stream_seeds: [42, 101, 202, 303, 404]
+
+preflight:
+  t4_vram_budget_mb: 13824.0
+  t4_min_headroom_mb: 1024.0
+  cv27_sample_clips: 16

@@ -25,11 +25,8 @@ import yaml
 from ..data import (
     PROJECT_ROOT,
     TARGET_SR,
-    assign_conversations_to_partitions,
-    clean_edacc_reference,
     load_and_resample_audio,
     load_exposed_registry,
-    map_edacc_accent_stratum,
     resolve_cv27_dir,
     sha256_file,
     verify_partition_disjointness,
@@ -74,7 +71,7 @@ from .provenance import (
     compute_audio_collection_sha256,
     compute_model_weight_sha256,
     decode_v2_hf_audio_entry,
-    fetch_edacc_v2_metadata_inventory,
+    fetch_edacc_v2_blind_canary_candidates,
     load_apptek_v2_df,
     load_dialects_v2_df,
     load_v2_source_hashed_waveform,
@@ -1282,6 +1279,7 @@ def _prepare_real_stage3b_inputs(cfg: dict[str, Any], out_dir: Path) -> dict[str
     v1_cfg = _data_cfg_for_v1(cfg)
     run_validation_cache = V2ValidationCache()
     run_source_hash_memo: dict[Path, str] = {}
+    run_pool_inv_memo: dict[tuple[str, ...], str] = {}
     can_raw, ho_raw, edacc_inv = build_edacc_v2_partitions(
         v1_cfg, "full_gpu", out_dir, use_cache=True, validation_cache=run_validation_cache
     )
@@ -1303,6 +1301,7 @@ def _prepare_real_stage3b_inputs(cfg: dict[str, Any], out_dir: Path) -> dict[str
             stream_seed=int(seed),
             use_cache=True,
             source_hash_memo=run_source_hash_memo,
+            pool_inventory_memo=run_pool_inv_memo,
             validation_cache=run_validation_cache,
         )
         for bad_c in list(_FORBIDDEN_REF_COLS & set(s_df.columns)):
@@ -1552,25 +1551,41 @@ def _evaluate_external_sealed_suite(
     }
 
 
+DEFAULT_T4_VRAM_BUDGET_MB = 13824.0
+DEFAULT_T4_MIN_HEADROOM_MB = 1024.0
+
+
 def run_v2_gpu_preflight(
     *,
     config_path: str | Path | None = None,
     output_dir_override: str | Path | None = None,
-    max_cv27_samples: int = 8,
+    max_cv27_samples: int | None = None,
     max_edacc_samples: int = 2,
     external_samples_per_source: int = 1,
     run_hf_dataset_checks: bool = True,
     run_vram_lifecycle: bool = True,
     require_cuda: bool = False,
+    require_t4_budget: bool = False,
+    t4_budget_mb: float | None = None,
+    min_headroom_mb: float | None = None,
     cv27_dir_override: Path | None = None,
     model_factory: Callable[[], tuple[torch.nn.Module, Any]] | None = None,
     dataset_loader_override: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
+    cuda_mem_probe: Callable[[str], dict[str, float]] | None = None,
 ) -> dict[str, Any]:
-    """Execute pre-Stage-3B runtime preflight: pins, actual CV27 MP3 decode, HF revisions, CUDA RNG, firewall, and 9-ckpt peak VRAM."""
+    """Execute pre-Stage-3B runtime preflight with fail-closed T4 VRAM gate, label-blind EDACC check, and real batch sizes."""
     cfg_path = Path(config_path) if config_path is not None else DEFAULT_V2_CONFIG_PATH
     cfg = copy.deepcopy(load_v2_config(cfg_path))
     pinned_revs = validate_v2_provenance_config(cfg)
     sf_info = validate_v2_soundfile_mp3_support(cfg)
+    prof_gpu = cfg["profiles"]["full_gpu"]
+    eval_bs = int(prof_gpu["eval_batch_size"])
+    adapt_bs = int(prof_gpu["adapt_batch_size"])
+    pf_cfg = cfg.get("preflight", {})
+    eff_cv27_samples = int(max_cv27_samples) if max_cv27_samples is not None else max(int(pf_cfg.get("cv27_sample_clips", 16)), eval_bs)
+    configured_budget_mb = float(t4_budget_mb if t4_budget_mb is not None else pf_cfg.get("t4_vram_budget_mb", DEFAULT_T4_VRAM_BUDGET_MB))
+    configured_headroom_mb = float(min_headroom_mb if min_headroom_mb is not None else pf_cfg.get("t4_min_headroom_mb", DEFAULT_T4_MIN_HEADROOM_MB))
+    enforce_t4_fit = bool(require_cuda or require_t4_budget)
 
     def _pkg_ver(name: str) -> str | None:
         try:
@@ -1584,7 +1599,7 @@ def run_v2_gpu_preflight(
     if "==" in expected_whisper and whisper_ver != expected_whisper.split("==", 1)[1]:
         raise RuntimeError(f"Expected {expected_whisper}, found openai-whisper=={whisper_ver}")
 
-    # 1. Execution guard & Held-Out firewall verification
+    # 1. Execution guard & Held-Out vault isolation verification
     try:
         run_v2_suite(allow_stage3b_execution=False, dry_run=False, config_path=cfg_path)
         raise AssertionError("run_v2_suite(allow_stage3b_execution=False) unexpectedly succeeded")
@@ -1612,8 +1627,8 @@ def run_v2_gpu_preflight(
     except PermissionError:
         pass
 
-    # 2. RNG capture & restore check (including CUDA when available)
-    if require_cuda and not torch.cuda.is_available():
+    # 2. RNG capture & restore check (fails closed if require_cuda=True and CUDA absent)
+    if require_cuda and not torch.cuda.is_available() and cuda_mem_probe is None:
         raise RuntimeError("CUDA requested for preflight (require_cuda=True), but torch.cuda.is_available() is False.")
     rng_snap = capture_rng_state()
     py_a, np_a, tc_a = random.random(), float(np.random.random()), torch.rand(16)
@@ -1649,7 +1664,7 @@ def run_v2_gpu_preflight(
 
         decoded_waveforms: list[np.ndarray] = []
         cv27_records: list[dict[str, Any]] = []
-        for fpath in unexposed_mp3s[: max(1, int(max_cv27_samples))]:
+        for fpath in unexposed_mp3s[: max(1, eff_cv27_samples)]:
             cid = fpath.stem
             wav, _, pmeta = load_v2_source_hashed_waveform(
                 cid, fpath, source_tag="cv27_preflight", cache_root=tmp_cache, target_sr=TARGET_SR
@@ -1677,7 +1692,7 @@ def run_v2_gpu_preflight(
             "audio_content_sha256": cv27_digest,
         }
 
-        # 4. Pinned HF dataset revisions (Canary EDACC only, never Held-Out transcripts)
+        # 4. Pinned HF dataset revisions (genuinely label-blind on EDACC: 'text' column never requested)
         if dataset_loader_override is not None:
             hf_report = dataset_loader_override(cfg)
         elif run_hf_dataset_checks:
@@ -1686,7 +1701,6 @@ def run_v2_gpu_preflight(
             import pyarrow.parquet as pq
             from .external import build_apptek_text_normalizer, load_official_apptek_word_mappings
 
-            # Check official AppTek & runtime scorer packages cleanly
             for pkg_n, exp_v in {
                 "soundfile": str(sf_info["required_soundfile_version"]),
                 "openai-whisper": expected_whisper.split("==", 1)[1] if "==" in expected_whisper else "20250625",
@@ -1696,23 +1710,12 @@ def run_v2_gpu_preflight(
                 if _pkg_ver(pkg_n) != exp_v:
                     raise RuntimeError(f"Runtime parity requires {pkg_n}=={exp_v}, got {_pkg_ver(pkg_n)}")
 
-            # EDACC Canary only (never test_heldout)
             ed_cfg = cfg["data"]["edacc"]
             ed_rev = pinned_revs[f"dataset:{ed_cfg['repo_id']}"]
-            ed_meta = fetch_edacc_v2_metadata_inventory(str(ed_cfg["repo_id"]), ed_rev, use_cache=True)
-            exposed_ed = load_exposed_registry(v1_cfg)
-            elig = ed_meta[
-                ~ed_meta["conv_id"].isin(exposed_ed["exposed_edacc_convs"])
-                & ~ed_meta["speaker_id"].isin(exposed_ed["exposed_edacc_speakers"])
-            ].copy()
-            elig["real_ref"] = elig["text"].map(clean_edacc_reference)
-            elig["stratum"] = elig["accent"].map(lambda a: map_edacc_accent_stratum(a, v1_cfg))
-            elig = elig[(elig["real_ref"].str.split().str.len() >= int(ed_cfg["min_words"])) & (elig["stratum"].notna())].copy()
-            strata_ed = sorted(elig["stratum"].unique().tolist())
-            part_map = assign_conversations_to_partitions(elig, strata=strata_ed)
-            canary_only = elig[elig["conv_id"].map(part_map) == "canary_sentinel"].head(max(1, int(max_edacc_samples)))
+            canary_pool, ed_blind_meta = fetch_edacc_v2_blind_canary_candidates(str(ed_cfg["repo_id"]), ed_rev, v1_cfg)
+            canary_only = canary_pool.head(max(1, int(max_edacc_samples)))
             if canary_only.empty:
-                raise RuntimeError("EDACC Canary preflight sample is empty.")
+                raise RuntimeError("EDACC blind Canary preflight candidate pool is empty.")
             ed_decoded = 0
             for shard_name, srows in canary_only.groupby("shard"):
                 pq_p = hf_hub_download(repo_id=str(ed_cfg["repo_id"]), filename=str(shard_name), repo_type="dataset", revision=ed_rev)
@@ -1731,7 +1734,6 @@ def run_v2_gpu_preflight(
                             break
                         off += nr
 
-            # External pinned datasets
             app_rev = pinned_revs[f"dataset:{ext_cfg['apptek_repo']}"]
             wm, wm_sha = load_official_apptek_word_mappings(str(ext_cfg["apptek_repo"]), revision=app_rev)
             norm_fn, _, _ = build_apptek_text_normalizer(word_dict_to_map=wm, require_official_scorer_parity=True)
@@ -1769,24 +1771,43 @@ def run_v2_gpu_preflight(
                 "status": "verified",
                 "edacc_canary_decoded": int(ed_decoded),
                 "edacc_revision": ed_rev,
+                "edacc_preflight_projected_columns": ed_blind_meta["projected_columns"],
                 "apptek_decoded": int(app_decoded),
                 "apptek_word_mappings_sha256": wm_sha,
                 "westbrook_decoded": int(wb_decoded),
                 "dialects_decoded": int(dial_decoded),
-                "heldout_transcripts_touched": False,
+                "heldout_transcripts_materialized": False,
+                "heldout_transcripts_read": False,
+                "heldout_transcripts_scored": False,
             }
         else:
-            hf_report = {"status": "skipped_by_flag", "heldout_transcripts_touched": False}
+            hf_report = {
+                "status": "skipped_by_flag",
+                "heldout_transcripts_materialized": False,
+                "heldout_transcripts_read": False,
+                "heldout_transcripts_scored": False,
+            }
 
-        # 5. Faithful primary-seed 9-checkpoint retention + peak VRAM lifecycle test
+        # 5. Faithful primary-seed 9-checkpoint retention + real batch-size peak VRAM gate
         if run_vram_lifecycle:
             device = get_default_device()
             model_id = str(cfg["model"]["model_id"])
             model_rev = pinned_revs[f"model:{model_id}"]
             is_cuda = bool(torch.cuda.is_available())
-            if is_cuda:
+            cuda_stats_active = bool(is_cuda or cuda_mem_probe is not None)
+            device_name = (
+                str(torch.cuda.get_device_name(0))
+                if is_cuda
+                else ("simulated_cuda_probe" if cuda_mem_probe is not None else "cpu")
+            )
+            if cuda_mem_probe is not None:
+                before_stats = cuda_mem_probe("before")
+                pre_alloc_mb = float(before_stats.get("allocated_mb", 0.0))
+            elif is_cuda:
+                torch.cuda.synchronize()
                 torch.cuda.empty_cache()
                 torch.cuda.reset_peak_memory_stats()
+                torch.cuda.synchronize()
                 pre_alloc_mb = float(torch.cuda.memory_allocated() / (1024 ** 2))
             else:
                 pre_alloc_mb = 0.0
@@ -1795,10 +1816,20 @@ def run_v2_gpu_preflight(
                 model_factory() if model_factory is not None else load_v2_wav2vec2_asr(model_id, model_rev, device=device)[:2]
             )
             base_weight_sha = compute_model_weight_sha256(base_model)
-            sample_wavs = decoded_waveforms[:2] if decoded_waveforms else [np.zeros(1600, dtype=np.float32)]
-            batch_inputs = proc(sample_wavs, sampling_rate=TARGET_SR, return_tensors="pt", padding=True, return_attention_mask=True)
-            iv = batch_inputs.input_values.to(device)
-            am = batch_inputs.attention_mask.to(device)
+            pool_wavs = decoded_waveforms if decoded_waveforms else [np.zeros(1600, dtype=np.float32)]
+            adapt_wavs = [pool_wavs[i % len(pool_wavs)] for i in range(adapt_bs)]
+            eval_wavs = [pool_wavs[i % len(pool_wavs)] for i in range(eval_bs)]
+
+            adapt_inputs = proc(adapt_wavs, sampling_rate=TARGET_SR, return_tensors="pt", padding=True, return_attention_mask=True)
+            adapt_iv = adapt_inputs.input_values.to(device)
+            adapt_am = adapt_inputs.attention_mask.to(device)
+            eval_inputs = proc(eval_wavs, sampling_rate=TARGET_SR, return_tensors="pt", padding=True, return_attention_mask=True)
+            eval_iv = eval_inputs.input_values.to(device)
+            eval_am = eval_inputs.attention_mask.to(device)
+            if int(adapt_iv.shape[0]) != adapt_bs or int(eval_iv.shape[0]) != eval_bs:
+                raise AssertionError(
+                    f"Preflight batch size mismatch: adapt={int(adapt_iv.shape[0])} vs {adapt_bs}, eval={int(eval_iv.shape[0])} vs {eval_bs}"
+                )
 
             ext_ckpts: dict[str, dict[str, Any]] = {
                 "static": {"model": freeze_model_for_sealed_eval(copy.deepcopy(base_model)), "adapter_obj": None}
@@ -1813,9 +1844,9 @@ def run_v2_gpu_preflight(
                     opt = torch.optim.AdamW([p for p in live_m.parameters() if p.requires_grad], lr=float(cfg["ua_suta"]["lr"]))
                     opt.zero_grad(set_to_none=True)
                     live_m.train()
-                    out = live_m(iv, attention_mask=am)
+                    out = live_m(adapt_iv, attention_mask=adapt_am)
                     logits = out.logits if hasattr(out, "logits") else out[0]
-                    out_lens = get_ctc_output_lengths(live_m, am, int(logits.shape[1]), int(logits.shape[0]))
+                    out_lens = get_ctc_output_lengths(live_m, adapt_am, int(logits.shape[1]), int(logits.shape[0]))
                     loss, _ = compute_official_suta_loss(
                         logits,
                         out_lens,
@@ -1849,47 +1880,103 @@ def run_v2_gpu_preflight(
                 }
                 del static_teacher
 
-            # Simulate external sealed inference pass with all 9 seed-42 checkpoints simultaneously resident
             with torch.no_grad():
                 for arm_entry in ext_ckpts.values():
                     m_eval = arm_entry["model"]
                     assert_model_frozen_for_sealed_eval(m_eval, "preflight")
-                    _ = m_eval(iv, attention_mask=am)
+                    _ = m_eval(eval_iv, attention_mask=eval_am)
 
             retained_cnt = len(ext_ckpts)
-            if is_cuda:
+            adapt_shape = list(adapt_iv.shape)
+            eval_shape = list(eval_iv.shape)
+            if cuda_mem_probe is not None:
+                pk = cuda_mem_probe("peak")
+                peak_alloc_mb = float(pk["peak_allocated_mb"])
+                peak_res_mb = float(pk["peak_reserved_mb"])
+                total_vram_mb: float | None = float(pk["total_vram_mb"])
+                device_name = str(pk.get("device_name", device_name))
+            elif is_cuda:
+                torch.cuda.synchronize()
                 peak_alloc_mb = float(torch.cuda.max_memory_allocated() / (1024 ** 2))
                 peak_res_mb = float(torch.cuda.max_memory_reserved() / (1024 ** 2))
                 total_vram_mb = float(torch.cuda.get_device_properties(0).total_memory / (1024 ** 2))
-                fits_t4: bool | None = bool(peak_alloc_mb < 15360.0 and peak_res_mb <= total_vram_mb)
             else:
-                peak_alloc_mb, peak_res_mb, total_vram_mb, fits_t4 = 0.0, 0.0, None, None
+                peak_alloc_mb, peak_res_mb, total_vram_mb = 0.0, 0.0, None
 
             _release_model_references(ext_ckpts, base_model)
-            del iv, am, batch_inputs, ext_ckpts, base_model, proc
-            post_alloc_mb = float(torch.cuda.memory_allocated() / (1024 ** 2)) if is_cuda else 0.0
+            del adapt_iv, adapt_am, adapt_inputs, eval_iv, eval_am, eval_inputs, ext_ckpts, base_model, proc
+            if cuda_mem_probe is not None:
+                af = cuda_mem_probe("after")
+                post_alloc_mb = float(af.get("allocated_mb", 0.0))
+                post_res_mb = float(af.get("reserved_mb", 0.0))
+            elif is_cuda:
+                torch.cuda.empty_cache()
+                torch.cuda.synchronize()
+                post_alloc_mb = float(torch.cuda.memory_allocated() / (1024 ** 2))
+                post_res_mb = float(torch.cuda.memory_reserved() / (1024 ** 2))
+            else:
+                post_alloc_mb, post_res_mb = 0.0, 0.0
+
+            if cuda_stats_active and total_vram_mb is not None:
+                effective_budget_mb = min(configured_budget_mb, total_vram_mb - configured_headroom_mb)
+                alloc_ok = bool(peak_alloc_mb <= effective_budget_mb)
+                reserved_ok = bool(peak_res_mb <= effective_budget_mb)
+                headroom_ok = bool(peak_res_mb <= (total_vram_mb - configured_headroom_mb))
+                fits_t4: bool | None = bool(alloc_ok and reserved_ok and headroom_ok)
+                vram_status = "verified_cuda" if fits_t4 else "failed_over_t4_budget"
+            else:
+                effective_budget_mb = configured_budget_mb
+                fits_t4 = None
+                vram_status = "cpu_synthetic_not_cuda" if model_factory is not None else "cpu_only_not_cuda"
+
             vram_report = {
-                "status": "verified",
+                "status": vram_status,
                 "device": str(device),
+                "device_name": device_name,
                 "model_id": model_id,
                 "model_revision": model_rev,
                 "base_weight_sha256": base_weight_sha,
+                "adapt_batch_size_exercised": int(adapt_bs),
+                "eval_batch_size_exercised": int(eval_bs),
+                "adapt_tensor_shape": adapt_shape,
+                "eval_tensor_shape": eval_shape,
                 "simultaneously_retained_checkpoints": int(retained_cnt),
                 "dmsuta_bank_retained": True,
                 "pre_alloc_mb": round(pre_alloc_mb, 2),
                 "peak_vram_allocated_mb": round(peak_alloc_mb, 2),
                 "peak_vram_reserved_mb": round(peak_res_mb, 2),
                 "post_release_vram_allocated_mb": round(post_alloc_mb, 2),
+                "post_release_vram_reserved_mb": round(post_res_mb, 2),
                 "device_total_vram_mb": round(total_vram_mb, 2) if total_vram_mb is not None else None,
+                "configured_t4_budget_mb": round(configured_budget_mb, 2),
+                "min_headroom_mb": round(configured_headroom_mb, 2),
+                "effective_budget_mb": round(effective_budget_mb, 2),
                 "fits_16gb_t4_budget": fits_t4,
             }
         else:
-            vram_report = {"status": "skipped_by_flag"}
+            vram_report = {"status": "skipped_by_flag", "fits_16gb_t4_budget": None}
+
+    if vram_report["status"] == "failed_over_t4_budget":
+        overall_status = "failed_over_t4_budget"
+    elif (
+        vram_report["status"] == "verified_cuda"
+        and hf_report.get("status") == "verified"
+        and rng_report["cuda_rng_parity"] is True
+    ):
+        overall_status = "verified_gpu_ready"
+    else:
+        overall_status = "partial_or_cpu_only_not_gpu_ready"
 
     report = {
         "protocol_id": cfg["protocol"]["id"],
+        "overall_status": overall_status,
         "stage3b_execution_blocked_by_default": True,
-        "heldout_firewall_verified": True,
+        "heldout_firewall": {
+            "deferred_scoring_boundary_verified": True,
+            "unlabelled_manifest_strips_transcripts": True,
+            "edacc_preflight_transcript_text_materialized": bool(hf_report.get("heldout_transcripts_materialized", False)),
+            "edacc_preflight_heldout_transcripts_scored": bool(hf_report.get("heldout_transcripts_scored", False)),
+        },
         "soundfile_support": sf_info,
         "packages": {
             "soundfile": _pkg_ver("soundfile"),
@@ -1906,6 +1993,15 @@ def run_v2_gpu_preflight(
         out_dir = Path(output_dir_override)
         out_dir.mkdir(parents=True, exist_ok=True)
         (out_dir / "preflight_report.json").write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
+
+    if vram_report["status"] == "failed_over_t4_budget" and enforce_t4_fit:
+        raise RuntimeError(
+            f"GPU VRAM preflight exceeded conservative T4 budget: "
+            f"peak_alloc={vram_report['peak_vram_allocated_mb']} MB, "
+            f"peak_reserved={vram_report['peak_vram_reserved_mb']} MB, "
+            f"effective_budget={vram_report['effective_budget_mb']} MB, "
+            f"total={vram_report['device_total_vram_mb']} MB."
+        )
     return report
 
 

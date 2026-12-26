@@ -29,7 +29,8 @@ def main() -> None:
     parser.add_argument("--preflight-out", type=str, default=None, help="Optional directory to write preflight_report.json")
     parser.add_argument("--skip-hf-datasets", action="store_true", help="Skip HuggingFace dataset checks during offline/CPU preflight")
     parser.add_argument("--skip-vram-lifecycle", action="store_true", help="Skip model/VRAM lifecycle simulation during local preflight")
-    parser.add_argument("--require-cuda", action="store_true", help="Fail closed if CUDA is unavailable during preflight")
+    parser.add_argument("--require-cuda", action="store_true", help="Fail closed if CUDA is unavailable or T4 budget is exceeded")
+    parser.add_argument("--require-t4-budget", action="store_true", help="Fail closed if peak VRAM exceeds conservative 16-GB T4 budget")
     parser.add_argument("--dry-run", action="store_true", help="Execute full Stage 3B pipeline end-to-end on synthetic dry-run fixture")
     parser.add_argument("--unlock-stage3b", action="store_true", help="Explicitly unlock Stage 3B execution (DO NOT use in Stage 3A)")
     args = parser.parse_args()
@@ -53,8 +54,11 @@ def main() -> None:
             run_hf_dataset_checks=not args.skip_hf_datasets,
             run_vram_lifecycle=not args.skip_vram_lifecycle,
             require_cuda=bool(args.require_cuda),
+            require_t4_budget=bool(args.require_t4_budget),
         )
         print(json.dumps(out, indent=2, default=str))
+        if out.get("overall_status") == "failed_over_t4_budget":
+            raise SystemExit(1)
         return
 
     res = run_v2_suite(
