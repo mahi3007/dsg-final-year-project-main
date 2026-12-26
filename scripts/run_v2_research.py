@@ -1,0 +1,42 @@
+"""Stage 3A/3B v2_research CLI: Engineering Diagnostics & Guarded Runner."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from ua_dsg_ctta.v2 import (
+    build_machine_readable_arm_manifest,
+    collect_reproducibility_manifest,
+    load_v2_config,
+    run_v2_suite,
+)
+from ua_dsg_ctta.v2.runner_v2 import DEFAULT_V2_CONFIG_PATH
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="UA-DSG-CTTA v2_research CLI (Stage 3A diagnostics / Stage 3B guarded)")
+    parser.add_argument("--config", type=str, default=str(DEFAULT_V2_CONFIG_PATH), help="Path to v2_research.yaml")
+    parser.add_argument("--print-manifest", action="store_true", help="Print reconciled 9+2 arm manifest JSON")
+    parser.add_argument("--print-hashes", action="store_true", help="Print Stage 3A SHA-256 reproducibility hashes JSON")
+    parser.add_argument("--unlock-stage3b", action="store_true", help="Explicitly unlock Stage 3B execution (DO NOT use in Stage 3A)")
+    args = parser.parse_args()
+
+    cfg = load_v2_config(args.config)
+    if args.print_manifest:
+        print(json.dumps(build_machine_readable_arm_manifest(cfg), indent=2))
+        return
+    if args.print_hashes:
+        print(json.dumps(collect_reproducibility_manifest(cfg, config_path=args.config), indent=2))
+        return
+
+    res = run_v2_suite(allow_stage3b_execution=bool(args.unlock_stage3b), config_path=args.config)
+    print(json.dumps(res, indent=2))
+
+
+if __name__ == "__main__":
+    main()

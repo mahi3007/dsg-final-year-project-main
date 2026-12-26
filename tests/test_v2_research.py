@@ -1,0 +1,757 @@
+"""Stage 3A deterministic fixture & boundary verification tests for v2_research.
+
+Note: All unit and trajectory checks here use synthetic fixtures (_TinyCTC, _DummyProc)
+to establish implementation correctness, architectural boundaries, and internal consistency;
+they are never scientific/ASR performance findings.
+"""
+
+from __future__ import annotations
+
+import copy
+import random
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+import torch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from ua_dsg_ctta.v2 import (
+    ARM_MANIFEST,
+    TIER2_REFERENCES,
+    AWMCAdapter,
+    CanaryEvalFrame,
+    CSUTAAdapter,
+    DMSUTABankAdapter,
+    DSUTAAdapter,
+    EpisodicSUTARunner,
+    IsolatedOfflineEvaluator,
+    NI_MARGIN_DEFAULT,
+    SealedHeldOutVault,
+    UnlabelledStreamBatch,
+    V2DsgConfig,
+    aggregate_multi_seed_clip_counts,
+    apply_holm_bonferroni,
+    assess_bootstrap_tail_stability,
+    assert_model_frozen_for_sealed_eval,
+    build_apptek_connected_components,
+    build_machine_readable_arm_manifest,
+    capture_atomic_state,
+    classify_gate_usefulness,
+    clean_v2_text,
+    collect_reproducibility_manifest,
+    compute_ni_operating_characteristics,
+    compute_official_suta_loss,
+    compute_state_sha256,
+    evaluate_v2_dsg_gate,
+    freeze_model_for_sealed_eval,
+    load_official_apptek_word_mappings,
+    load_v2_config,
+    restore_atomic_state,
+    run_v2_arm_trajectory,
+    run_v2_suite,
+    run_v2_tier2_reference_arm,
+    score_apptek_segments_df,
+    summarize_apptek_sealed_evaluation,
+    summarize_v2_paired_contrast,
+    summarize_v2_primary_comparisons,
+    summarize_westbrook_by_corpus,
+)
+
+
+class _TinyV2CTC(torch.nn.Module):
+    """Minimal deterministic fixture matching Wav2Vec2 LayerNorm/proj/encoder.bias structure."""
+
+    def __init__(self, d_model: int = 16, vocab: int = 10, pad_token_id: int = 0):
+        super().__init__()
+        self.config = type("Cfg", (), {"pad_token_id": pad_token_id})()
+        self.proj = torch.nn.Linear(d_model, d_model)
+        self.encoder = torch.nn.Module()
+        self.encoder.layers = torch.nn.ModuleList(
+            [
+                torch.nn.ModuleDict({
+                    "lin": torch.nn.Linear(d_model, d_model),
+                    "layer_norm": torch.nn.LayerNorm(d_model),
+                })
+            ]
+        )
+        self.head = torch.nn.Linear(d_model, vocab)
+
+    def forward(self, input_values: torch.Tensor, attention_mask: torch.Tensor | None = None):
+        x = self.proj(input_values)
+        blk = self.encoder.layers[0]
+        x = blk["layer_norm"](blk["lin"](x))
+        return type("Out", (), {"logits": self.head(x)})()
+
+    def _get_feat_extract_output_lengths(self, input_lengths: torch.Tensor) -> torch.Tensor:
+        return input_lengths
+
+
+class _DummyV2Proc:
+    def __init__(self, pad_token_id: int = 0):
+        self.tokenizer = type("Tok", (), {"pad_token_id": pad_token_id})()
+
+    def __call__(self, audios, sampling_rate=16000, return_tensors="pt", padding=True, return_attention_mask=True):
+        max_len = max(len(a) for a in audios)
+        vals = torch.zeros((len(audios), max_len, 16), dtype=torch.float32)
+        mask = torch.zeros((len(audios), max_len), dtype=torch.long)
+        for i, a in enumerate(audios):
+            n = len(a)
+            t = torch.tensor(a, dtype=torch.float32).unsqueeze(-1).repeat(1, 16)
+            vals[i, :n, :] = t
+            mask[i, :n] = 1
+        return type("Batch", (), {"input_values": vals, "attention_mask": mask})()
+
+    def batch_decode(self, ids):
+        return [" ".join(str(int(x)) for x in row if int(x) != 0) or "1" for row in ids]
+
+
+def _make_edacc_fixture_df(split: str, conv_prefix: str, strata_list: list[str], n_convs_per_stratum: int = 2) -> pd.DataFrame:
+    rows = []
+    cid_num = 0
+    for g in strata_list:
+        for k in range(n_convs_per_stratum):
+            conv_id = f"{conv_prefix}_{g}_{k}"
+            for spk_idx in range(2):
+                spk_id = f"{conv_id}_spk{spk_idx}"
+                for u in range(2):
+                    cid_num += 1
+                    rows.append({
+                        "clip_id": f"{conv_prefix}_clip_{cid_num:03d}",
+                        "conv_id": conv_id,
+                        "speaker_id": spk_id,
+                        "stratum": g,
+                        "split": split,
+                        "window": 0,
+                        "duration_s": 0.2,
+                        "corpus_src": "edacc",
+                        "ref": f"{g.split('_')[0]} word {cid_num}",
+                        "waveform": np.linspace(0.05, 0.25, 16, dtype=np.float32) + 0.01 * spk_idx,
+                    })
+    return pd.DataFrame(rows)
+
+
+def test_reconciled_9_arm_manifest_and_yaml_parity():
+    cfg = load_v2_config()
+    manifest = build_machine_readable_arm_manifest(cfg)
+    assert manifest["comparable_cross_corpus_arm_count"] == 9
+    assert manifest["protocol_matched_v2_primary_count"] == 8
+    assert manifest["historical_bridge_comparator_count"] == 1
+    assert manifest["historical_bridge_comparator_ids"] == ["legacy_ungated_continual"]
+    assert ARM_MANIFEST["legacy_ungated_continual"].comparison_role == "historical_bridge_comparator"
+    assert ARM_MANIFEST["ua_dsg_ctta"].comparison_role == "protocol_matched_v2_primary"
+    assert len(ARM_MANIFEST) == 9
+    assert "legacy_ungated_continual" in ARM_MANIFEST
+    assert manifest["tier2_target_reference_count"] == 2
+    assert set(manifest["tier2_target_reference_ids"]) == {"tier2_episodic_suta", "tier2_dsuta_full"}
+    assert set(manifest["comparable_cross_corpus_arm_ids"]).isdisjoint(set(TIER2_REFERENCES.keys()))
+
+    assert cfg["data"]["edacc"]["stratum_map"]["Irish English"] == "UK_British_Isles"
+    assert cfg["data"]["stream"]["require_exact_cv27"] is True
+    assert cfg["data"]["stream"]["allow_hf_fallback"] is False
+    assert cfg["data"]["external"]["require_official_scorer_parity"] is True
+    assert cfg["dsg"]["multiplicity_rule"] == "uniform_sequential_bonferroni"
+    assert cfg["dsg"]["error_control_scope"] == "per_trajectory"
+    assert cfg["dsg"]["research_cross_seed_scope"] == "cross_seed_experiment"
+    assert cfg["dsg"]["n_bootstrap_gate"] == 200000
+    assert cfg["dsg"]["n_bootstrap_cross_seed_sensitivity"] == 1000000
+    assert clean_v2_text("hello ((unintelligible)) WORLD") == "hello world"
+
+
+def test_official_suta_loss_and_episodic_vs_csuta_reset():
+    # Custom blank_id=3 verifies non-hardcoded blank indexing
+    logits = torch.full((1, 8, 8), -4.0)
+    logits[0, :5, 3] = 6.0
+    logits[0, 5:, 2] = 1.5
+    loss_val, info = compute_official_suta_loss(logits, torch.tensor([8]), blank_id=3, non_blank=True, reweight_mcc=True)
+    assert torch.isfinite(loss_val) and info["collapse"] is False
+    assert info["n_non_blank_em_frames"] == 3
+
+    # All-blank frames cleanly return collapse=True without NaN
+    blank_logits = torch.full((1, 6, 8), -5.0)
+    blank_logits[0, :, 3] = 5.0
+    loss_b, info_b = compute_official_suta_loss(blank_logits, torch.tensor([6]), blank_id=3, non_blank=True)
+    assert torch.isfinite(loss_b) and info_b["collapse"] is True
+
+    torch.manual_seed(0)
+    model_ep = _TinyV2CTC()
+    proc = _DummyV2Proc()
+    ep = EpisodicSUTARunner(model=model_ep, processor=proc, lr=1e-2, steps=3, blank_id=0)
+    init_snap = {k: v.clone() for k, v in ep.init_weights.items()}
+    x = torch.randn(1, 6, 16)
+    _hyp, _ = ep.adapt_and_predict_single(x)
+    # Episodic must restore init_weights & init_opt after decoding
+    for n, p in model_ep.named_parameters():
+        if n in init_snap:
+            assert torch.allclose(p, init_snap[n], atol=0.0)
+    assert len(ep.optimizer.state_dict()["state"]) == 0
+
+    # CSUTA keeps updates continually across utterances
+    model_cs = _TinyV2CTC()
+    cs = CSUTAAdapter(model=model_cs, lr=1e-2, steps=1, blank_id=0)
+    before = model_cs.proj.weight.clone()
+    cs.step_utterance(x)
+    assert cs.adapt_count == 1
+    assert not torch.allclose(model_cs.proj.weight, before)
+
+
+def test_dsuta_slow_lii_reset_zero_std_and_tier2_fast_steps():
+    torch.manual_seed(1)
+    model = _TinyV2CTC()
+    proc = _DummyV2Proc()
+    dsuta = DSUTAAdapter(
+        model=model,
+        processor=proc,
+        lr=5e-3,
+        buffer_size=5,
+        fast_steps=3,
+        domain_k=10,
+        patience=2,
+        z_threshold=2.0,
+        blank_id=0,
+    )
+    x = torch.ones(1, 6, 16) * 0.25
+    # First 4 steps buffer only -> no optimizer update
+    for _ in range(4):
+        st = dsuta.step_utterance(x)
+        assert st["did_slow_update"] is False
+    st5 = dsuta.step_utterance(x)
+    assert st5["did_slow_update"] is True
+
+    # Force domain construction complete at K=10 with zero std edge case + high incoming LII -> triggers patience=2 reset
+    for _ in range(5):
+        dsuta.step_utterance(x)
+    assert dsuta.domain_weights is not None
+    dsuta.stat_mu = 0.0
+    dsuta.stat_std = 0.0  # Must not divide by zero
+    # Make LII strongly positive by monkeypatching _compute_lii_list cleanly
+    orig_lii = dsuta._compute_lii_list
+    dsuta._compute_lii_list = lambda samples: [1.0 for _ in samples]
+    for _ in range(5):
+        res_p1 = dsuta.step_utterance(x)
+    assert dsuta.fail_cnt == 1 and res_p1["did_reset"] is False
+    for _ in range(5):
+        res_p2 = dsuta.step_utterance(x)
+    assert res_p2["did_reset"] is True
+    assert len(dsuta.reset_steps) == 1
+    assert dsuta.domain_weights is None
+    dsuta._compute_lii_list = orig_lii
+
+    # Tier 2 fast adaptation restores slow meta-weights cleanly after decoding
+    meta_snap = {n: p.detach().clone() for n, p in model.named_parameters() if n in dsuta.trainable_names}
+    _ = dsuta.adapt_and_predict_fast(x)
+    for n, p in model.named_parameters():
+        if n in meta_snap:
+            assert torch.allclose(p, meta_snap[n], atol=0.0)
+
+
+def test_awmc_and_dmsuta_bank_internal_consistency():
+    """Verify internal consistency of AWMC and independent DMSUTA Eq. 1-5 reimplementation."""
+    torch.manual_seed(2)
+    m_aw = _TinyV2CTC()
+    proc = _DummyV2Proc()
+    aw = AWMCAdapter(m_aw, proc, lr=1e-3, ema_alpha=0.99, steps=1, blank_id=0)
+    assert any("layer_norm" in n for n in aw.trainable_names)
+    assert any(n.startswith("encoder.") and n.endswith(".bias") for n in aw.trainable_names)
+    anchor_before = {k: v.clone() for k, v in aw.anchor_weights.items()}
+    x = torch.randn(1, 6, 16)
+    aw.step_utterance(x)
+    for k, v in aw.anchor_weights.items():
+        assert torch.allclose(v, anchor_before[k], atol=0.0)
+    assert aw.ema_task_vector is not None
+
+    # DMSUTA internal consistency: lazy activation, EMA update, Eq. 5 reset, zero-mutation inference
+    m_dm = _TinyV2CTC()
+    dm = DMSUTABankAdapter(m_dm, proc, bank_size=4, lr=5e-3, ema_alpha=0.94, max_updates=2, inactivity_limit=1, aug_seed=7)
+    assert dm.active_mask == [True, False, False, False]
+    dm.step_utterance(x)
+    assert dm.update_counts[0] == 1
+    # Trigger Eq. 5 reset on max_updates > 2
+    dm.update_counts[0] = 3
+    dm.step_utterance(x)
+    assert dm.resets_count >= 1
+
+    # predict_bank_inference must leave bank weights, counts, and resets untouched
+    snap_state = copy.deepcopy(dm.get_mutable_state())
+    _txt, picked = dm.predict_bank_inference(x)
+    assert len(picked) >= 1
+    after_state = dm.get_mutable_state()
+    assert after_state["update_counts"] == snap_state["update_counts"]
+    assert after_state["resets_count"] == snap_state["resets_count"]
+    assert after_state["active_mask"] == snap_state["active_mask"]
+    for b0, b1 in zip(snap_state["bank_weights"], after_state["bank_weights"]):
+        for k in b0:
+            assert torch.allclose(b0[k], b1[k], atol=0.0)
+
+
+def test_v2_dsg_15_hypotheses_ucb_checks_and_tail_stability():
+    cfg_traj = V2DsgConfig(alpha_seq=0.05, n_windows=8, n_seeds_experiment=5, error_control_scope="per_trajectory", gate_mode="full_v2")
+    assert cfg_traj.num_hypotheses_per_look(4) == 15
+    assert cfg_traj.total_family_hypotheses(4) == 120
+    assert abs(cfg_traj.adjusted_alpha_per_look(4) - (0.05 / 120.0)) < 1e-12
+    assert abs(cfg_traj.ucb_percentile(4) - (100.0 * (1.0 - 0.05 / 120.0))) < 1e-8
+
+    cfg_cross = V2DsgConfig(alpha_seq=0.05, n_windows=8, n_seeds_experiment=5, error_control_scope="cross_seed_experiment", gate_mode="full_v2")
+    assert cfg_cross.total_family_hypotheses(4) == 600
+    assert V2DsgConfig(gate_mode="wer_only", n_windows=8).num_hypotheses_per_look(4) == 2
+
+    # Build 4-stratum Canary DataFrame where overall & disparity look safe in point estimate,
+    # BUT worst stratum regresses > UCB limit (+2.00 pp) -> must fail closed on H11/H12!
+    strata = ["ExpandingCircle_L2", "OuterCircle_English", "UK_British_Isles", "US_Mainstream"]
+    rows_s, rows_c = [], []
+    cid = 0
+    for g in strata:
+        for conv_k in range(4):
+            conv_id = f"can_{g}_{conv_k}"
+            for u in range(2):
+                cid += 1
+                ref_w = 20
+                base_err = {"ExpandingCircle_L2": 10, "OuterCircle_English": 6, "UK_British_Isles": 4, "US_Mainstream": 2}[g]
+                rows_s.append({"clip_id": f"c_{cid:03d}", "conv_id": conv_id, "speaker_id": f"{conv_id}_s", "stratum": g, "split": "canary", "subs": base_err, "dels": 0, "ins": 0, "ref_words": ref_w})
+                # Make worst stratum worsen cleanly by 1 error while best improves slightly (point overall ~ neutral, UCB worst > +2.0 pp)
+                c_err = base_err + (1 if g == "ExpandingCircle_L2" and conv_k in (0, 1) else 0)
+                rows_c.append({"clip_id": f"c_{cid:03d}", "conv_id": conv_id, "speaker_id": f"{conv_id}_s", "stratum": g, "split": "canary", "subs": c_err, "dels": 0, "ins": 0, "ref_words": ref_w})
+
+    sdf = pd.DataFrame(rows_s)
+    cdf = pd.DataFrame(rows_c)
+    gate_cfg = V2DsgConfig(n_bootstrap=2000, n_windows=8, gate_mode="full_v2")
+    res = evaluate_v2_dsg_gate(sdf, sdf, cdf, cfg=gate_cfg)
+    assert res["accepted"] is False
+    assert res["multiplicity_rule"] == "uniform_sequential_bonferroni"
+    assert res["pass_flags"]["worst_vs_live"] is False
+    assert any("H11_worst_vs_live" in r for r in res["rejection_reasons"])
+
+    # Stability trajectory check on synthetic DataFrames
+    stab = assess_bootstrap_tail_stability(sdf, sdf, cdf, replicate_counts=(500, 1000, 2000), base_cfg=gate_cfg, seed=42)
+    assert len(stab["trajectory"]) == 3
+    assert stab["effective_canary_conversations"] == 16
+
+
+def test_complete_atomic_rollback_all_mutable_states():
+    torch.manual_seed(11)
+    model = _TinyV2CTC()
+    proc = _DummyV2Proc()
+    adapter = DMSUTABankAdapter(model, proc, bank_size=3, lr=1e-2, aug_seed=99)
+    scheduler = torch.optim.lr_scheduler.StepLR(adapter.optimizer, step_size=1, gamma=0.5)
+    scaler = torch.amp.GradScaler("cpu", enabled=True)
+    ext_gen = np.random.default_rng(777)
+    ctrl_state = {"eff_lr": 1e-2, "window": 1, "accepted_count": 2}
+
+    # Prime AdamW moment estimates before capturing atomic snapshot
+    x0 = torch.randn(1, 5, 16)
+    adapter.step_utterance(x0)
+    scheduler.step()
+
+    random.seed(123)
+    np.random.seed(123)
+    snap = capture_atomic_state(
+        model=model,
+        trainable_names=adapter.trainable_names,
+        optimizer=adapter.optimizer,
+        scheduler=scheduler,
+        controller_state=ctrl_state,
+        adapter_obj=adapter,
+        scaler=scaler,
+        np_generator=ext_gen,
+    )
+    sha_before = compute_state_sha256(snap)
+    expected_py = random.random()
+    expected_np = float(np.random.random())
+    expected_gen = float(ext_gen.random())
+    expected_torch = float(torch.rand(1).item())
+    expected_aug = float(adapter.aug_rng.random())
+
+    # Mutate all domains (weights, AdamW moments, scheduler, scaler, bank/aug_rng, controller, all RNGs)
+    adapter.step_utterance(x0 * 2.0)
+    scheduler.step()
+    scaler.load_state_dict({**scaler.state_dict(), "scale": 256.0, "_growth_tracker": 17})
+    ctrl_state["eff_lr"] = 1e-5
+    ctrl_state["accepted_count"] = 99
+    _ = [random.random() for _ in range(5)]
+    _ = np.random.random(5)
+    _ = ext_gen.random(5)
+    _ = torch.rand(5)
+    _ = adapter.aug_rng.random(5)
+
+    # Mutated state must produce a strictly different SHA-256 digest
+    mutated_snap = capture_atomic_state(
+        model=model, trainable_names=adapter.trainable_names, optimizer=adapter.optimizer,
+        scheduler=scheduler, controller_state=ctrl_state, adapter_obj=adapter, scaler=scaler, np_generator=ext_gen,
+    )
+    assert compute_state_sha256(mutated_snap) != sha_before
+
+    # Execute complete atomic rollback
+    restore_atomic_state(
+        snap,
+        model=model,
+        optimizer=adapter.optimizer,
+        scheduler=scheduler,
+        controller_target=ctrl_state,
+        adapter_obj=adapter,
+        scaler=scaler,
+        np_generator=ext_gen,
+        restore_rng=True,
+    )
+
+    # Reset random/numpy/torch/gen draws match bit-for-bit AND live state SHA-256 matches pre-update SHA-256
+    post_restore_snap = capture_atomic_state(
+        model=model, trainable_names=adapter.trainable_names, optimizer=adapter.optimizer,
+        scheduler=scheduler, controller_state=ctrl_state, adapter_obj=adapter, scaler=scaler, np_generator=ext_gen,
+    )
+    assert compute_state_sha256(post_restore_snap) == sha_before
+    for n, p in model.named_parameters():
+        if n in snap.weights:
+            assert torch.equal(p, snap.weights[n])
+    assert scaler.state_dict() == snap.scaler_state
+    assert scheduler.state_dict() == snap.scheduler_state
+    assert ctrl_state == {"eff_lr": 1e-2, "window": 1, "accepted_count": 2}
+    assert random.random() == expected_py
+    assert float(np.random.random()) == expected_np
+    assert float(ext_gen.random()) == expected_gen
+    assert float(torch.rand(1).item()) == expected_torch
+    assert float(adapter.aug_rng.random()) == expected_aug
+
+
+def test_architectural_heldout_firewall_and_counterfactual_isolation():
+    strata = ["ExpandingCircle_L2", "OuterCircle_English", "UK_British_Isles", "US_Mainstream"]
+    can_df = _make_edacc_fixture_df("canary_sentinel", "can", strata, n_convs_per_stratum=2)
+    ho_clean = _make_edacc_fixture_df("test_heldout", "ho", strata, n_convs_per_stratum=2)
+    ho_corrupt = ho_clean.copy()
+    ho_corrupt["ref"] = "TOTALLY SCRAMBLED CORRUPT HELD OUT TRANSCRIPTS 999 ZZZ"
+
+    stream_rows = []
+    for w in (1, 2):
+        for i in range(4):
+            stream_rows.append({
+                "clip_id": f"st_w{w}_{i}",
+                "stratum": strata[i % 4],
+                "split": "stream",
+                "window": w,
+                "duration_s": 0.2,
+                "corpus_src": "cv27",
+                "speaker_id": f"cv_spk_{w}_{i}",
+                "waveform": np.linspace(0.1, 0.4, 16, dtype=np.float32) + 0.02 * w,
+                "ref": "SHOULD BE STRIPPED",
+            })
+    stream_df = pd.DataFrame(stream_rows)
+
+    # Architectural firewall tests
+    with pytest.raises(PermissionError):
+        UnlabelledStreamBatch(window_id=1, clips_df=stream_df[stream_df["window"] == 1])
+    with pytest.raises(PermissionError):
+        UnlabelledStreamBatch.from_manifest(ho_clean, window_id=1)
+    with pytest.raises(PermissionError):
+        CanaryEvalFrame(ho_clean)
+    with pytest.raises(PermissionError):
+        evaluate_v2_dsg_gate(ho_clean, ho_clean, ho_clean)
+    with pytest.raises(PermissionError):
+        run_v2_suite(allow_stage3b_execution=False)
+
+    canary_frame = CanaryEvalFrame(can_df)
+    vault_a = SealedHeldOutVault(ho_clean)
+    vault_b = SealedHeldOutVault(ho_corrupt)
+    canary_frame.assert_disjoint_from(vault_a)
+
+    # Passing vault.unlabelled_eval_manifest() directly into CanaryEvalFrame or gate must fail closed
+    with pytest.raises(PermissionError):
+        CanaryEvalFrame(vault_a.unlabelled_eval_manifest(), require_refs=False)
+
+    # Adversarial attacks: disguise Held-Out clip/conv IDs or offline_audit_only rows as split="canary"
+    disguised_ho = ho_clean.copy()
+    disguised_ho["split"] = "canary"
+    with pytest.raises(PermissionError):
+        evaluate_v2_dsg_gate(
+            disguised_ho, disguised_ho, disguised_ho,
+            forbidden_clip_ids=vault_a.clip_ids, forbidden_conv_ids=vault_a.conv_ids,
+        )
+    spoofed_audit = can_df.copy()
+    spoofed_audit["offline_audit_only"] = True
+    with pytest.raises(PermissionError):
+        evaluate_v2_dsg_gate(spoofed_audit, spoofed_audit, spoofed_audit)
+
+    cfg = load_v2_config()
+    cfg["profiles"]["full_gpu"]["adapt_batch_size"] = 2
+    proc = _DummyV2Proc()
+    gate_cfg = V2DsgConfig(n_bootstrap=1000, n_windows=2, gate_mode="full_v2")
+
+    def _run_once(vault: SealedHeldOutVault) -> dict:
+        torch.manual_seed(42)
+        m0 = _TinyV2CTC()
+        teacher = copy.deepcopy(m0)
+        off = IsolatedOfflineEvaluator(vault, strata=strata, n_bootstrap=500)
+        st_res = run_v2_arm_trajectory(
+            "static", cfg, stream_df=stream_df, canary_frame=canary_frame, heldout_vault=vault,
+            offline_evaluator=off, model_and_processor=(copy.deepcopy(m0), proc), eval_bs_override=4,
+        )
+        out = run_v2_arm_trajectory(
+            "ua_dsg_ctta", cfg, stream_df=stream_df, canary_frame=canary_frame, heldout_vault=vault,
+            offline_evaluator=off, static_canary_scored_df=st_res["canary_final_df"],
+            static_heldout_scored_df=st_res["heldout_final_df"],
+            model_and_processor=(m0, proc), static_teacher_model=teacher,
+            eval_bs_override=4, dsg_cfg_override=gate_cfg,
+        )
+        return {"traj": out, "cf_df": off.to_dataframe()}
+
+    r_clean = _run_once(vault_a)
+    r_corr = _run_once(vault_b)
+
+    # Gate decisions & adapted weights MUST be invariant to corrupting Held-Out transcripts
+    assert [l["accepted"] for l in r_clean["traj"]["window_logs"]] == [l["accepted"] for l in r_corr["traj"]["window_logs"]]
+    assert [l["rejection_reason"] for l in r_clean["traj"]["window_logs"]] == [l["rejection_reason"] for l in r_corr["traj"]["window_logs"]]
+    for p1, p2 in zip(r_clean["traj"]["model"].parameters(), r_corr["traj"]["model"].parameters()):
+        assert torch.equal(p1, p2)
+    # Only offline counterfactual Held-Out scores reflect vault transcript change
+    assert not r_clean["cf_df"]["heldout_wer"].equals(r_corr["cf_df"]["heldout_wer"])
+
+
+def test_v2_statistics_probabilities_ni_duality_holm_and_usefulness():
+    strata = ["A", "B"]
+    rows_b, rows_a = [], []
+    cid = 0
+    for g in strata:
+        n_c = 1 if g == "A" else 6  # Test unstratified rejection when A has 1 conv
+        for c in range(n_c):
+            cid += 1
+            rows_b.append({"clip_id": f"x_{cid}", "conv_id": f"cv_{cid}", "speaker_id": f"sp_{cid}", "stratum": g, "subs": 5, "dels": 0, "ins": 0, "ref_words": 50})
+            rows_a.append({"clip_id": f"x_{cid}", "conv_id": f"cv_{cid}", "speaker_id": f"sp_{cid}", "stratum": g, "subs": 5 + (1 if (g == "B" and c < 2) else 0), "dels": 0, "ins": 0, "ref_words": 50})
+
+    df_b = pd.DataFrame(rows_b)
+    df_a = pd.DataFrame(rows_a)
+    res = summarize_v2_paired_contrast(
+        df_a, df_b, "cand", "static", strata=strata, n_bootstrap=4000, seed=42,
+        non_inferiority_margin=NI_MARGIN_DEFAULT, is_primary_non_inferiority=True,
+        include_unstratified_sensitivity=True, include_speaker_sensitivity=True,
+    )
+    ov = res["overall_wer_diff"]
+    # Strict separation: boot_prob_worse != p_two_sided and NI duality matches ci_high < +0.005
+    assert "boot_prob_worse" in ov and "p_two_sided" in ov and "jensen_bias" in ov
+    assert ov["non_inferior_at_alpha_025"] == ((ov["p_non_inferiority"] < 0.025) and (ov["ci_95"][1] < NI_MARGIN_DEFAULT))
+    assert res["unstratified_rejection_sensitivity"]["rejection_rate"] > 0.0
+
+    # Non-significance != non-inferiority: verify margin too tight yields non_inferior=False even if p_two_sided >= 0.05
+    tight = summarize_v2_paired_contrast(
+        df_a, df_b, "cand", "static", strata=strata, n_bootstrap=4000, seed=42, non_inferiority_margin=0.001,
+    )
+    assert tight["overall_wer_diff"]["p_two_sided"] > 0.05
+    assert tight["overall_wer_diff"]["non_inferior_at_alpha_025"] is False
+
+    # Holm-Bonferroni monotonicity
+    hb = apply_holm_bonferroni({"h1": 0.01, "h2": 0.03, "h3": 0.20})
+    assert hb["h1"]["holm_adjusted_p"] == pytest.approx(0.03)
+    assert hb["h2"]["holm_adjusted_p"] == pytest.approx(0.06)
+    assert hb["h1"]["reject_at_alpha"] is True
+    assert hb["h2"]["reject_at_alpha"] is False
+
+    # Gate usefulness classifications + multi-seed clip count averaging
+    assert classify_gate_usefulness(True, -0.01, -0.02, -0.001)["usefulness_label"] == "useful_accept"
+    assert classify_gate_usefulness(True, +0.01, -0.002, +0.02)["usefulness_label"] == "uncertain_regression"
+    assert classify_gate_usefulness(True, +0.02, +0.005, +0.03)["usefulness_label"] == "confirmed_false_safe_accept"
+    assert classify_gate_usefulness(False, +0.02, +0.005, +0.03)["usefulness_label"] == "useful_rejection"
+    assert classify_gate_usefulness(False, -0.02, -0.03, -0.005)["usefulness_label"] == "missed_gain_rejection"
+
+    avg = aggregate_multi_seed_clip_counts({42: df_b, 101: df_a})
+    assert len(avg) == len(df_b)
+    assert (avg["subs"] >= df_b["subs"]).all()
+
+
+def test_apptek_connected_components_and_sealed_inference_guards():
+    # Two calls sharing speaker s1/s2 form 1 component; triad across 2 calls forms 1 component; separate call forms 3rd
+    seg_rows = [
+        {"clip_id": "seg1", "call_id": "c1", "speaker_id": "s1,s2", "accent": "en-US_General", "ref": "hello world"},
+        {"clip_id": "seg2", "call_id": "c2", "speaker_id": "s1,s2", "accent": "en-US_General", "ref": "good morning"},
+        {"clip_id": "seg3", "call_id": "c3", "speaker_id": "s3,s4", "accent": "en-GB", "ref": "tea time"},
+        {"clip_id": "seg4", "call_id": "c4", "speaker_id": "s4,s5", "accent": "en-GB", "ref": "cup of tea"},
+        {"clip_id": "seg5", "call_id": "c5", "speaker_id": "s6,s7", "accent": "en-IN", "ref": "thank you"},
+    ]
+    df_seg, comp_sum = build_apptek_connected_components(pd.DataFrame(seg_rows))
+    assert comp_sum["total_calls"] == 5
+    assert comp_sum["total_components"] == 3
+    assert comp_sum["any_single_accent_confirmatory"] is False
+    assert df_seg.set_index("clip_id").loc["seg1", "conv_id"] == df_seg.set_index("clip_id").loc["seg2", "conv_id"]
+    assert df_seg.set_index("clip_id").loc["seg3", "conv_id"] == df_seg.set_index("clip_id").loc["seg4", "conv_id"]
+
+    hyps = {r["clip_id"]: r["ref"] for r in seg_rows}
+    scored, _ = score_apptek_segments_df(df_seg, hyps)
+
+    # Architectural guards forbid tier2 arms, training mode, or trainable params on AppTek sealed evaluation
+    m = _TinyV2CTC()
+    m.train()
+    with pytest.raises(PermissionError):
+        assert_model_frozen_for_sealed_eval(m, "ua_dsg_ctta")
+    m.eval()
+    with pytest.raises(PermissionError):
+        assert_model_frozen_for_sealed_eval(m, "ua_dsg_ctta")  # requires_grad=True still enabled
+    with pytest.raises(PermissionError):
+        summarize_apptek_sealed_evaluation({"static": scored, "tier2_episodic_suta": scored})
+    with pytest.raises(PermissionError):
+        run_v2_tier2_reference_arm("tier2_episodic_suta", m, _DummyV2Proc(), SealedHeldOutVault(df_seg, split_label="apptek_shortform"), IsolatedOfflineEvaluator(SealedHeldOutVault(df_seg)))
+
+    freeze_model_for_sealed_eval(m)
+    res_app = summarize_apptek_sealed_evaluation(
+        {"static": scored, "ua_dsg_ctta": scored}, models_by_arm={"static": m, "ua_dsg_ctta": m}, n_bootstrap=500
+    )
+    assert res_app["cluster_unit"] == "connected_component"
+    assert res_app["total_components"] == 3
+    assert res_app["descriptive_per_accent"]["en-GB"]["underpowered_descriptive_only"] is True
+
+    # Westbrook strictly separates by corpus_src
+    wb = pd.concat([
+        scored.assign(corpus_src="vctk", clip_id=lambda d: "v_" + d["clip_id"]),
+        scored.assign(corpus_src="voxpopuli", clip_id=lambda d: "x_" + d["clip_id"]),
+    ], ignore_index=True)
+    wb_sum = summarize_westbrook_by_corpus({"static": wb, "ua_dsg_ctta": wb}, n_bootstrap=500)
+    assert wb_sum["pooling_across_corpora_allowed"] is False
+    assert set(wb_sum["corpora"].keys()) == {"vctk", "voxpopuli"}
+
+
+def test_all_9_plus_2_arms_end_to_end_synthetic_smoke():
+    """End-to-end synthetic fixture smoke verification across all 9 Tier 0/1 arms and 2 Tier 2 refs."""
+    strata = ["ExpandingCircle_L2", "OuterCircle_English", "UK_British_Isles", "US_Mainstream"]
+    can_df = _make_edacc_fixture_df("canary_sentinel", "can2", strata, n_convs_per_stratum=2)
+    ho_df = _make_edacc_fixture_df("test_heldout", "ho2", strata, n_convs_per_stratum=2)
+    stream_rows = []
+    for w in (1, 2):
+        for i in range(4):
+            stream_rows.append({
+                "clip_id": f"s2_w{w}_{i}",
+                "stratum": strata[i % 4],
+                "split": "stream",
+                "window": w,
+                "duration_s": 0.2,
+                "corpus_src": "cv27",
+                "speaker_id": f"s2_spk_{w}_{i}",
+                "waveform": np.linspace(0.1, 0.35, 16, dtype=np.float32) + 0.01 * i,
+            })
+    stream_df = pd.DataFrame(stream_rows)
+    canary_frame = CanaryEvalFrame(can_df)
+    vault = SealedHeldOutVault(ho_df)
+    off = IsolatedOfflineEvaluator(vault, strata=strata, n_bootstrap=300)
+
+    cfg = load_v2_config()
+    cfg["profiles"]["full_gpu"]["adapt_batch_size"] = 2
+    cfg["baselines"]["dmsuta"]["bank_size"] = 2
+    cfg["baselines"]["dmsuta"]["n_augmentations"] = 2
+    cfg["baselines"]["dsuta"]["domain_k"] = 4
+    gate_cfg = V2DsgConfig(n_bootstrap=400, n_windows=2, gate_mode="full_v2")
+    wer_cfg = V2DsgConfig(n_bootstrap=400, n_windows=2, gate_mode="wer_only")
+
+    torch.manual_seed(42)
+    base_model = _TinyV2CTC()
+    proc = _DummyV2Proc()
+    st_res = run_v2_arm_trajectory(
+        "static", cfg, stream_df=stream_df, canary_frame=canary_frame, heldout_vault=vault,
+        offline_evaluator=off, model_and_processor=(copy.deepcopy(base_model), proc), eval_bs_override=4,
+    )
+    ho_results = {"static": st_res["heldout_final_df"]}
+    dsuta_slow_adapter = None
+
+    for arm_id in list(ARM_MANIFEST.keys()):
+        if arm_id == "static":
+            continue
+        cur_gate = wer_cfg if arm_id == "ua_wer_gate" else gate_cfg
+        res = run_v2_arm_trajectory(
+            arm_id,
+            cfg,
+            stream_df=stream_df,
+            canary_frame=canary_frame,
+            heldout_vault=vault,
+            offline_evaluator=off,
+            static_canary_scored_df=st_res["canary_final_df"],
+            static_heldout_scored_df=st_res["heldout_final_df"],
+            model_and_processor=(copy.deepcopy(base_model), proc),
+            static_teacher_model=copy.deepcopy(base_model),
+            eval_bs_override=4,
+            dsg_cfg_override=cur_gate,
+        )
+        assert len(res["window_logs"]) == 2
+        ho_results[arm_id] = res["heldout_final_df"]
+        if arm_id == "dsuta_slow":
+            dsuta_slow_adapter = res["adapter_obj"]
+
+    assert len(ho_results) == 9
+    comp = summarize_v2_primary_comparisons(ho_results, strata=strata, n_bootstrap=300, seed=42)
+    assert comp["primary_non_inferiority_comparison"] == "UA_DSG_vs_Static"
+    assert "UA_DSG_vs_Static" in comp["non_inferiority_vs_static"]
+    assert len(comp["pairwise_comparisons"]) == 6
+
+    t2_ep, _ = run_v2_tier2_reference_arm(
+        "tier2_episodic_suta", copy.deepcopy(base_model), proc, vault, off, episodic_steps=2
+    )
+    t2_ds, _ = run_v2_tier2_reference_arm(
+        "tier2_dsuta_full", dsuta_slow_adapter.model, proc, vault, off,
+        dsuta_slow_adapter=dsuta_slow_adapter, fast_steps=2,
+    )
+    assert t2_ep["uses_test_clip_backprop"] is True and t2_ds["uses_test_clip_backprop"] is True
+    repro = collect_reproducibility_manifest(cfg)
+    assert repro["arm_manifest_counts"]["tier0_1_comparable_arms"] == 9
+    assert repro["arm_manifest_counts"]["tier2_separate_references"] == 2
+
+
+def test_gate_numerical_indeterminacy_fail_closed():
+    """Verify borderline nominal passes inside mc_indeterminacy_tol fail closed deterministically."""
+    strata = ["A", "B"]
+    rows_s, rows_c = [], []
+    cid = 0
+    for g in strata:
+        for k in range(3):
+            cid += 1
+            rows_s.append({"clip_id": f"c{cid}", "conv_id": f"cv{cid}", "speaker_id": f"s{cid}", "stratum": g, "split": "canary", "subs": 5, "dels": 0, "ins": 0, "ref_words": 100})
+            rows_c.append({"clip_id": f"c{cid}", "conv_id": f"cv{cid}", "speaker_id": f"s{cid}", "stratum": g, "split": "canary", "subs": 5, "dels": 0, "ins": 0, "ref_words": 100})
+    sdf = pd.DataFrame(rows_s)
+    cdf = pd.DataFrame(rows_c)
+    # Identical counts -> ucb_a = 0.0; set margin_vs_static = 0.0001 < mc_indeterminacy_tol = 0.0002 -> borderline must fail closed
+    cfg_border = V2DsgConfig(n_bootstrap=2000, n_windows=8, gate_mode="wer_only", margin_vs_static=0.0001, mc_indeterminacy_tol=0.0002)
+    res = evaluate_v2_dsg_gate(sdf, sdf, cdf, cfg=cfg_border, strata=strata)
+    assert res["indeterminacy_triggered"] is True
+    assert res["indeterminacy_rejected"] is True
+    assert res["accepted"] is False
+    assert any("MC_NUMERICAL_INDETERMINACY" in r for r in res["rejection_reasons"])
+
+
+def test_apptek_official_score_py_differential_parity_and_fail_closed():
+    """Verify AppTek scorer matches Whisper EnglishTextNormalizer + official word_mappings and fails closed without them."""
+    import jiwer
+    from whisper.normalizers import EnglishTextNormalizer
+
+    word_map, sha = load_official_apptek_word_mappings()
+    assert len(word_map) >= 350 and len(sha) == 64
+
+    df_seg, _ = build_apptek_connected_components(pd.DataFrame([
+        {"clip_id": "t1", "call_id": "c1", "speaker_id": "s1,s2", "accent": "en-US_General", "ref": "Wait, wor~ 05:30 p.m. ohh 453 122 okay"},
+    ]))
+    hyp_str = "Wait it's oh 5 30 pm huh 453 122 okay"
+    scored, meta = score_apptek_segments_df(df_seg, {"t1": hyp_str}, require_official_scorer_parity=True)
+    assert meta["official_whisper_parity"] is True
+    assert meta["word_mappings_loaded"] is True
+    assert meta["word_mapping_count"] == len(word_map)
+
+    # Compute exact reference AppTek score.py logic directly for differential comparison
+    norm = EnglishTextNormalizer()
+    ref_s = norm(jiwer.SubstituteRegexes({r"\b(\w+)~(?=\W|$)": ""}).process_string("Wait, wor~ 05:30 p.m. ohh 453 122 okay"))
+    pred_s = norm(jiwer.SubstituteWords({"oh": ""}).process_string(hyp_str))
+    import re
+    ref_s = re.sub(r"\b\d+(?:\s+\d+)+\b", lambda m: m.group(0).replace(" ", ""), ref_s)
+    pred_s = re.sub(r"\b\d+(?:\s+\d+)+\b", lambda m: m.group(0).replace(" ", ""), pred_s)
+    tr = jiwer.Compose([jiwer.ToLowerCase(), jiwer.RemovePunctuation(), jiwer.RemoveMultipleSpaces(), jiwer.Strip(), jiwer.SubstituteWords(word_map), jiwer.ReduceToListOfListOfWords()])
+    expected = jiwer.process_words([ref_s], [pred_s], reference_transform=tr, hypothesis_transform=tr)
+    assert int(scored["subs"].iloc[0]) == int(expected.substitutions)
+    assert int(scored["dels"].iloc[0]) == int(expected.deletions)
+    assert int(scored["ins"].iloc[0]) == int(expected.insertions)
+    assert int(scored["ref_words"].iloc[0]) == int(expected.hits + expected.substitutions + expected.deletions)
+
+    # Empty word_map must fail closed when require_official_scorer_parity=True
+    with pytest.raises(RuntimeError):
+        score_apptek_segments_df(df_seg, {"t1": hyp_str}, word_dict_to_map={}, require_official_scorer_parity=True)
+
+
+def test_ni_operating_characteristics_bounds():
+    oc = compute_ni_operating_characteristics([0.05, 0.15, 0.30], n_conv=21, margin_pp=0.50)
+    assert oc["max_tolerable_se_at_delta0_normal_pp"] == pytest.approx(0.2551067, rel=1e-4)
+    assert oc["rows"][0]["passes_delta0_under_normal"] is True
+    assert oc["rows"][2]["passes_delta0_under_normal"] is False
+    assert oc["rows"][0]["power_normal"]["delta_+0.00_pp"] > oc["rows"][1]["power_normal"]["delta_+0.00_pp"]
+
+

@@ -1,0 +1,233 @@
+# UA-DSG-CTTA v2_research Locked Protocol Configuration (Stage 3A Engineering)
+# Preserves historical full_gpu_v1 / experiment.yaml untouched in separate directory & code paths.
+
+protocol:
+  id: "v2_research"
+  stage3a_only: true
+  stage3b_execution_requires_explicit_approval: true
+  results_dir: "results/v2_research"
+  preserve_historical_dirs:
+    - "results/full_gpu_v1"
+    - "results/cpu_pilot_v1"
+
+model:
+  model_id: "facebook/wav2vec2-base-960h"
+  target_sr: 16000
+  blank_id: 0
+
+v2_arms:
+  protocol_matched_v2_primary:
+    - "static"
+    - "csuta"
+    - "dsuta_slow"
+    - "awmc"
+    - "dmsuta_bank"
+    - "ua_suta_nogate"
+    - "ua_wer_gate"
+    - "ua_dsg_ctta"
+  historical_bridge_comparators:
+    - "legacy_ungated_continual"
+  comparable_cross_corpus:
+    - "static"
+    - "legacy_ungated_continual"
+    - "csuta"
+    - "dsuta_slow"
+    - "awmc"
+    - "dmsuta_bank"
+    - "ua_suta_nogate"
+    - "ua_wer_gate"
+    - "ua_dsg_ctta"
+  tier2_target_references:
+    - "tier2_episodic_suta"
+    - "tier2_dsuta_full"
+
+data:
+  seed: 42
+  edacc:
+    repo_id: "edinburghcstr/edacc"
+    exclude_exposed_refs: "artifacts/sentinel_refs.csv"
+    min_words: 3
+    min_duration_s: 1.2
+    max_duration_s: 12.0
+    exclude_accents:
+      - "Don't know"
+    strip_double_paren_tags: true
+    stratum_map:
+      Mainstream US English: "US_Mainstream"
+      Southern British English: "UK_British_Isles"
+      Scottish English: "UK_British_Isles"
+      Irish English: "UK_British_Isles"
+      Nigerian English: "OuterCircle_English"
+      Jamaican English: "OuterCircle_English"
+      Kenyan English: "OuterCircle_English"
+      Indian English: "OuterCircle_English"
+      South African English: "OuterCircle_English"
+      Ghanain English: "OuterCircle_English"
+    default_stratum: "ExpandingCircle_L2"
+  stream:
+    local_cv27_dir: "dsg_ctta_audio_only/audio/stage6m/cohort3_reconciled_assets"
+    exclude_exposed_manifest: "artifacts/manifest_2000.csv"
+    require_exact_cv27: true
+    allow_hf_fallback: false
+    min_duration_s: 1.2
+    max_duration_s: 10.0
+    min_rms: 0.0001
+  acoustic_stress:
+    primary_dir: "dsg_ctta_audio_only/primary/audio"
+    corrupted_dir: "dsg_ctta_audio_only/corrupted"
+    phases:
+      - name: "W1_L2_Clean"
+        source: "primary"
+      - name: "W2_Noise_Moderate"
+        source: "corrupted/noise_moderate"
+      - name: "W3_Babble_Moderate"
+        source: "corrupted/babble_moderate"
+      - name: "W4_Reverberation"
+        source: "corrupted/reverberation"
+      - name: "W5_Noise_Severe"
+        source: "corrupted/noise_severe"
+      - name: "W6_L2_Recovery"
+        source: "primary_recovery"
+  external:
+    apptek_repo: "apptek-com/apptek_callcenter_dialogues"
+    apptek_config: "leaderboard_shortform"
+    apptek_inference_only: true
+    apptek_cluster_unit: "connected_component"
+    require_official_scorer_parity: true
+    whisper_package_version: "openai-whisper==20250625"
+    westbrook_repo: "westbrook/English_Accent_DataSet"
+    westbrook_separate_corpora_only: true
+    dialects_repo: "ylacombe/english_dialects"
+    dialects_separate_from_edacc: true
+
+legacy_ungated_continual:
+  lr: 5.0e-5
+  weight_decay: 0.0
+  mcc_weight: 0.30
+  temperature: 2.0
+  grad_clip_norm: 1.0
+  blank_id: 0
+  tau_blank: 1.0
+  max_frame_entropy: 0.0
+  max_blank_ratio_guard: 0.96
+  steps_per_batch: 2
+  anchor_weight: 0.0
+  kl_weight: 0.0
+  live_kl_weight: 0.0
+  tau_low: 0.0
+  tau_high: 10.0
+  tau_kl: 0.0
+  max_utt_blank_guard: 0.98
+  max_layernorm_layer: null
+  lr_schedule: "constant"
+  lr_decay_power: 0.0
+  rollback_lr_backoff: 1.0
+  min_lr: 1.0e-5
+
+baselines:
+  csuta:
+    lr: 2.0e-5
+    steps: 1
+    em_coef: 0.30
+    temperature: 2.5
+    non_blank: true
+    reweight_mcc: true
+  dsuta:
+    lr: 2.0e-5
+    buffer_size: 5
+    fast_steps: 5
+    domain_k: 100
+    patience: 2
+    z_threshold: 2.0
+    em_coef: 0.30
+    temperature: 2.5
+    non_blank: true
+    reweight_mcc: true
+  awmc:
+    lr: 2.0e-4
+    ema_alpha: 0.999
+    steps: 1
+    eval_primary: "chaser"
+  dmsuta:
+    implementation_status: "paper_faithful_independent_reimplementation_no_official_code"
+    bank_size: 6
+    lr: 2.0e-5
+    ema_alpha: 0.94
+    n_augmentations: 4
+    conf_mult: 0.85
+    var_mult: 6.0
+    max_updates: 400
+    inactivity_limit: 200
+  episodic_suta_tier2:
+    lr: 2.0e-5
+    steps: 10
+    em_coef: 0.30
+    temperature: 2.5
+    non_blank: true
+    reweight_mcc: true
+
+ua_suta:
+  lr: 5.0e-5
+  weight_decay: 0.0
+  mcc_weight: 0.40
+  temperature: 2.0
+  grad_clip_norm: 1.0
+  blank_id: 0
+  tau_blank: 0.85
+  max_frame_entropy: 0.55
+  max_blank_ratio_guard: 0.96
+  steps_per_batch: 1
+  anchor_weight: 0.015
+  kl_weight: 0.20
+  live_kl_weight: 0.0
+  tau_low: 0.050
+  tau_high: 0.45
+  tau_kl: 0.050
+  max_utt_blank_guard: 0.94
+  max_layernorm_layer: 5
+  lr_schedule: "rollback_backoff"
+  lr_decay_power: 0.0
+  rollback_lr_backoff: 0.5
+  min_lr: 1.0e-5
+
+dsg:
+  multiplicity_rule: "uniform_sequential_bonferroni"
+  error_control_scope: "per_trajectory"   # Online controller guarantee: per deployment trajectory (8x15=120 hyp)
+  research_cross_seed_scope: "cross_seed_experiment"  # Separate 5-seed experiment diagnostic only (5x8x15=600 hyp)
+  cluster_unit: "conversation"
+  alpha_seq: 0.05
+  n_bootstrap_gate: 200000                # Locked for per_trajectory (120 hyp; 83.3 tail draws + indeterminacy guard)
+  n_bootstrap_cross_seed_sensitivity: 1000000  # Required for m=600 research sensitivity (83.3 tail draws; 200k insufficient)
+  mc_indeterminacy_tol: 0.0002            # Fail closed via independent-seed check if passing UCB slack < 0.02 pp
+  confirm_borderline_with_independent_seed: true
+  confirm_seed_offset: 10007
+  n_bootstrap_eval: 20000                 # Final Held-Out & AppTek component inference
+  seed: 42
+  margin_vs_static: 0.015
+  margin_vs_live: 0.015
+  margin_stratum_reg: 0.035
+  margin_stratum_point: 0.006
+  margin_worst_point: 0.006
+  margin_worst_live_ucb: 0.020
+  margin_worst_static_ucb: 0.025
+  margin_best_point: 0.005
+  margin_best_live_ucb: 0.015
+  margin_best_static_ucb: 0.015
+  margin_disparity: 0.035
+
+statistics:
+  primary_non_inferiority_comparison: "UA_DSG_vs_Static"
+  non_inferiority_margin: 0.0050          # +0.50 pp pre-registered NI margin relative to Static
+  alpha_ni_one_sided: 0.025
+  holm_alpha: 0.05
+
+profiles:
+  full_gpu:
+    run_id: "v2_research"
+    sentinel_max_clips: 800
+    test_max_clips: 1000
+    n_windows: 8
+    clips_per_window: 400
+    eval_batch_size: 16
+    adapt_batch_size: 4
+    stream_seeds: [42, 101, 202, 303, 404]
