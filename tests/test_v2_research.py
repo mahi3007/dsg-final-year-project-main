@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import io
 import json
 import random
 import sys
@@ -17,6 +18,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+import soundfile as sf
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -45,16 +47,22 @@ from ua_dsg_ctta.v2 import (
     classify_gate_usefulness,
     clean_v2_text,
     collect_reproducibility_manifest,
+    compute_audio_collection_sha256,
     compute_model_weight_sha256,
     compute_ni_operating_characteristics,
     compute_official_suta_loss,
     compute_state_sha256,
+    decode_v2_hf_audio_entry,
     evaluate_deferred_heldout_suite,
     evaluate_v2_dsg_gate,
     evaluate_v2_model_unlabelled,
     freeze_model_for_sealed_eval,
+    get_v2_revision_cache_path,
+    load_dialects_v2_df,
     load_official_apptek_word_mappings,
+    load_or_populate_hf_v2_waveform,
     load_v2_config,
+    load_v2_source_hashed_waveform,
     load_v2_wav2vec2_asr,
     restore_atomic_state,
     run_v2_arm_trajectory,
@@ -1078,6 +1086,14 @@ def test_stage3b_runner_dry_run_end_to_end_and_deferred_guard(tmp_path):
     assert receipt["model_provenance"]["revision"] == "22aad52d435eb6dbaf354bdad9b0da84ce7d6156"
     assert receipt["gate_horizons"] == suite["gate_horizons"]
     assert len(receipt["pinned_revisions"]) == 5
+    ds_prov = receipt["dataset_provenance"]
+    assert len(ds_prov["edacc"]["canary_audio_content_sha256"]) == 64
+    assert len(ds_prov["edacc"]["heldout_audio_content_sha256"]) == 64
+    assert len(ds_prov["acoustic_stress"]["audio_content_sha256"]) == 64
+    assert len(ds_prov["apptek"]["audio_content_sha256"]) == 64
+    assert len(ds_prov["westbrook"]["audio_content_sha256"]) == 64
+    assert len(ds_prov["english_dialects"]["audio_content_sha256"]) == 64
+    assert all(len(v["audio_content_sha256"]) == 64 for v in ds_prov["cv27_streams"].values())
     assert receipt["artifact_count"] >= 25
     for rel_p, expected_sha in receipt["artifact_sha256"].items():
         actual_sha = hashlib.sha256((tmp_path / rel_p).read_bytes()).hexdigest()
@@ -1223,5 +1239,121 @@ def test_compact_deferred_evaluation_works_without_model_objects():
     )
     assert out["deferred_scoring_only"] is True
     assert set(out["scored_arms"].keys()) == {"static", "ua_dsg_ctta"}
+
+
+def test_hf_audio_decode_false_path_bytes_missing_and_dialects_loader(tmp_path, monkeypatch):
+    # Case 1: path-backed Audio(decode=False) with bytes=None (stereo 22.05kHz wav -> mono 16kHz float32)
+    t_path = tmp_path / "dialect_stereo.wav"
+    t_arr = np.column_stack([
+        0.2 * np.sin(np.linspace(0.0, 20.0, 44100, dtype=np.float32)),
+        0.4 * np.sin(np.linspace(0.0, 20.0, 44100, dtype=np.float32)),
+    ])
+    sf.write(str(t_path), t_arr, 22050)
+    arr_from_path, orig_sr, dur_p = decode_v2_hf_audio_entry({"bytes": None, "path": str(t_path)}, target_sr=16000)
+    assert orig_sr == 22050 and dur_p == pytest.approx(2.0, abs=0.01)
+    assert arr_from_path.ndim == 1 and abs(len(arr_from_path) - 32000) <= 20
+
+    # Case 2: embedded bytes Audio(decode=False)
+    buf = io.BytesIO()
+    mono_src = 0.25 * np.cos(np.linspace(0.0, 15.0, 24000, dtype=np.float32))
+    sf.write(buf, mono_src, 16000, format="WAV")
+    arr_from_bytes, orig_sr_b, dur_b = decode_v2_hf_audio_entry({"bytes": buf.getvalue(), "path": None}, target_sr=16000)
+    assert orig_sr_b == 16000 and dur_b == pytest.approx(1.5, abs=0.01)
+    assert np.allclose(arr_from_bytes, mono_src, atol=1e-3)
+
+    # Case 3: missing both bytes and path OR nonexistent path must fail closed
+    with pytest.raises(ValueError, match="neither embedded 'bytes' nor a valid 'path'"):
+        decode_v2_hf_audio_entry({"bytes": None, "path": None})
+    with pytest.raises(FileNotFoundError):
+        decode_v2_hf_audio_entry({"bytes": None, "path": str(tmp_path / "does_not_exist.wav")})
+
+    # End-to-end load_dialects_v2_df test covering both path-backed (bytes=None) and bytes-backed rows
+    class _FakeDS:
+        def __init__(self, rows):
+            self._rows = rows
+
+        def cast_column(self, col, _feature):
+            assert col == "audio"
+            return self
+
+        def __len__(self):
+            return len(self._rows)
+
+        def __getitem__(self, idx):
+            return self._rows[idx]
+
+    fake_rows = [
+        {"line_id": "001", "speaker_id": "spk1", "text": "hello dialect world path", "audio": {"bytes": None, "path": str(t_path)}},
+        {"line_id": "002", "speaker_id": "spk2", "text": "hello dialect world bytes", "audio": {"bytes": buf.getvalue(), "path": None}},
+    ]
+    import datasets
+
+    monkeypatch.setattr(datasets, "load_dataset", lambda repo, sub, split, revision: _FakeDS(fake_rows))
+    cfg = copy.deepcopy(load_v2_config())
+    df_dial, dial_meta = load_dialects_v2_df(
+        cfg, configs_subset=["irish_male"], max_per_config=10, seed=42, cache_root=tmp_path / "hf_cache"
+    )
+    assert len(df_dial) == 2
+    assert dial_meta["revision"] == cfg["data"]["external"]["dialects_revision"]
+    assert len(dial_meta["audio_content_sha256"]) == 64
+    for p_str in df_dial["filepath"]:
+        assert Path(p_str).parent.name == cfg["data"]["external"]["dialects_revision"]
+        assert Path(p_str).with_suffix(".prov.json").is_file()
+
+
+def test_revision_and_source_hashed_waveform_caches_prevent_stale_reuse(tmp_path):
+    rev_old = "a" * 40
+    rev_new = "b" * 40
+    w_old = np.full(1600, 0.11, dtype=np.float32)
+    w_new = np.full(1600, 0.77, dtype=np.float32)
+
+    # Case 4a: Existing cache entry under rev_old must NEVER satisfy rev_new
+    arr_a, path_a, sha_a, st_a = load_or_populate_hf_v2_waveform(
+        dataset_slug="edacc", revision=rev_old, clip_id="clip_01", loader_fn=lambda: w_old, cache_root=tmp_path
+    )
+    arr_b, path_b, sha_b, st_b = load_or_populate_hf_v2_waveform(
+        dataset_slug="edacc", revision=rev_new, clip_id="clip_01", loader_fn=lambda: w_new, cache_root=tmp_path
+    )
+    assert st_a == "miss" and st_b == "miss"
+    assert path_a != path_b and sha_a != sha_b
+    assert path_a == get_v2_revision_cache_path("edacc", rev_old, "clip_01", cache_root=tmp_path)
+    assert np.allclose(arr_b, w_new) and not np.allclose(arr_b, arr_a)
+
+    # Case 4b: Stale .npy placed in rev_new dir without valid matching rev_new sidecar must be rejected & regenerated
+    stale_path = get_v2_revision_cache_path("edacc", rev_new, "clip_tamper", cache_root=tmp_path)
+    stale_path.parent.mkdir(parents=True, exist_ok=True)
+    np.save(str(stale_path), w_old)
+    stale_path.with_suffix(".prov.json").write_text(
+        json.dumps({"source": "edacc", "revision": rev_old, "clip_id": "clip_tamper", "npy_sha256": "0" * 64}),
+        encoding="utf-8",
+    )
+    arr_fixed, _, _, st_fixed = load_or_populate_hf_v2_waveform(
+        dataset_slug="edacc", revision=rev_new, clip_id="clip_tamper", loader_fn=lambda: w_new, cache_root=tmp_path
+    )
+    assert st_fixed == "regenerated_mismatch"
+    assert np.allclose(arr_fixed, w_new)
+
+    # Case 5: Local CV27/stress cache whose underlying source file changes on disk must regenerate cleanly
+    src_wav = tmp_path / "cv27_clip_01.wav"
+    sig_v1 = 0.1 * np.sin(np.linspace(0.0, 10.0, 1600, dtype=np.float32))
+    sf.write(str(src_wav), sig_v1, 16000)
+
+    w1, npy_loc, m1 = load_v2_source_hashed_waveform("cv27_clip_01", src_wav, source_tag="cv27_stream", cache_root=tmp_path / "local")
+    assert m1["cache_status"] == "miss"
+    _, _, m1_hit = load_v2_source_hashed_waveform("cv27_clip_01", src_wav, source_tag="cv27_stream", cache_root=tmp_path / "local")
+    assert m1_hit["cache_status"] == "hit"
+
+    # Mutate underlying source WAV file -> cache must reject old npy & regenerate
+    sig_v2 = 0.8 * np.cos(np.linspace(0.0, 25.0, 1600, dtype=np.float32))
+    sf.write(str(src_wav), sig_v2, 16000)
+    w2, npy_loc2, m2 = load_v2_source_hashed_waveform("cv27_clip_01", src_wav, source_tag="cv27_stream", cache_root=tmp_path / "local")
+    assert npy_loc2 == npy_loc
+    assert m2["cache_status"] == "regenerated_stale_source"
+    assert m2["source_sha256"] != m1["source_sha256"]
+    assert m2["npy_sha256"] != m1["npy_sha256"]
+    assert np.allclose(w2, sig_v2, atol=1e-3) and not np.allclose(w2, w1, atol=1e-2)
+    h1 = compute_audio_collection_sha256([("cv27_clip_01", m1["source_sha256"], m1["npy_sha256"])])
+    h2 = compute_audio_collection_sha256([("cv27_clip_01", m2["source_sha256"], m2["npy_sha256"])])
+    assert h1 != h2
 
 

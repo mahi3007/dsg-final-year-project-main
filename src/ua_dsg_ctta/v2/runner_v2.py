@@ -23,10 +23,8 @@ import yaml
 from ..data import (
     PROJECT_ROOT,
     TARGET_SR,
-    build_acoustic_stress_stream,
-    build_unlabelled_stream_manifest,
-    decode_audio_bytes,
-    load_cached_waveform,
+    load_and_resample_audio,
+    sha256_file,
     verify_partition_disjointness,
 )
 from ..metrics import compute_ctc_uncertainty, pooled_wer_from_counts
@@ -62,7 +60,11 @@ from .external import (
 from .gate import V2DsgConfig, evaluate_v2_dsg_gate
 from .provenance import (
     build_edacc_v2_partitions,
+    build_v2_acoustic_stress_stream,
+    build_v2_unlabelled_stream_manifest,
+    compute_audio_collection_sha256,
     compute_model_weight_sha256,
+    load_apptek_v2_df,
     load_dialects_v2_df,
     load_v2_wav2vec2_asr,
     load_westbrook_v2_df,
@@ -257,7 +259,20 @@ def _load_batch_tensors(
                 waveform_mem_cache[cid] = wav
             audios.append(wav)
         else:
-            wav = load_cached_waveform(cid, rec["filepath"])
+            fpath = Path(str(rec["filepath"]))
+            if not fpath.is_file():
+                raise FileNotFoundError(f"Audio cache/source missing for {cid}: {fpath}")
+            exp_npy_sha = rec.get("npy_sha256")
+            if isinstance(exp_npy_sha, str) and len(exp_npy_sha) == 64:
+                actual_sha = sha256_file(fpath)
+                if actual_sha != exp_npy_sha:
+                    raise RuntimeError(
+                        f"Cached audio provenance mismatch for {cid}: expected {exp_npy_sha}, got {actual_sha}"
+                    )
+            if fpath.suffix.lower() == ".npy":
+                wav = np.load(str(fpath)).astype(np.float32)
+            else:
+                wav, _, _ = load_and_resample_audio(fpath, target_sr=TARGET_SR)
             if waveform_mem_cache is not None:
                 waveform_mem_cache[cid] = wav
             audios.append(wav)
@@ -1167,6 +1182,41 @@ def _build_default_dry_run_fixture(cfg: dict[str, Any]) -> dict[str, Any]:
         "heldout_conversations": int(ho_df["conv_id"].nunique()),
         "overlap_count": 0,
     }
+    def _mem_sha(df_x: pd.DataFrame, tag: str) -> str:
+        return compute_audio_collection_sha256([
+            (str(r["clip_id"]), tag, hashlib.sha256(np.asarray(r["waveform"], dtype=np.float32).tobytes()).hexdigest())
+            for r in df_x.to_dict("records")
+        ])
+    wb_df = pd.DataFrame(wb_rows)
+    dial_df = pd.DataFrame(dial_rows)
+    dry_ds_prov = {
+        "edacc": {
+            "repo_id": str(cfg["data"]["edacc"]["repo_id"]),
+            "revision": str(cfg["data"]["edacc"]["revision"]),
+            "canary_audio_content_sha256": _mem_sha(can_df, "dry_canary"),
+            "heldout_audio_content_sha256": _mem_sha(ho_df, "dry_heldout"),
+        },
+        "cv27_streams": {
+            str(s): {"audio_content_sha256": _mem_sha(sdf, f"dry_stream_{s}"), "clips": int(len(sdf))}
+            for s, sdf in streams_by_seed.items()
+        },
+        "acoustic_stress": {"audio_content_sha256": _mem_sha(stress_df, "dry_stress"), "clips": int(len(stress_df))},
+        "apptek": {
+            "repo_id": str(cfg["data"]["external"]["apptek_repo"]),
+            "revision": str(cfg["data"]["external"]["apptek_revision"]),
+            "audio_content_sha256": _mem_sha(apptek_df, "dry_apptek"),
+        },
+        "westbrook": {
+            "repo_id": str(cfg["data"]["external"]["westbrook_repo"]),
+            "revision": str(cfg["data"]["external"]["westbrook_revision"]),
+            "audio_content_sha256": _mem_sha(wb_df, "dry_westbrook"),
+        },
+        "english_dialects": {
+            "repo_id": str(cfg["data"]["external"]["dialects_repo"]),
+            "revision": str(cfg["data"]["external"]["dialects_revision"]),
+            "audio_content_sha256": _mem_sha(dial_df, "dry_dialects"),
+        },
+    }
     return {
         "canary_frame": CanaryEvalFrame(can_df),
         "heldout_vault": SealedHeldOutVault(ho_df),
@@ -1177,8 +1227,9 @@ def _build_default_dry_run_fixture(cfg: dict[str, Any]) -> dict[str, Any]:
         "apptek_components": apptek_comp_sum,
         "apptek_word_map": {"uh": "", "um": ""},
         "require_official_scorer_parity": False,
-        "westbrook_df": pd.DataFrame(wb_rows),
-        "dialects_df": pd.DataFrame(dial_rows),
+        "westbrook_df": wb_df,
+        "dialects_df": dial_df,
+        "dataset_provenance_extra": dry_ds_prov,
         "model_factory": _make_dry_model,
         "n_bootstrap_gate": 200,
         "n_bootstrap_eval": 200,
@@ -1192,7 +1243,7 @@ def _build_default_dry_run_fixture(cfg: dict[str, Any]) -> dict[str, Any]:
 
 
 def _prepare_real_stage3b_inputs(cfg: dict[str, Any], out_dir: Path) -> dict[str, Any]:
-    """Load validated disjoint EDACC, exact CV27 streams, stress, and external datasets under pinned revisions."""
+    """Load validated disjoint EDACC, exact CV27 streams, stress, and external datasets under pinned revisions & hashed audio caches."""
     validate_v2_provenance_config(cfg)
     v1_cfg = _data_cfg_for_v1(cfg)
     can_raw, ho_raw, edacc_inv = build_edacc_v2_partitions(v1_cfg, "full_gpu", out_dir, use_cache=True)
@@ -1208,62 +1259,26 @@ def _prepare_real_stage3b_inputs(cfg: dict[str, Any], out_dir: Path) -> dict[str
     stream_meta_by_seed: dict[str, Any] = {}
     for seed in cfg["profiles"]["full_gpu"]["stream_seeds"]:
         s_dir = out_dir / f"seed_{int(seed)}"
-        s_df, s_meta = build_unlabelled_stream_manifest(v1_cfg, "full_gpu", s_dir, stream_seed=int(seed), use_cache=True)
+        s_df, s_meta = build_v2_unlabelled_stream_manifest(v1_cfg, "full_gpu", s_dir, stream_seed=int(seed), use_cache=True)
         for bad_c in list(_FORBIDDEN_REF_COLS & set(s_df.columns)):
             s_df = s_df.drop(columns=[bad_c])
         streams_by_seed[int(seed)] = s_df
-        manifest_file = s_dir / f"stream_manifest_seed{int(seed)}.csv"
         stream_meta_by_seed[str(int(seed))] = {
             "source": s_meta.get("source"),
             "parity_status": s_meta.get("parity_status"),
-            "manifest_sha256": _sha256_file(manifest_file) if manifest_file.exists() else None,
+            "manifest_sha256": s_meta.get("manifest_sha256"),
+            "audio_content_sha256": s_meta.get("audio_content_sha256"),
+            "selected_stream_clips": s_meta.get("selected_stream_clips"),
         }
 
-    stress_df = build_acoustic_stress_stream(v1_cfg)
-    if stress_df.empty:
-        raise FileNotFoundError("Acoustic stress stream assets not found under data.acoustic_stress paths.")
+    stress_df, stress_meta = build_v2_acoustic_stress_stream(v1_cfg)
     stress_manifest_path = out_dir / "acoustic_stress" / "stress_stream_manifest.csv"
     stress_manifest_path.parent.mkdir(parents=True, exist_ok=True)
     stress_df.drop(columns=list(_FORBIDDEN_REF_COLS & set(stress_df.columns)), errors="ignore").to_csv(stress_manifest_path, index=False)
 
-    from datasets import load_dataset
-
-    ext_cfg = cfg["data"]["external"]
-    app_repo = str(ext_cfg["apptek_repo"])
-    app_cfg = str(ext_cfg["apptek_config"])
-    app_rev = validate_immutable_revision(ext_cfg.get("apptek_revision"), label=f"apptek ({app_repo})")
-    word_map, word_map_sha256 = load_official_apptek_word_mappings(app_repo, revision=app_rev)
-    ds_app = load_dataset(app_repo, app_cfg, revision=app_rev)
-    split_name = "test" if "test" in ds_app else sorted(ds_app.keys())[0]
-    app_rows: list[dict[str, Any]] = []
-    app_cache_dir = PROJECT_ROOT / "cache_audio" / f"apptek_shortform_{app_rev[:12]}"
-    app_cache_dir.mkdir(parents=True, exist_ok=True)
-    for idx, item in enumerate(ds_app[split_name]):
-        cid = str(item.get("segment_id", item.get("file_name", f"app_{idx:06d}")))
-        npy_p = app_cache_dir / f"{cid}.npy"
-        if not npy_p.exists():
-            aud = item["audio"]
-            raw_b = aud.get("bytes") if isinstance(aud, dict) else None
-            if raw_b is not None:
-                wav, _, dur = decode_audio_bytes(raw_b, TARGET_SR)
-            else:
-                wav = np.asarray(aud["array"], dtype=np.float32)
-                dur = float(len(wav) / TARGET_SR)
-            np.save(str(npy_p), wav.astype(np.float32))
-        else:
-            dur = float(item.get("duration", 0.0))
-        app_rows.append({
-            "clip_id": cid,
-            "filepath": str(npy_p),
-            "call_id": str(item.get("call_id", item.get("conversation_id", item.get("recording_id", f"call_{idx}")))),
-            "speaker_id": str(item.get("speaker_id", item.get("speakers", ""))),
-            "accent": str(item.get("accent", "")),
-            "duration_s": float(dur),
-            "ref": str(item.get("text", item.get("transcript", ""))),
-        })
-    apptek_df, apptek_comp_sum = build_apptek_connected_components(pd.DataFrame(app_rows))
-    westbrook_df = load_westbrook_v2_df(cfg)
-    dialects_df = load_dialects_v2_df(cfg)
+    apptek_df, apptek_comp_sum, word_map, apptek_meta = load_apptek_v2_df(cfg)
+    westbrook_df, westbrook_meta = load_westbrook_v2_df(cfg)
+    dialects_df, dialects_meta = load_dialects_v2_df(cfg)
 
     device = get_default_device()
     model_id = str(cfg["model"]["model_id"])
@@ -1272,6 +1287,7 @@ def _prepare_real_stage3b_inputs(cfg: dict[str, Any], out_dir: Path) -> dict[str
     model_weight_sha = model_prov["weight_sha256"]
     _release_model_references(base_m, base_p)
 
+    ext_cfg = cfg["data"]["external"]
     return {
         "canary_frame": canary_frame,
         "heldout_vault": heldout_vault,
@@ -1288,20 +1304,14 @@ def _prepare_real_stage3b_inputs(cfg: dict[str, Any], out_dir: Path) -> dict[str
         "model_provenance_extra": {"weight_sha256": model_weight_sha},
         "dataset_provenance_extra": {
             "edacc": {**edacc_inv, "revision": str(cfg["data"]["edacc"]["revision"]), "splits": ["validation", "test"]},
-            "apptek": {
-                "repo_id": app_repo, "revision": app_rev, "config": app_cfg,
-                "split": split_name, "word_mappings_sha256": word_map_sha256,
-            },
-            "westbrook": {
-                "repo_id": str(ext_cfg["westbrook_repo"]), "revision": str(ext_cfg["westbrook_revision"]),
-                "splits": ["validation", "test"], "clips": int(len(westbrook_df)),
-            },
-            "english_dialects": {
-                "repo_id": str(ext_cfg["dialects_repo"]), "revision": str(ext_cfg["dialects_revision"]),
-                "split": "train", "clips": int(len(dialects_df)),
-            },
+            "apptek": apptek_meta,
+            "westbrook": westbrook_meta,
+            "english_dialects": dialects_meta,
             "cv27_streams": stream_meta_by_seed,
-            "acoustic_stress_manifest_sha256": _sha256_file(stress_manifest_path),
+            "acoustic_stress": {
+                **stress_meta,
+                "manifest_sha256": _sha256_file(stress_manifest_path),
+            },
         },
         "n_bootstrap_gate": int(cfg["dsg"]["n_bootstrap_gate"]),
         "n_bootstrap_eval": int(cfg["dsg"]["n_bootstrap_eval"]),
