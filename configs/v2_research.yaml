@@ -72,6 +72,10 @@ data:
     exclude_exposed_manifest: "artifacts/manifest_2000.csv"
     require_exact_cv27: true
     allow_hf_fallback: false
+    soundfile_package_version: "soundfile==0.14.0"
+    min_soundfile_version: "0.12.1"
+    min_libsndfile_version: "1.1.0"
+    require_mp3_codec_support: true
     min_duration_s: 1.2
     max_duration_s: 10.0
     min_rms: 0.0001

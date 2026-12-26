@@ -59,6 +59,7 @@ from .external import (
 )
 from .gate import V2DsgConfig, evaluate_v2_dsg_gate
 from .provenance import (
+    V2ValidationCache,
     build_edacc_v2_partitions,
     build_v2_acoustic_stress_stream,
     build_v2_unlabelled_stream_manifest,
@@ -70,6 +71,7 @@ from .provenance import (
     load_westbrook_v2_df,
     validate_immutable_revision,
     validate_v2_provenance_config,
+    validate_v2_soundfile_mp3_support,
 )
 from .state import capture_atomic_state, restore_atomic_state
 from .stats import (
@@ -176,11 +178,15 @@ def collect_reproducibility_manifest(
     except Exception:
         pass
 
+    sf_info = validate_v2_soundfile_mp3_support(cfg)
     env_versions = {
         "python": platform.python_version(),
         "torch": torch.__version__,
         "numpy": np.__version__,
         "pandas": pd.__version__,
+        "soundfile": sf_info["soundfile"],
+        "libsndfile": sf_info["libsndfile"],
+        "mp3_supported": sf_info["mp3_supported"],
         "cuda_available": bool(torch.cuda.is_available()),
         "cuda_device": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
     }
@@ -242,6 +248,15 @@ def collect_reproducibility_manifest(
     }
 
 
+def _waveform_mem_cache_key(rec: dict[str, Any]) -> str:
+    cid = str(rec["clip_id"])
+    src_sha = rec.get("source_sha256")
+    npy_sha = rec.get("npy_sha256")
+    src_tag = str(src_sha) if isinstance(src_sha, str) else ""
+    npy_tag = str(npy_sha) if isinstance(npy_sha, str) else ""
+    return f"{cid}|src:{src_tag}|npy:{npy_tag}"
+
+
 def _load_batch_tensors(
     batch_df: pd.DataFrame,
     processor: Any,
@@ -251,12 +266,13 @@ def _load_batch_tensors(
     audios: list[np.ndarray] = []
     for rec in batch_df.to_dict("records"):
         cid = str(rec["clip_id"])
-        if waveform_mem_cache is not None and cid in waveform_mem_cache:
-            audios.append(waveform_mem_cache[cid])
+        mem_key = _waveform_mem_cache_key(rec)
+        if waveform_mem_cache is not None and mem_key in waveform_mem_cache:
+            audios.append(waveform_mem_cache[mem_key])
         elif "waveform" in rec and rec["waveform"] is not None:
             wav = np.asarray(rec["waveform"], dtype=np.float32)
             if waveform_mem_cache is not None:
-                waveform_mem_cache[cid] = wav
+                waveform_mem_cache[mem_key] = wav
             audios.append(wav)
         else:
             fpath = Path(str(rec["filepath"]))
@@ -274,7 +290,7 @@ def _load_batch_tensors(
             else:
                 wav, _, _ = load_and_resample_audio(fpath, target_sr=TARGET_SR)
             if waveform_mem_cache is not None:
-                waveform_mem_cache[cid] = wav
+                waveform_mem_cache[mem_key] = wav
             audios.append(wav)
     inputs = processor(
         audios,
@@ -1245,12 +1261,16 @@ def _build_default_dry_run_fixture(cfg: dict[str, Any]) -> dict[str, Any]:
 def _prepare_real_stage3b_inputs(cfg: dict[str, Any], out_dir: Path) -> dict[str, Any]:
     """Load validated disjoint EDACC, exact CV27 streams, stress, and external datasets under pinned revisions & hashed audio caches."""
     validate_v2_provenance_config(cfg)
+    validate_v2_soundfile_mp3_support(cfg)
     v1_cfg = _data_cfg_for_v1(cfg)
-    can_raw, ho_raw, edacc_inv = build_edacc_v2_partitions(v1_cfg, "full_gpu", out_dir, use_cache=True)
+    run_validation_cache = V2ValidationCache()
+    run_source_hash_memo: dict[Path, str] = {}
+    can_raw, ho_raw, edacc_inv = build_edacc_v2_partitions(
+        v1_cfg, "full_gpu", out_dir, use_cache=True, validation_cache=run_validation_cache
+    )
     for d, split_lbl in ((can_raw, "canary_sentinel"), (ho_raw, "test_heldout")):
         d["ref"] = d["real_ref"].astype(str).map(clean_v2_text)
         d["split"] = split_lbl
-    verify_partition_disjointness(can_raw, ho_raw)
     canary_frame = CanaryEvalFrame(can_raw)
     heldout_vault = SealedHeldOutVault(ho_raw)
     canary_frame.assert_disjoint_from(heldout_vault)
@@ -1259,9 +1279,18 @@ def _prepare_real_stage3b_inputs(cfg: dict[str, Any], out_dir: Path) -> dict[str
     stream_meta_by_seed: dict[str, Any] = {}
     for seed in cfg["profiles"]["full_gpu"]["stream_seeds"]:
         s_dir = out_dir / f"seed_{int(seed)}"
-        s_df, s_meta = build_v2_unlabelled_stream_manifest(v1_cfg, "full_gpu", s_dir, stream_seed=int(seed), use_cache=True)
+        s_df, s_meta = build_v2_unlabelled_stream_manifest(
+            v1_cfg,
+            "full_gpu",
+            s_dir,
+            stream_seed=int(seed),
+            use_cache=True,
+            source_hash_memo=run_source_hash_memo,
+            validation_cache=run_validation_cache,
+        )
         for bad_c in list(_FORBIDDEN_REF_COLS & set(s_df.columns)):
             s_df = s_df.drop(columns=[bad_c])
+        verify_partition_disjointness(can_raw, ho_raw, s_df, cfg=v1_cfg)
         streams_by_seed[int(seed)] = s_df
         stream_meta_by_seed[str(int(seed))] = {
             "source": s_meta.get("source"),

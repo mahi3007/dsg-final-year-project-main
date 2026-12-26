@@ -37,12 +37,15 @@ from ua_dsg_ctta.v2 import (
     SealedHeldOutVault,
     UnlabelledStreamBatch,
     V2DsgConfig,
+    V2ValidationCache,
     aggregate_multi_seed_clip_counts,
     apply_holm_bonferroni,
     assess_bootstrap_tail_stability,
     assert_model_frozen_for_sealed_eval,
     build_apptek_connected_components,
+    build_edacc_v2_partitions,
     build_machine_readable_arm_manifest,
+    build_v2_unlabelled_stream_manifest,
     capture_atomic_state,
     classify_gate_usefulness,
     clean_v2_text,
@@ -75,8 +78,9 @@ from ua_dsg_ctta.v2 import (
     summarize_westbrook_by_corpus,
     validate_immutable_revision,
     validate_v2_provenance_config,
+    validate_v2_soundfile_mp3_support,
 )
-from ua_dsg_ctta.v2.runner_v2 import _compact_trajectory_for_deferred_eval
+from ua_dsg_ctta.v2.runner_v2 import _compact_trajectory_for_deferred_eval, _load_batch_tensors
 from ua_dsg_ctta.v2.state import capture_rng_state, restore_rng_state
 from ua_dsg_ctta.v2.stats import _unstratified_rejection_conv_bootstrap
 
@@ -1355,5 +1359,269 @@ def test_revision_and_source_hashed_waveform_caches_prevent_stale_reuse(tmp_path
     h1 = compute_audio_collection_sha256([("cv27_clip_01", m1["source_sha256"], m1["npy_sha256"])])
     h2 = compute_audio_collection_sha256([("cv27_clip_01", m2["source_sha256"], m2["npy_sha256"])])
     assert h1 != h2
+
+
+def test_cv27_manifest_cache_integrity_and_soundfile_mp3(tmp_path, monkeypatch):
+    import ua_dsg_ctta.v2.provenance as prov_mod
+
+    cfg = copy.deepcopy(load_v2_config())
+    sf_info = validate_v2_soundfile_mp3_support(cfg)
+    assert sf_info["mp3_supported"] is True
+
+    cv27_dir = tmp_path / "cv27_mp3s"
+    cv27_dir.mkdir(parents=True, exist_ok=True)
+    empty_exposed_csv = tmp_path / "empty_manifest.csv"
+    empty_refs_csv = tmp_path / "empty_refs.csv"
+    pd.DataFrame({"split": ["other"], "clip_id": ["unused"]}).to_csv(empty_exposed_csv, index=False)
+    pd.DataFrame({"speaker_id": ["unused"], "corpus_src": ["other"]}).to_csv(empty_refs_csv, index=False)
+
+    cfg["data"]["stream"]["local_cv27_dir"] = str(cv27_dir)
+    cfg["data"]["stream"]["exclude_exposed_manifest"] = str(empty_exposed_csv)
+    cfg["data"]["edacc"]["exclude_exposed_refs"] = str(empty_refs_csv)
+    cfg["profiles"]["full_gpu"]["n_windows"] = 1
+    cfg["profiles"]["full_gpu"]["clips_per_window"] = 2
+
+    orig_freqs = {"cv27_mp3_01": 220.0, "cv27_mp3_02": 330.0}
+    t_axis = np.linspace(0.0, 1.5, 24000, endpoint=False, dtype=np.float32)
+    for cid, freq in orig_freqs.items():
+        sig = 0.25 * np.sin(2.0 * np.pi * freq * t_axis).astype(np.float32)
+        sf.write(str(cv27_dir / f"{cid}.mp3"), sig, 16000, format="MP3")
+
+    run_dir = tmp_path / "run_out"
+    cache_root = tmp_path / "cache_v2"
+    vcache = V2ValidationCache()
+
+    # 1. Build manifest on real MP3s; second call with unchanged files accepts cache
+    df1, meta1 = build_v2_unlabelled_stream_manifest(
+        cfg, "full_gpu", run_dir, stream_seed=42, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert meta1["cache_status"] == "built"
+    assert len(df1) == 2
+
+    # Confirm cache hit avoids redundant source/NPY SHA-256 passes beyond the single validation pass
+    sha_calls: list[Path] = []
+    orig_sha_fn = prov_mod.sha256_file
+
+    def _counting_sha(p):
+        sha_calls.append(Path(p))
+        return orig_sha_fn(p)
+
+    monkeypatch.setattr(prov_mod, "sha256_file", _counting_sha)
+    df2, meta2 = build_v2_unlabelled_stream_manifest(
+        cfg, "full_gpu", run_dir, stream_seed=42, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert meta2["cache_status"] == "hit"
+    assert meta2["audio_content_sha256"] == meta1["audio_content_sha256"]
+    assert df2["clip_id"].tolist() == df1["clip_id"].tolist()
+    assert df2["source_sha256"].tolist() == df1["source_sha256"].tolist()
+    # 1 csv + 2 source mp3s + 2 cached npys = 5 total hashes (no duplicate hashing)
+    assert len(sha_calls) == 5
+    monkeypatch.undo()
+
+    # 2. Mutate original source MP3 on disk -> next call with use_cache=True rejects cache & rebuilds
+    first_row = df1.iloc[0].to_dict()
+    mutated_mp3 = Path(first_row["source_path"])
+    old_npy_arr = np.load(str(first_row["filepath"])).astype(np.float32)
+    new_sig = 0.35 * np.cos(2.0 * np.pi * 660.0 * t_axis).astype(np.float32)
+    sf.write(str(mutated_mp3), new_sig, 16000, format="MP3")
+
+    df3, meta3 = build_v2_unlabelled_stream_manifest(
+        cfg, "full_gpu", run_dir, stream_seed=42, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert meta3["cache_status"] == "rebuilt_source_sha256_mismatch"
+    assert meta3["audio_content_sha256"] != meta1["audio_content_sha256"]
+    row3 = df3.loc[df3["clip_id"] == first_row["clip_id"]].iloc[0].to_dict()
+    assert row3["source_sha256"] != first_row["source_sha256"]
+    assert row3["npy_sha256"] != first_row["npy_sha256"]
+    new_npy_arr = np.load(str(row3["filepath"])).astype(np.float32)
+    assert not np.allclose(new_npy_arr, old_npy_arr, atol=1e-2)
+
+    # 3. Corrupt cached NPY while source remains unchanged -> rejected and NPY regenerated from source MP3
+    npy_p = Path(row3["filepath"])
+    np.save(str(npy_p), np.zeros(24000, dtype=np.float32))
+    df4, meta4 = build_v2_unlabelled_stream_manifest(
+        cfg, "full_gpu", run_dir, stream_seed=42, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert meta4["cache_status"] == "rebuilt_npy_sha256_mismatch"
+    row4 = df4.loc[df4["clip_id"] == first_row["clip_id"]].iloc[0].to_dict()
+    assert row4["npy_sha256"] == row3["npy_sha256"]
+    regen_arr = np.load(str(npy_p)).astype(np.float32)
+    assert np.allclose(regen_arr, new_npy_arr, atol=1e-5)
+
+    # 4. Tamper .prov.json sidecar (wrong source_tag) -> cached entry rejected & sidecar restored
+    sidecar_p = npy_p.with_suffix(".prov.json")
+    sc_data = json.loads(sidecar_p.read_text(encoding="utf-8"))
+    sc_data["source_tag"] = "tampered_tag"
+    sidecar_p.write_text(json.dumps(sc_data, indent=2), encoding="utf-8")
+    _, meta5 = build_v2_unlabelled_stream_manifest(
+        cfg, "full_gpu", run_dir, stream_seed=42, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert meta5["cache_status"] == "rebuilt_sidecar_mismatch"
+    restored_sc = json.loads(sidecar_p.read_text(encoding="utf-8"))
+    assert restored_sc["source_tag"] == "cv27_stream"
+    assert restored_sc["npy_sha256"] == row3["npy_sha256"]
+
+    # 5. Tamper manifest metadata collection digest -> cached manifest rejected & digest restored
+    meta_p = run_dir / "stream_metadata_seed42.json"
+    meta_tampered = json.loads(meta_p.read_text(encoding="utf-8"))
+    meta_tampered["audio_content_sha256"] = "f" * 64
+    meta_p.write_text(json.dumps(meta_tampered, indent=2), encoding="utf-8")
+    _, meta6 = build_v2_unlabelled_stream_manifest(
+        cfg, "full_gpu", run_dir, stream_seed=42, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert meta6["cache_status"] == "rebuilt_audio_content_digest_mismatch"
+    assert meta6["audio_content_sha256"] == meta3["audio_content_sha256"]
+
+    # Fail-closed SoundFile MP3 check when libsndfile lacks MP3 codec
+    monkeypatch.setattr(prov_mod.sf, "available_formats", lambda: {"WAV": "WAV"})
+    with pytest.raises(RuntimeError, match="SoundFile MP3 support check failed"):
+        validate_v2_soundfile_mp3_support(cfg)
+
+
+def test_edacc_cached_partition_integrity_rejects_csv_inventory_and_npy_tampering(tmp_path, monkeypatch):
+    import huggingface_hub
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    import ua_dsg_ctta.v2.provenance as prov_mod
+
+    cfg = copy.deepcopy(load_v2_config())
+    empty_exposed_csv = tmp_path / "empty_manifest.csv"
+    empty_refs_csv = tmp_path / "empty_refs.csv"
+    pd.DataFrame({"split": ["other"], "clip_id": ["unused"]}).to_csv(empty_exposed_csv, index=False)
+    pd.DataFrame({"speaker_id": ["unused"], "corpus_src": ["other"]}).to_csv(empty_refs_csv, index=False)
+    cfg["data"]["stream"]["exclude_exposed_manifest"] = str(empty_exposed_csv)
+    cfg["data"]["edacc"]["exclude_exposed_refs"] = str(empty_refs_csv)
+    cfg["profiles"]["full_gpu"]["sentinel_max_clips"] = 8
+    cfg["profiles"]["full_gpu"]["test_max_clips"] = 8
+
+    # Build tiny synthetic EDACC shard (2 conversations x 2 speakers x 4 utterances)
+    shard_path = tmp_path / "edacc_test_shard.parquet"
+    meta_rows = []
+    audio_col = []
+    t_axis = np.linspace(0.0, 1.5, 24000, endpoint=False, dtype=np.float32)
+    row_idx = 0
+    for accent_lbl, conv_prefix in (("Mainstream US English", "C10"), ("Mainstream US English", "C11")):
+        for spk_suffix in ("A", "B"):
+            spk_id = f"{conv_prefix}-{spk_suffix}"
+            for _ in range(4):
+                freq = 180.0 + 30.0 * row_idx
+                sig = 0.2 * np.sin(2.0 * np.pi * freq * t_axis).astype(np.float32)
+                buf = io.BytesIO()
+                sf.write(buf, sig, 16000, format="WAV")
+                audio_col.append({"bytes": buf.getvalue(), "path": None})
+                meta_rows.append({
+                    "speaker": spk_id,
+                    "speaker_id": spk_id,
+                    "conv_id": conv_prefix,
+                    "clip_id": f"edacc_test_{spk_id}_{row_idx}",
+                    "text": f"clean test transcript utterance {row_idx}",
+                    "accent": accent_lbl,
+                    "raw_accent": accent_lbl,
+                    "gender": "F",
+                    "l1": "English",
+                    "hf_split": "test",
+                    "shard": "data/test-00000-of-00001.parquet",
+                    "shard_row": row_idx,
+                })
+                row_idx += 1
+
+    pq.write_table(pa.table({"audio": audio_col}), str(shard_path))
+    raw_ed_df = pd.DataFrame(meta_rows)
+
+    fetch_calls = {"meta": 0, "download": 0}
+
+    def _fake_meta(repo_id, revision, *, cache_path=None, use_cache=True):
+        fetch_calls["meta"] += 1
+        return raw_ed_df.copy()
+
+    def _fake_download(repo_id, filename, repo_type="dataset", revision=None):
+        assert revision == cfg["data"]["edacc"]["revision"]
+        fetch_calls["download"] += 1
+        return str(shard_path)
+
+    monkeypatch.setattr(prov_mod, "fetch_edacc_v2_metadata_inventory", _fake_meta)
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", _fake_download)
+
+    run_dir = tmp_path / "edacc_run"
+    cache_root = tmp_path / "edacc_cache"
+    vcache = V2ValidationCache()
+    rev = cfg["data"]["edacc"]["revision"]
+
+    s1, t1, inv1 = build_edacc_v2_partitions(
+        cfg, "full_gpu", run_dir, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert inv1["cache_status"] == "built"
+    assert fetch_calls["meta"] == 1 and fetch_calls["download"] == 2
+    assert len(s1) > 0 and len(t1) > 0
+
+    # Unchanged second call hits cache without re-fetching metadata or parquet shards
+    s2, t2, inv2 = build_edacc_v2_partitions(
+        cfg, "full_gpu", run_dir, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert inv2["cache_status"] == "hit"
+    assert fetch_calls["meta"] == 1 and fetch_calls["download"] == 2
+    assert s2["clip_id"].tolist() == s1["clip_id"].tolist()
+    assert t2["clip_id"].tolist() == t1["clip_id"].tolist()
+
+    # Reject if cached CSV is altered (without modifying NPY or inventory digests)
+    sent_csv = run_dir / f"edacc_canary_sentinel_{rev[:12]}.csv"
+    tampered_csv = pd.read_csv(sent_csv)
+    tampered_csv.loc[0, "real_ref"] = "tampered transcript"
+    tampered_csv.to_csv(sent_csv, index=False)
+    s3, _, inv3 = build_edacc_v2_partitions(
+        cfg, "full_gpu", run_dir, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert inv3["cache_status"] == "rebuilt_csv_digest_mismatch"
+    assert s3.loc[0, "real_ref"] == s1.loc[0, "real_ref"]
+
+    # Reject if inventory digest is altered
+    inv_json = run_dir / "edacc_inventory.json"
+    tampered_inv = json.loads(inv_json.read_text(encoding="utf-8"))
+    tampered_inv["heldout_audio_content_sha256"] = "e" * 64
+    inv_json.write_text(json.dumps(tampered_inv, indent=2), encoding="utf-8")
+    _, _, inv4 = build_edacc_v2_partitions(
+        cfg, "full_gpu", run_dir, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert inv4["cache_status"] == "rebuilt_collection_digest_mismatch"
+
+    # Reject if referenced EDACC NPY file is modified on disk -> re-fetches from pinned shard & restores NPY
+    dl_before = fetch_calls["download"]
+    target_npy = Path(str(s1.iloc[0]["filepath"]))
+    orig_arr = np.load(str(target_npy)).astype(np.float32)
+    np.save(str(target_npy), np.zeros_like(orig_arr))
+    _, _, inv5 = build_edacc_v2_partitions(
+        cfg, "full_gpu", run_dir, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert inv5["cache_status"] == "rebuilt_canary_npy_hash_mismatch"
+    assert fetch_calls["download"] > dl_before
+    assert np.allclose(np.load(str(target_npy)), orig_arr, atol=1e-5)
+
+
+def test_runner_waveform_mem_cache_binds_source_and_npy_hashes(tmp_path):
+    cfg = copy.deepcopy(load_v2_config())
+    repro = collect_reproducibility_manifest(cfg)
+    assert repro["environment"]["mp3_supported"] is True
+    assert len(repro["environment"]["soundfile"]) > 0
+    assert len(repro["environment"]["libsndfile"]) > 0
+
+    w_a = np.full(32, 0.12, dtype=np.float32)
+    w_b = np.full(32, 0.88, dtype=np.float32)
+    pa = tmp_path / "a.npy"
+    pb = tmp_path / "b.npy"
+    np.save(str(pa), w_a)
+    np.save(str(pb), w_b)
+    sa = hashlib.sha256(pa.read_bytes()).hexdigest()
+    sb = hashlib.sha256(pb.read_bytes()).hexdigest()
+
+    mem_cache: dict[str, np.ndarray] = {}
+    proc = _DummyV2Proc()
+    df_a = pd.DataFrame([{"clip_id": "same_cid", "filepath": str(pa), "source_sha256": "src_a", "npy_sha256": sa}])
+    df_b = pd.DataFrame([{"clip_id": "same_cid", "filepath": str(pb), "source_sha256": "src_b", "npy_sha256": sb}])
+
+    iv_a, _ = _load_batch_tensors(df_a, proc, "cpu", mem_cache)
+    iv_b, _ = _load_batch_tensors(df_b, proc, "cpu", mem_cache)
+    assert len(mem_cache) == 2
+    assert torch.allclose(iv_a[0, :, 0], torch.full((32,), 0.12))
+    assert torch.allclose(iv_b[0, :, 0], torch.full((32,), 0.88))
 
 

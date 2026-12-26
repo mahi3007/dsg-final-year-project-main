@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 import hashlib
 import json
 import re
@@ -55,6 +56,71 @@ def compute_audio_collection_sha256(records: list[tuple[str, str, str]]) -> str:
     for cid, src_id, npy_sha in sorted(records):
         h.update(f"{cid}|{src_id}|{npy_sha}\n".encode("utf-8"))
     return h.hexdigest()
+
+
+@dataclass
+class V2ValidationCache:
+    """Explicitly scoped in-memory validation cache whose keys embed source, NPY, and content hashes."""
+
+    verified_manifests: dict[tuple[str, ...], tuple[Any, ...]] = field(default_factory=dict)
+    verified_waveforms: dict[tuple[str, str, str, str, str], np.ndarray] = field(default_factory=dict)
+
+
+def _memoized_sha256(path: Path, memo: dict[Path, str] | None = None) -> str:
+    resolved = path.resolve()
+    if memo is not None and resolved in memo:
+        return memo[resolved]
+    digest = sha256_file(resolved)
+    if memo is not None:
+        memo[resolved] = digest
+    return digest
+
+
+def _read_json_dict(path: Path) -> dict[str, Any] | None:
+    try:
+        obj = json.loads(path.read_text(encoding="utf-8"))
+        return obj if isinstance(obj, dict) else None
+    except Exception:
+        return None
+
+
+def _parse_version_tuple(version_str: str) -> tuple[int, ...]:
+    nums = re.findall(r"\d+", str(version_str))
+    return tuple(int(x) for x in nums[:3]) if nums else (0,)
+
+
+def validate_v2_soundfile_mp3_support(
+    cfg: dict[str, Any] | None = None,
+    *,
+    require_mp3: bool | None = None,
+) -> dict[str, Any]:
+    """Verify SoundFile and bundled/system libsndfile meet minimum MP3 decoding requirements."""
+    st_cfg = (cfg or {}).get("data", {}).get("stream", {}) if cfg else {}
+    if require_mp3 is None:
+        require_mp3 = bool(st_cfg.get("require_mp3_codec_support", True))
+    min_sf = str(st_cfg.get("min_soundfile_version", "0.12.1"))
+    min_snd = str(st_cfg.get("min_libsndfile_version", "1.1.0"))
+    sf_ver = str(getattr(sf, "__version__", "0.0.0"))
+    snd_ver = str(getattr(sf, "__libsndfile_version__", "0.0.0"))
+    fmts = sf.available_formats()
+    mp3_subtypes = sorted(sf.available_subtypes("MP3").keys()) if "MP3" in fmts else []
+    mp3_ok = ("MP3" in fmts) and bool(mp3_subtypes)
+    ver_ok = (_parse_version_tuple(sf_ver) >= _parse_version_tuple(min_sf)) and (
+        _parse_version_tuple(snd_ver) >= _parse_version_tuple(min_snd)
+    )
+    if require_mp3 and (not mp3_ok or not ver_ok):
+        raise RuntimeError(
+            f"SoundFile MP3 support check failed: soundfile={sf_ver} (min {min_sf}), "
+            f"libsndfile={snd_ver} (min {min_snd}), mp3_in_formats={'MP3' in fmts}, mp3_subtypes={mp3_subtypes}"
+        )
+    return {
+        "soundfile": sf_ver,
+        "libsndfile": snd_ver,
+        "min_soundfile_version": min_sf,
+        "min_libsndfile_version": min_snd,
+        "mp3_supported": bool(mp3_ok and ver_ok),
+        "mp3_subtypes": mp3_subtypes,
+    }
 
 
 def validate_immutable_revision(revision: Any, *, label: str) -> str:
@@ -191,14 +257,14 @@ def _read_verified_hf_cached_npy(
     dataset_slug: str,
     revision: str,
     clip_id: str,
+    npy_hash_memo: dict[Path, str] | None = None,
 ) -> tuple[np.ndarray, str] | None:
     """Load cached .npy ONLY if its provenance sidecar matches dataset, revision, and npy bytes."""
     prov_path = npy_path.with_suffix(".prov.json")
     if not npy_path.is_file() or not prov_path.is_file():
         return None
-    try:
-        meta = json.loads(prov_path.read_text(encoding="utf-8"))
-    except Exception:
+    meta = _read_json_dict(prov_path)
+    if meta is None:
         return None
     if (
         meta.get("source") != dataset_slug
@@ -206,7 +272,7 @@ def _read_verified_hf_cached_npy(
         or meta.get("clip_id") != str(clip_id)
     ):
         return None
-    actual_sha = sha256_file(npy_path)
+    actual_sha = _memoized_sha256(npy_path, npy_hash_memo)
     if meta.get("npy_sha256") != actual_sha:
         return None
     arr = np.load(str(npy_path)).astype(np.float32)
@@ -268,33 +334,49 @@ def load_v2_source_hashed_waveform(
     source_tag: str,
     cache_root: Path = V2_AUDIO_CACHE_DIR,
     target_sr: int = TARGET_SR,
+    source_hash_memo: dict[Path, str] | None = None,
+    npy_hash_memo: dict[Path, str] | None = None,
+    validation_cache: V2ValidationCache | None = None,
+    force_regenerate: bool = False,
 ) -> tuple[np.ndarray, Path, dict[str, Any]]:
     """Load local audio (CV27/stress) validating source file SHA-256 against cache provenance sidecar."""
     resolved = Path(src_path)
     if not resolved.is_file():
         raise FileNotFoundError(f"Local audio source missing for {source_tag}/{clip_id}: {resolved}")
-    src_sha = sha256_file(resolved)
+    src_sha = _memoized_sha256(resolved, source_hash_memo)
     safe_id = _safe_clip_id(clip_id)
     npy_path = cache_root / source_tag / f"{safe_id}.npy"
     prov_path = npy_path.with_suffix(".prov.json")
 
     cache_status = "miss"
-    if npy_path.is_file() and prov_path.is_file():
-        try:
-            meta = json.loads(prov_path.read_text(encoding="utf-8"))
+    if not force_regenerate and npy_path.is_file() and prov_path.is_file():
+        meta = _read_json_dict(prov_path)
+        if meta is not None:
+            actual_npy_sha = _memoized_sha256(npy_path, npy_hash_memo)
             if (
                 meta.get("source_tag") == source_tag
                 and meta.get("clip_id") == str(clip_id)
                 and meta.get("source_sha256") == src_sha
-                and meta.get("npy_sha256") == sha256_file(npy_path)
+                and meta.get("npy_sha256") == actual_npy_sha
             ):
-                arr = np.load(str(npy_path)).astype(np.float32)
+                vkey = (source_tag, str(clip_id), str(npy_path.resolve()), src_sha, actual_npy_sha)
+                if validation_cache is not None and vkey in validation_cache.verified_waveforms:
+                    arr = validation_cache.verified_waveforms[vkey]
+                else:
+                    arr = np.load(str(npy_path)).astype(np.float32)
+                    if validation_cache is not None:
+                        validation_cache.verified_waveforms[vkey] = arr
                 return arr, npy_path, {**meta, "cache_status": "hit"}
             cache_status = "regenerated_stale_source"
-        except Exception:
+        else:
             cache_status = "regenerated_corrupt_sidecar"
+    elif force_regenerate:
+        cache_status = "regenerated_forced"
     elif npy_path.is_file():
         cache_status = "regenerated_unverified_legacy_npy"
+
+    if npy_hash_memo is not None:
+        npy_hash_memo.pop(npy_path.resolve(), None)
 
     if resolved.suffix.lower() == ".npy":
         arr = np.load(str(resolved)).astype(np.float32)
@@ -309,6 +391,8 @@ def load_v2_source_hashed_waveform(
     npy_path.parent.mkdir(parents=True, exist_ok=True)
     np.save(str(npy_path), arr)
     npy_sha = sha256_file(npy_path)
+    if npy_hash_memo is not None:
+        npy_hash_memo[npy_path.resolve()] = npy_sha
     meta_out = {
         "source_tag": source_tag,
         "clip_id": str(clip_id),
@@ -318,6 +402,9 @@ def load_v2_source_hashed_waveform(
         "cache_status": cache_status,
     }
     prov_path.write_text(json.dumps(meta_out, indent=2), encoding="utf-8")
+    if validation_cache is not None:
+        vkey = (source_tag, str(clip_id), str(npy_path.resolve()), src_sha, npy_sha)
+        validation_cache.verified_waveforms[vkey] = arr
     return arr, npy_path, meta_out
 
 
@@ -370,6 +457,140 @@ def fetch_edacc_v2_metadata_inventory(
     return ed
 
 
+def _validate_cached_edacc_partitions(
+    sent_csv: Path,
+    test_csv: Path,
+    inv_json: Path,
+    *,
+    repo_id: str,
+    rev: str,
+    profile_name: str,
+    exposed: dict[str, set[str]],
+    cache_root: Path,
+    call_npy_hashes: dict[Path, str],
+    validation_cache: V2ValidationCache | None,
+) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, Any], set[str], str | None]:
+    """Verify EDACC cached CSVs, inventory counts/digests, disjointness, NPY hashes, and sidecars."""
+    try:
+        sent_df = pd.read_csv(sent_csv)
+        test_df = pd.read_csv(test_csv)
+    except Exception:
+        return pd.DataFrame(), pd.DataFrame(), {}, set(), "corrupt_partition_csv"
+
+    inv = _read_json_dict(inv_json)
+    if inv is None:
+        return pd.DataFrame(), pd.DataFrame(), {}, set(), "corrupt_inventory_json"
+    if inv.get("source") != repo_id or inv.get("revision") != rev:
+        return pd.DataFrame(), pd.DataFrame(), {}, set(), "revision_or_source_mismatch"
+    if "profile" in inv and inv.get("profile") != profile_name:
+        return pd.DataFrame(), pd.DataFrame(), {}, set(), "profile_mismatch"
+
+    req_cols = {"clip_id", "filepath", "npy_sha256", "speaker_id", "conv_id", "stratum", "real_ref"}
+    if sent_df.empty or test_df.empty or not req_cols.issubset(sent_df.columns) or not req_cols.issubset(test_df.columns):
+        return pd.DataFrame(), pd.DataFrame(), {}, set(), "missing_columns_or_empty"
+
+    actual_can_csv_sha = sha256_file(sent_csv)
+    actual_ho_csv_sha = sha256_file(test_csv)
+    if inv.get("canary_csv_sha256") != actual_can_csv_sha or inv.get("heldout_csv_sha256") != actual_ho_csv_sha:
+        return pd.DataFrame(), pd.DataFrame(), {}, set(), "csv_digest_mismatch"
+
+    count_checks = [
+        (int(len(sent_df)), inv.get("canary_clips")),
+        (int(sent_df["conv_id"].nunique()), inv.get("canary_conversations")),
+        (int(sent_df["speaker_id"].nunique()), inv.get("canary_speakers")),
+        (int(len(test_df)), inv.get("heldout_clips")),
+        (int(test_df["conv_id"].nunique()), inv.get("heldout_conversations")),
+        (int(test_df["speaker_id"].nunique()), inv.get("heldout_speakers")),
+    ]
+    if any(exp is None or actual != int(exp) for actual, exp in count_checks):
+        return pd.DataFrame(), pd.DataFrame(), {}, set(), "partition_count_mismatch"
+
+    s_clips = set(sent_df["clip_id"].astype(str))
+    t_clips = set(test_df["clip_id"].astype(str))
+    s_spks = set(sent_df["speaker_id"].astype(str))
+    t_spks = set(test_df["speaker_id"].astype(str))
+    s_convs = set(sent_df["conv_id"].astype(str))
+    t_convs = set(test_df["conv_id"].astype(str))
+    if (s_clips & t_clips) or (s_spks & t_spks) or (s_convs & t_convs):
+        return pd.DataFrame(), pd.DataFrame(), {}, set(), "partition_overlap_detected"
+    if (
+        (sent_df["real_ref"].fillna("").astype(str).str.strip() == "").any()
+        or (test_df["real_ref"].fillna("").astype(str).str.strip() == "").any()
+    ):
+        return pd.DataFrame(), pd.DataFrame(), {}, set(), "empty_reference_transcript"
+
+    all_spks = s_spks | t_spks
+    all_convs = s_convs | t_convs
+    if (all_spks & exposed["exposed_edacc_speakers"]) or (all_convs & exposed["exposed_edacc_convs"]):
+        return pd.DataFrame(), pd.DataFrame(), {}, set(), "exposed_edacc_leak"
+
+    forced_regen_cids: set[str] = set()
+    first_failure: str | None = None
+    record_digests: list[str] = []
+    for part_name, df_part in (("canary", sent_df), ("heldout", test_df)):
+        for r in df_part.to_dict("records"):
+            cid_raw, fp_raw, sha_raw = r.get("clip_id"), r.get("filepath"), r.get("npy_sha256")
+            if not isinstance(cid_raw, str) or not isinstance(fp_raw, str) or not isinstance(sha_raw, str):
+                return pd.DataFrame(), pd.DataFrame(), {}, forced_regen_cids, f"{part_name}_invalid_row_types"
+            npy_path = Path(fp_raw)
+            expected_npy = get_v2_revision_cache_path("edacc", rev, cid_raw, cache_root=cache_root).resolve()
+            if not npy_path.is_file() or npy_path.resolve() != expected_npy:
+                first_failure = first_failure or f"{part_name}_npy_missing_or_wrong_cache"
+                forced_regen_cids.add(cid_raw)
+                continue
+            actual_npy_sha = _memoized_sha256(npy_path, call_npy_hashes)
+            if actual_npy_sha != sha_raw:
+                call_npy_hashes.pop(npy_path.resolve(), None)
+                forced_regen_cids.add(cid_raw)
+                first_failure = first_failure or f"{part_name}_npy_hash_mismatch"
+                continue
+            sidecar = _read_json_dict(npy_path.with_suffix(".prov.json"))
+            if (
+                sidecar is None
+                or sidecar.get("source") != "edacc"
+                or sidecar.get("revision") != rev
+                or sidecar.get("clip_id") != cid_raw
+                or sidecar.get("npy_sha256") != actual_npy_sha
+            ):
+                call_npy_hashes.pop(npy_path.resolve(), None)
+                forced_regen_cids.add(cid_raw)
+                first_failure = first_failure or f"{part_name}_sidecar_mismatch"
+                continue
+            record_digests.append(f"{part_name}:{cid_raw}:{actual_npy_sha}")
+
+    if first_failure is not None:
+        return pd.DataFrame(), pd.DataFrame(), {}, forced_regen_cids, first_failure
+
+    actual_can_sha = compute_audio_collection_sha256(
+        [(str(r["clip_id"]), rev, str(r["npy_sha256"])) for r in sent_df.to_dict("records")]
+    )
+    actual_ho_sha = compute_audio_collection_sha256(
+        [(str(r["clip_id"]), rev, str(r["npy_sha256"])) for r in test_df.to_dict("records")]
+    )
+    if actual_can_sha != inv.get("canary_audio_content_sha256") or actual_ho_sha != inv.get("heldout_audio_content_sha256"):
+        return pd.DataFrame(), pd.DataFrame(), {}, set(), "collection_digest_mismatch"
+
+    if validation_cache is not None:
+        vkey = (
+            "edacc_partitions",
+            str(sent_csv.resolve()),
+            str(test_csv.resolve()),
+            actual_can_csv_sha,
+            actual_ho_csv_sha,
+            actual_can_sha,
+            actual_ho_sha,
+            _sha256_bytes("\n".join(sorted(record_digests)).encode("utf-8")),
+        )
+        if vkey in validation_cache.verified_manifests:
+            c_sent, c_test, c_inv = validation_cache.verified_manifests[vkey]
+            return c_sent.copy(), c_test.copy(), dict(c_inv), set(), None
+        hit_inv = {**inv, "cache_status": "hit"}
+        validation_cache.verified_manifests[vkey] = (sent_df.copy(), test_df.copy(), dict(hit_inv))
+        return sent_df, test_df, hit_inv, set(), None
+
+    return sent_df, test_df, {**inv, "cache_status": "hit"}, set(), None
+
+
 def build_edacc_v2_partitions(
     cfg: dict[str, Any],
     profile_name: str,
@@ -377,28 +598,43 @@ def build_edacc_v2_partitions(
     *,
     cache_root: Path = V2_AUDIO_CACHE_DIR,
     use_cache: bool = True,
+    validation_cache: V2ValidationCache | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, Any]]:
-    """Build disjoint Canary & Held-Out EDACC partitions with revision-verified audio caches."""
+    """Build disjoint Canary & Held-Out EDACC partitions with verified CSV, inventory, NPY & sidecar provenance."""
     from huggingface_hub import hf_hub_download
 
     ed_cfg = cfg["data"]["edacc"]
     repo_id = str(ed_cfg["repo_id"])
     rev = validate_immutable_revision(ed_cfg.get("revision"), label=f"edacc ({repo_id})")
+    exposed = load_exposed_registry(cfg)
     run_dir.mkdir(parents=True, exist_ok=True)
     sent_csv = run_dir / f"edacc_canary_sentinel_{rev[:12]}.csv"
     test_csv = run_dir / f"edacc_test_heldout_{rev[:12]}.csv"
     inv_json = run_dir / "edacc_inventory.json"
+    call_npy_hashes: dict[Path, str] = {}
+    forced_edacc_cids: set[str] = set()
+    rebuild_reason = "built"
     if use_cache and sent_csv.exists() and test_csv.exists() and inv_json.exists():
-        sent_df = pd.read_csv(sent_csv)
-        test_df = pd.read_csv(test_csv)
-        with open(inv_json, "r", encoding="utf-8") as f:
-            inv = json.load(f)
-        if inv.get("revision") == rev and "canary_audio_content_sha256" in inv and "heldout_audio_content_sha256" in inv:
-            return sent_df, test_df, inv
+        c_sent, c_test, c_inv, forced_edacc_cids, fail_reason = _validate_cached_edacc_partitions(
+            sent_csv,
+            test_csv,
+            inv_json,
+            repo_id=repo_id,
+            rev=rev,
+            profile_name=profile_name,
+            exposed=exposed,
+            cache_root=cache_root,
+            call_npy_hashes=call_npy_hashes,
+            validation_cache=validation_cache,
+        )
+        if fail_reason is None:
+            return c_sent, c_test, c_inv
+        rebuild_reason = f"rebuilt_{fail_reason}"
+    elif not use_cache:
+        rebuild_reason = "rebuilt_cache_disabled"
 
     prof = cfg["profiles"][profile_name]
     seed = int(cfg["data"]["seed"])
-    exposed = load_exposed_registry(cfg)
     raw_ed = fetch_edacc_v2_metadata_inventory(repo_id=repo_id, revision=rev, use_cache=use_cache)
 
     elig = raw_ed[
@@ -422,7 +658,9 @@ def build_edacc_v2_partitions(
         for _, row in selected_df.iterrows():
             cid = str(row["clip_id"])
             npy_path = get_v2_revision_cache_path("edacc", rev, cid, cache_root=cache_root)
-            hit = _read_verified_hf_cached_npy(npy_path, dataset_slug="edacc", revision=rev, clip_id=cid)
+            hit = None if cid in forced_edacc_cids else _read_verified_hf_cached_npy(
+                npy_path, dataset_slug="edacc", revision=rev, clip_id=cid, npy_hash_memo=call_npy_hashes
+            )
             if hit is not None:
                 arr, npy_sha = hit
                 dur = float(len(arr) / TARGET_SR)
@@ -450,13 +688,14 @@ def build_edacc_v2_partitions(
                     for pos, global_idx in enumerate(local_wants):
                         r = want_map[global_idx]
                         cid = str(r["clip_id"])
-                        wav, _, dur = decode_audio_bytes(audio_col[pos]["bytes"], target_sr=TARGET_SR)
+                        wav, _, dur = decode_v2_hf_audio_entry(audio_col[pos], target_sr=TARGET_SR)
                         if not np.isfinite(wav).all() or dur < min_dur or dur > max_dur:
                             continue
                         npy_path = get_v2_revision_cache_path("edacc", rev, cid, cache_root=cache_root)
                         npy_sha = _write_verified_hf_cached_npy(
                             npy_path, wav, dataset_slug="edacc", revision=rev, clip_id=cid
                         )
+                        call_npy_hashes[npy_path.resolve()] = npy_sha
                         rec = r.to_dict()
                         rec["filepath"] = str(npy_path)
                         rec["duration_s"] = round(dur, 4)
@@ -477,24 +716,147 @@ def build_edacc_v2_partitions(
 
     can_sha = compute_audio_collection_sha256([(str(r["clip_id"]), rev, str(r["npy_sha256"])) for r in sent_df.to_dict("records")])
     ho_sha = compute_audio_collection_sha256([(str(r["clip_id"]), rev, str(r["npy_sha256"])) for r in test_df.to_dict("records")])
+    sent_df.to_csv(sent_csv, index=False)
+    test_df.to_csv(test_csv, index=False)
+    can_csv_sha = sha256_file(sent_csv)
+    ho_csv_sha = sha256_file(test_csv)
     inv = {
         "source": repo_id,
         "revision": rev,
+        "profile": profile_name,
         "splits": ["validation", "test"],
         "canary_clips": int(len(sent_df)),
         "canary_conversations": int(sent_df["conv_id"].nunique()),
         "canary_speakers": int(sent_df["speaker_id"].nunique()),
         "canary_audio_content_sha256": can_sha,
+        "canary_csv_sha256": can_csv_sha,
         "heldout_clips": int(len(test_df)),
         "heldout_conversations": int(test_df["conv_id"].nunique()),
         "heldout_speakers": int(test_df["speaker_id"].nunique()),
         "heldout_audio_content_sha256": ho_sha,
+        "heldout_csv_sha256": ho_csv_sha,
+        "cache_status": rebuild_reason,
     }
-    sent_df.to_csv(sent_csv, index=False)
-    test_df.to_csv(test_csv, index=False)
     with open(inv_json, "w", encoding="utf-8") as f:
         json.dump(inv, f, indent=2)
     return sent_df, test_df, inv
+
+
+def _validate_cached_cv27_stream_manifest(
+    prof: dict[str, Any],
+    stream_csv: Path,
+    meta_json: Path,
+    *,
+    stream_seed: int,
+    exposed_clips: set[str],
+    cache_root: Path,
+    call_src_hashes: dict[Path, str],
+    call_npy_hashes: dict[Path, str],
+    validation_cache: V2ValidationCache | None,
+) -> tuple[pd.DataFrame, dict[str, Any], set[str], str | None]:
+    """Verify every cached CV27 record's source file, NPY file, sidecar, manifest CSV, and content digest."""
+    try:
+        df = pd.read_csv(stream_csv)
+    except Exception:
+        return pd.DataFrame(), {}, set(), "corrupt_stream_csv"
+
+    meta = _read_json_dict(meta_json)
+    if meta is None:
+        return pd.DataFrame(), {}, set(), "corrupt_meta_json"
+
+    req_cols = {"clip_id", "filepath", "source_path", "source_sha256", "npy_sha256", "duration_s", "rms", "window"}
+    expected_n = int(prof["n_windows"]) * int(prof["clips_per_window"])
+    if df.empty or not req_cols.issubset(df.columns) or len(df) != expected_n:
+        return pd.DataFrame(), {}, set(), "manifest_shape_or_columns_mismatch"
+
+    if meta.get("stream_seed") != int(stream_seed) or meta.get("selected_stream_clips") != int(len(df)):
+        return pd.DataFrame(), {}, set(), "stream_seed_or_count_mismatch"
+
+    actual_csv_sha = sha256_file(stream_csv)
+    if meta.get("manifest_sha256") != actual_csv_sha:
+        return pd.DataFrame(), {}, set(), "manifest_sha256_mismatch"
+
+    failure_reason: str | None = None
+    forced_regen_cids: set[str] = set()
+    record_digests: list[str] = []
+    records = df.to_dict("records")
+
+    for r in records:
+        cid = r.get("clip_id")
+        fp_raw = r.get("filepath")
+        sp_raw = r.get("source_path")
+        rec_src_sha = r.get("source_sha256")
+        rec_npy_sha = r.get("npy_sha256")
+        if not all(isinstance(v, str) and v for v in (cid, fp_raw, sp_raw, rec_src_sha, rec_npy_sha)):
+            return pd.DataFrame(), {}, set(), "invalid_record_fields"
+        if cid in exposed_clips:
+            return pd.DataFrame(), {}, set(), "exposed_clip_present"
+
+        src_path = Path(sp_raw)
+        if not src_path.is_file():
+            failure_reason = failure_reason or "source_missing"
+            continue
+        actual_src_sha = _memoized_sha256(src_path, call_src_hashes)
+        if actual_src_sha != rec_src_sha:
+            failure_reason = failure_reason or "source_sha256_mismatch"
+
+        npy_path = Path(fp_raw)
+        expected_npy = (cache_root / "cv27_stream" / f"{_safe_clip_id(cid)}.npy").resolve()
+        if not npy_path.is_file():
+            failure_reason = failure_reason or "npy_missing"
+            continue
+        if npy_path.resolve() != expected_npy:
+            failure_reason = failure_reason or "npy_cache_root_mismatch"
+            forced_regen_cids.add(cid)
+            continue
+
+        actual_npy_sha = _memoized_sha256(npy_path, call_npy_hashes)
+        if actual_npy_sha != rec_npy_sha:
+            failure_reason = failure_reason or "npy_sha256_mismatch"
+            forced_regen_cids.add(cid)
+            call_npy_hashes.pop(npy_path.resolve(), None)
+
+        sidecar = _read_json_dict(npy_path.with_suffix(".prov.json"))
+        if (
+            sidecar is None
+            or sidecar.get("source_tag") != "cv27_stream"
+            or sidecar.get("clip_id") != cid
+            or sidecar.get("source_sha256") != actual_src_sha
+            or sidecar.get("npy_sha256") != actual_npy_sha
+        ):
+            failure_reason = failure_reason or "sidecar_mismatch"
+            forced_regen_cids.add(cid)
+            call_npy_hashes.pop(npy_path.resolve(), None)
+
+        record_digests.append(f"{cid}:{actual_src_sha}:{actual_npy_sha}")
+
+    if failure_reason is not None:
+        return pd.DataFrame(), {}, forced_regen_cids, failure_reason
+
+    actual_content_sha = compute_audio_collection_sha256(
+        [(str(r["clip_id"]), str(r["source_sha256"]), str(r["npy_sha256"])) for r in records]
+    )
+    if actual_content_sha != meta.get("audio_content_sha256"):
+        return pd.DataFrame(), {}, forced_regen_cids, "audio_content_digest_mismatch"
+
+    if validation_cache is not None:
+        meta_sha = _sha256_bytes(meta_json.read_bytes())
+        vkey = (
+            "cv27_stream",
+            str(stream_csv.resolve()),
+            actual_csv_sha,
+            meta_sha,
+            actual_content_sha,
+            _sha256_bytes("\n".join(sorted(record_digests)).encode("utf-8")),
+        )
+        if vkey in validation_cache.verified_manifests:
+            cdf, cmeta = validation_cache.verified_manifests[vkey]
+            return cdf.copy(), dict(cmeta), set(), None
+        hit_meta = {**meta, "cache_status": "hit"}
+        validation_cache.verified_manifests[vkey] = (df.copy(), dict(hit_meta))
+        return df, hit_meta, set(), None
+
+    return df, {**meta, "cache_status": "hit"}, set(), None
 
 
 def build_v2_unlabelled_stream_manifest(
@@ -505,35 +867,59 @@ def build_v2_unlabelled_stream_manifest(
     stream_seed: int = 42,
     cache_root: Path = V2_AUDIO_CACHE_DIR,
     use_cache: bool = True,
+    source_hash_memo: dict[Path, str] | None = None,
+    validation_cache: V2ValidationCache | None = None,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """Build exact unexposed CV27 stream manifest with source-file SHA-256 verified caching."""
+    """Build exact unexposed CV27 stream manifest with full source, NPY, sidecar, and digest verification."""
+    prof = cfg["profiles"][profile_name]
+    st_cfg = cfg["data"]["stream"]
+    if not bool(st_cfg.get("require_exact_cv27", True)) or bool(st_cfg.get("allow_hf_fallback", False)):
+        raise ValueError("v2 stream protocol requires require_exact_cv27=true and allow_hf_fallback=false.")
+    if bool(st_cfg.get("require_mp3_codec_support", True)):
+        validate_v2_soundfile_mp3_support(cfg)
+
     run_dir.mkdir(parents=True, exist_ok=True)
     stream_csv = run_dir / f"stream_manifest_seed{stream_seed}.csv"
     meta_json = run_dir / f"stream_metadata_seed{stream_seed}.json"
-    if use_cache and stream_csv.exists() and meta_json.exists():
-        df = pd.read_csv(stream_csv)
-        meta = json.loads(meta_json.read_text(encoding="utf-8"))
-        if "source_sha256" in df.columns and "npy_sha256" in df.columns and "audio_content_sha256" in meta:
-            return df, meta
+    exposed_clips = load_exposed_registry(cfg)["exposed_stream_clips"]
+    call_src_hashes = source_hash_memo if source_hash_memo is not None else {}
+    call_npy_hashes: dict[Path, str] = {}
+    forced_regen_cids: set[str] = set()
+    rebuild_reason = "built"
 
-    prof = cfg["profiles"][profile_name]
-    st_cfg = cfg["data"]["stream"]
+    if use_cache and stream_csv.exists() and meta_json.exists():
+        c_df, c_meta, forced_regen_cids, fail_reason = _validate_cached_cv27_stream_manifest(
+            prof,
+            stream_csv,
+            meta_json,
+            stream_seed=stream_seed,
+            exposed_clips=exposed_clips,
+            cache_root=cache_root,
+            call_src_hashes=call_src_hashes,
+            call_npy_hashes=call_npy_hashes,
+            validation_cache=validation_cache,
+        )
+        if fail_reason is None:
+            return c_df, c_meta
+        rebuild_reason = f"rebuilt_{fail_reason}"
+    elif not use_cache:
+        rebuild_reason = "rebuilt_cache_disabled"
+
     n_windows = int(prof["n_windows"])
     clips_per_window = int(prof["clips_per_window"])
     n_stream = n_windows * clips_per_window
     min_dur, max_dur, min_rms = float(st_cfg["min_duration_s"]), float(st_cfg["max_duration_s"]), float(st_cfg["min_rms"])
 
-    if not bool(st_cfg.get("require_exact_cv27", True)) or bool(st_cfg.get("allow_hf_fallback", False)):
-        raise ValueError("v2 stream protocol requires require_exact_cv27=true and allow_hf_fallback=false.")
     cv27_dir = resolve_cv27_dir(cfg)
     if cv27_dir is None or not cv27_dir.exists():
         raise FileNotFoundError(
             "Exact unexposed Common Voice 27 audio directory not found while require_exact_cv27=true."
         )
 
-    exposed_clips = load_exposed_registry(cfg)["exposed_stream_clips"]
     all_files = sorted(cv27_dir.glob("*.mp3"), key=lambda p: p.name)
-    if not all_files:
+    if all_files:
+        validate_v2_soundfile_mp3_support(cfg)
+    else:
         all_files = sorted(cv27_dir.glob("*.wav"), key=lambda p: p.name)
     unexposed_files = [p for p in all_files if p.stem not in exposed_clips]
     rng = np.random.default_rng(stream_seed)
@@ -546,7 +932,15 @@ def build_v2_unlabelled_stream_manifest(
         fpath = unexposed_files[int(idx)]
         cid = fpath.stem
         wav, npy_path, prov_meta = load_v2_source_hashed_waveform(
-            cid, fpath, source_tag="cv27_stream", cache_root=cache_root, target_sr=TARGET_SR
+            cid,
+            fpath,
+            source_tag="cv27_stream",
+            cache_root=cache_root,
+            target_sr=TARGET_SR,
+            source_hash_memo=call_src_hashes,
+            npy_hash_memo=call_npy_hashes,
+            validation_cache=validation_cache,
+            force_regenerate=(cid in forced_regen_cids),
         )
         dur_s = float(len(wav) / TARGET_SR)
         if not np.isfinite(wav).all() or dur_s < min_dur or dur_s > max_dur:
@@ -587,6 +981,7 @@ def build_v2_unlabelled_stream_manifest(
         "selected_stream_clips": int(len(stream_df)),
         "manifest_sha256": sha256_file(stream_csv),
         "audio_content_sha256": content_sha,
+        "cache_status": rebuild_reason,
     }
     meta_json.write_text(json.dumps(meta, indent=2), encoding="utf-8")
     return stream_df, meta
