@@ -6,12 +6,14 @@ import copy
 from datetime import datetime, timezone
 import gc
 import hashlib
+import importlib.metadata as importlib_metadata
 import json
 import os
 from pathlib import Path
 import platform
 import random
 import subprocess
+import tempfile
 import time
 from typing import Any, Callable
 
@@ -23,7 +25,12 @@ import yaml
 from ..data import (
     PROJECT_ROOT,
     TARGET_SR,
+    assign_conversations_to_partitions,
+    clean_edacc_reference,
     load_and_resample_audio,
+    load_exposed_registry,
+    map_edacc_accent_stratum,
+    resolve_cv27_dir,
     sha256_file,
     verify_partition_disjointness,
 )
@@ -46,6 +53,7 @@ from .baselines import (
     DMSUTABankAdapter,
     DSUTAAdapter,
     EpisodicSUTARunner,
+    compute_official_suta_loss,
 )
 from .external import (
     assert_model_frozen_for_sealed_eval,
@@ -65,15 +73,18 @@ from .provenance import (
     build_v2_unlabelled_stream_manifest,
     compute_audio_collection_sha256,
     compute_model_weight_sha256,
+    decode_v2_hf_audio_entry,
+    fetch_edacc_v2_metadata_inventory,
     load_apptek_v2_df,
     load_dialects_v2_df,
+    load_v2_source_hashed_waveform,
     load_v2_wav2vec2_asr,
     load_westbrook_v2_df,
     validate_immutable_revision,
     validate_v2_provenance_config,
     validate_v2_soundfile_mp3_support,
 )
-from .state import capture_atomic_state, restore_atomic_state
+from .state import capture_atomic_state, capture_rng_state, restore_atomic_state, restore_rng_state
 from .stats import (
     CanaryEvalFrame,
     IsolatedOfflineEvaluator,
@@ -157,6 +168,10 @@ def collect_reproducibility_manifest(
     if spec_file.exists():
         file_hashes["V2_RESEARCH_PROTOCOL_SPEC.md"] = _sha256_file(spec_file)
 
+    req_file = root / "requirements_v2.txt"
+    if req_file.exists():
+        file_hashes["requirements_v2.txt"] = _sha256_file(req_file)
+
     for rel_glob in ("src/ua_dsg_ctta/*.py", "src/ua_dsg_ctta/v2/*.py", "scripts/run_v2_research.py"):
         for p in sorted(root.glob(rel_glob)):
             if p.is_file():
@@ -185,6 +200,8 @@ def collect_reproducibility_manifest(
         "numpy": np.__version__,
         "pandas": pd.__version__,
         "soundfile": sf_info["soundfile"],
+        "required_soundfile_version": sf_info["required_soundfile_version"],
+        "require_exact_soundfile_version": sf_info["require_exact_soundfile_version"],
         "libsndfile": sf_info["libsndfile"],
         "mp3_supported": sf_info["mp3_supported"],
         "cuda_available": bool(torch.cuda.is_available()),
@@ -1533,6 +1550,363 @@ def _evaluate_external_sealed_suite(
         "westbrook_summary": westbrook_summary,
         "english_dialects_summary": dialects_summary,
     }
+
+
+def run_v2_gpu_preflight(
+    *,
+    config_path: str | Path | None = None,
+    output_dir_override: str | Path | None = None,
+    max_cv27_samples: int = 8,
+    max_edacc_samples: int = 2,
+    external_samples_per_source: int = 1,
+    run_hf_dataset_checks: bool = True,
+    run_vram_lifecycle: bool = True,
+    require_cuda: bool = False,
+    cv27_dir_override: Path | None = None,
+    model_factory: Callable[[], tuple[torch.nn.Module, Any]] | None = None,
+    dataset_loader_override: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Execute pre-Stage-3B runtime preflight: pins, actual CV27 MP3 decode, HF revisions, CUDA RNG, firewall, and 9-ckpt peak VRAM."""
+    cfg_path = Path(config_path) if config_path is not None else DEFAULT_V2_CONFIG_PATH
+    cfg = copy.deepcopy(load_v2_config(cfg_path))
+    pinned_revs = validate_v2_provenance_config(cfg)
+    sf_info = validate_v2_soundfile_mp3_support(cfg)
+
+    def _pkg_ver(name: str) -> str | None:
+        try:
+            return importlib_metadata.version(name)
+        except Exception:
+            return None
+
+    ext_cfg = cfg["data"]["external"]
+    expected_whisper = str(ext_cfg.get("whisper_package_version", "openai-whisper==20250625"))
+    whisper_ver = _pkg_ver("openai-whisper")
+    if "==" in expected_whisper and whisper_ver != expected_whisper.split("==", 1)[1]:
+        raise RuntimeError(f"Expected {expected_whisper}, found openai-whisper=={whisper_ver}")
+
+    # 1. Execution guard & Held-Out firewall verification
+    try:
+        run_v2_suite(allow_stage3b_execution=False, dry_run=False, config_path=cfg_path)
+        raise AssertionError("run_v2_suite(allow_stage3b_execution=False) unexpectedly succeeded")
+    except PermissionError:
+        pass
+
+    dummy_vault = SealedHeldOutVault(
+        pd.DataFrame([
+            {
+                "clip_id": "pf_ho_1",
+                "conv_id": "pf_c1",
+                "speaker_id": "pf_s1",
+                "stratum": "US_Mainstream",
+                "ref": "firewall check transcript",
+            }
+        ])
+    )
+    if set(dummy_vault.unlabelled_eval_manifest().columns) & _FORBIDDEN_REF_COLS:
+        raise AssertionError("SealedHeldOutVault exposed forbidden reference column in unlabelled manifest")
+    try:
+        dummy_vault._score_predictions_with_token(
+            pd.DataFrame([{"clip_id": "pf_ho_1", "hyp": "test"}]), token=object()
+        )
+        raise AssertionError("SealedHeldOutVault allowed unauthorized transcript scoring without private token")
+    except PermissionError:
+        pass
+
+    # 2. RNG capture & restore check (including CUDA when available)
+    if require_cuda and not torch.cuda.is_available():
+        raise RuntimeError("CUDA requested for preflight (require_cuda=True), but torch.cuda.is_available() is False.")
+    rng_snap = capture_rng_state()
+    py_a, np_a, tc_a = random.random(), float(np.random.random()), torch.rand(16)
+    cu_a = torch.rand(16, device="cuda") if torch.cuda.is_available() else None
+    restore_rng_state(rng_snap)
+    py_b, np_b, tc_b = random.random(), float(np.random.random()), torch.rand(16)
+    cu_b = torch.rand(16, device="cuda") if torch.cuda.is_available() else None
+    if py_a != py_b or np_a != np_b or not torch.equal(tc_a, tc_b):
+        raise RuntimeError("CPU RNG capture/restore mismatch during preflight.")
+    if torch.cuda.is_available() and (cu_a is None or cu_b is None or not torch.equal(cu_a, cu_b)):
+        raise RuntimeError("CUDA RNG capture/restore mismatch during preflight.")
+    rng_report = {
+        "cpu_rng_parity": True,
+        "cuda_available": bool(torch.cuda.is_available()),
+        "cuda_rng_parity": True if torch.cuda.is_available() else "skipped_cpu_only",
+    }
+
+    with tempfile.TemporaryDirectory() as tmp_dir_str:
+        tmp_cache = Path(tmp_dir_str) / "preflight_cache"
+
+        # 3. Actual local CV27 MP3 decoding, resampling & SHA-256 verification
+        v1_cfg = _data_cfg_for_v1(cfg)
+        cv27_dir = cv27_dir_override if cv27_dir_override is not None else resolve_cv27_dir(v1_cfg)
+        if cv27_dir is None or not cv27_dir.exists():
+            raise FileNotFoundError(
+                "Actual Common Voice 27 directory not found for preflight while require_exact_cv27=true."
+            )
+        exposed_clips = load_exposed_registry(v1_cfg)["exposed_stream_clips"]
+        all_mp3s = sorted(cv27_dir.glob("*.mp3"), key=lambda p: p.name)
+        unexposed_mp3s = [p for p in all_mp3s if p.stem not in exposed_clips]
+        if not unexposed_mp3s:
+            raise FileNotFoundError(f"Zero unexposed CV27 .mp3 files found under {cv27_dir}")
+
+        decoded_waveforms: list[np.ndarray] = []
+        cv27_records: list[dict[str, Any]] = []
+        for fpath in unexposed_mp3s[: max(1, int(max_cv27_samples))]:
+            cid = fpath.stem
+            wav, _, pmeta = load_v2_source_hashed_waveform(
+                cid, fpath, source_tag="cv27_preflight", cache_root=tmp_cache, target_sr=TARGET_SR
+            )
+            if wav.ndim != 1 or len(wav) == 0 or not np.isfinite(wav).all():
+                raise RuntimeError(f"Invalid decoded waveform from CV27 MP3 {fpath}")
+            rms = float(np.sqrt(np.mean(wav ** 2)))
+            decoded_waveforms.append(wav)
+            cv27_records.append({
+                "clip_id": cid,
+                "source_sha256": str(pmeta["source_sha256"]),
+                "npy_sha256": str(pmeta["npy_sha256"]),
+                "duration_s": round(float(len(wav) / TARGET_SR), 4),
+                "rms": round(rms, 6),
+            })
+
+        cv27_digest = compute_audio_collection_sha256(
+            [(r["clip_id"], r["source_sha256"], r["npy_sha256"]) for r in cv27_records]
+        )
+        cv27_report = {
+            "resolved_cv27_dir": str(cv27_dir.resolve()),
+            "total_unexposed_mp3_files": int(len(unexposed_mp3s)),
+            "decoded_sample_count": int(len(cv27_records)),
+            "sample_clips": cv27_records,
+            "audio_content_sha256": cv27_digest,
+        }
+
+        # 4. Pinned HF dataset revisions (Canary EDACC only, never Held-Out transcripts)
+        if dataset_loader_override is not None:
+            hf_report = dataset_loader_override(cfg)
+        elif run_hf_dataset_checks:
+            from datasets import Audio, load_dataset
+            from huggingface_hub import hf_hub_download
+            import pyarrow.parquet as pq
+            from .external import build_apptek_text_normalizer, load_official_apptek_word_mappings
+
+            # Check official AppTek & runtime scorer packages cleanly
+            for pkg_n, exp_v in {
+                "soundfile": str(sf_info["required_soundfile_version"]),
+                "openai-whisper": expected_whisper.split("==", 1)[1] if "==" in expected_whisper else "20250625",
+                "more-itertools": "11.2.1",
+                "jiwer": "4.0.0",
+            }.items():
+                if _pkg_ver(pkg_n) != exp_v:
+                    raise RuntimeError(f"Runtime parity requires {pkg_n}=={exp_v}, got {_pkg_ver(pkg_n)}")
+
+            # EDACC Canary only (never test_heldout)
+            ed_cfg = cfg["data"]["edacc"]
+            ed_rev = pinned_revs[f"dataset:{ed_cfg['repo_id']}"]
+            ed_meta = fetch_edacc_v2_metadata_inventory(str(ed_cfg["repo_id"]), ed_rev, use_cache=True)
+            exposed_ed = load_exposed_registry(v1_cfg)
+            elig = ed_meta[
+                ~ed_meta["conv_id"].isin(exposed_ed["exposed_edacc_convs"])
+                & ~ed_meta["speaker_id"].isin(exposed_ed["exposed_edacc_speakers"])
+            ].copy()
+            elig["real_ref"] = elig["text"].map(clean_edacc_reference)
+            elig["stratum"] = elig["accent"].map(lambda a: map_edacc_accent_stratum(a, v1_cfg))
+            elig = elig[(elig["real_ref"].str.split().str.len() >= int(ed_cfg["min_words"])) & (elig["stratum"].notna())].copy()
+            strata_ed = sorted(elig["stratum"].unique().tolist())
+            part_map = assign_conversations_to_partitions(elig, strata=strata_ed)
+            canary_only = elig[elig["conv_id"].map(part_map) == "canary_sentinel"].head(max(1, int(max_edacc_samples)))
+            if canary_only.empty:
+                raise RuntimeError("EDACC Canary preflight sample is empty.")
+            ed_decoded = 0
+            for shard_name, srows in canary_only.groupby("shard"):
+                pq_p = hf_hub_download(repo_id=str(ed_cfg["repo_id"]), filename=str(shard_name), repo_type="dataset", revision=ed_rev)
+                pf = pq.ParquetFile(pq_p)
+                for _, sr in srows.iterrows():
+                    ridx = int(sr["shard_row"])
+                    off = 0
+                    for rg in range(pf.num_row_groups):
+                        nr = pf.metadata.row_group(rg).num_rows
+                        if off <= ridx < off + nr:
+                            aud = pf.read_row_group(rg, columns=["audio"]).take([ridx - off]).column("audio").to_pylist()[0]
+                            w_ed, _, _ = decode_v2_hf_audio_entry(aud, target_sr=TARGET_SR)
+                            if len(w_ed) == 0 or not np.isfinite(w_ed).all():
+                                raise RuntimeError("EDACC preflight decode produced invalid audio.")
+                            ed_decoded += 1
+                            break
+                        off += nr
+
+            # External pinned datasets
+            app_rev = pinned_revs[f"dataset:{ext_cfg['apptek_repo']}"]
+            wm, wm_sha = load_official_apptek_word_mappings(str(ext_cfg["apptek_repo"]), revision=app_rev)
+            norm_fn, _, _ = build_apptek_text_normalizer(word_dict_to_map=wm, require_official_scorer_parity=True)
+            _ = norm_fn("four fifty three", False)
+            ds_app = load_dataset(str(ext_cfg["apptek_repo"]), str(ext_cfg["apptek_config"]), revision=app_rev)
+            sp_app = "test" if "test" in ds_app else sorted(ds_app.keys())[0]
+            app_s = ds_app[sp_app].cast_column("audio", Audio(decode=False))
+            app_decoded = 0
+            for i in range(min(len(app_s), max(1, int(external_samples_per_source)))):
+                w_a, _, _ = decode_v2_hf_audio_entry(app_s[i]["audio"], target_sr=TARGET_SR)
+                if len(w_a) == 0 or not np.isfinite(w_a).all():
+                    raise RuntimeError("AppTek preflight decode produced invalid audio.")
+                app_decoded += 1
+
+            wb_rev = pinned_revs[f"dataset:{ext_cfg['westbrook_repo']}"]
+            wb_pq = hf_hub_download(repo_id=str(ext_cfg["westbrook_repo"]), filename="data/validation-00000-of-00001.parquet", repo_type="dataset", revision=wb_rev)
+            wb_df_s = pd.read_parquet(wb_pq).head(max(1, int(external_samples_per_source)))
+            wb_decoded = 0
+            for _, wr in wb_df_s.iterrows():
+                w_w, _, _ = decode_v2_hf_audio_entry(wr["audio"], target_sr=TARGET_SR)
+                if len(w_w) == 0 or not np.isfinite(w_w).all():
+                    raise RuntimeError("Westbrook preflight decode produced invalid audio.")
+                wb_decoded += 1
+
+            dial_rev = pinned_revs[f"dataset:{ext_cfg['dialects_repo']}"]
+            ds_dial = load_dataset(str(ext_cfg["dialects_repo"]), "irish_male", split="train", revision=dial_rev).cast_column("audio", Audio(decode=False))
+            dial_decoded = 0
+            for i in range(min(len(ds_dial), max(1, int(external_samples_per_source)))):
+                w_d, _, _ = decode_v2_hf_audio_entry(ds_dial[i]["audio"], target_sr=TARGET_SR)
+                if len(w_d) == 0 or not np.isfinite(w_d).all():
+                    raise RuntimeError("English Dialects preflight decode produced invalid audio.")
+                dial_decoded += 1
+
+            hf_report = {
+                "status": "verified",
+                "edacc_canary_decoded": int(ed_decoded),
+                "edacc_revision": ed_rev,
+                "apptek_decoded": int(app_decoded),
+                "apptek_word_mappings_sha256": wm_sha,
+                "westbrook_decoded": int(wb_decoded),
+                "dialects_decoded": int(dial_decoded),
+                "heldout_transcripts_touched": False,
+            }
+        else:
+            hf_report = {"status": "skipped_by_flag", "heldout_transcripts_touched": False}
+
+        # 5. Faithful primary-seed 9-checkpoint retention + peak VRAM lifecycle test
+        if run_vram_lifecycle:
+            device = get_default_device()
+            model_id = str(cfg["model"]["model_id"])
+            model_rev = pinned_revs[f"model:{model_id}"]
+            is_cuda = bool(torch.cuda.is_available())
+            if is_cuda:
+                torch.cuda.empty_cache()
+                torch.cuda.reset_peak_memory_stats()
+                pre_alloc_mb = float(torch.cuda.memory_allocated() / (1024 ** 2))
+            else:
+                pre_alloc_mb = 0.0
+
+            base_model, proc = (
+                model_factory() if model_factory is not None else load_v2_wav2vec2_asr(model_id, model_rev, device=device)[:2]
+            )
+            base_weight_sha = compute_model_weight_sha256(base_model)
+            sample_wavs = decoded_waveforms[:2] if decoded_waveforms else [np.zeros(1600, dtype=np.float32)]
+            batch_inputs = proc(sample_wavs, sampling_rate=TARGET_SR, return_tensors="pt", padding=True, return_attention_mask=True)
+            iv = batch_inputs.input_values.to(device)
+            am = batch_inputs.attention_mask.to(device)
+
+            ext_ckpts: dict[str, dict[str, Any]] = {
+                "static": {"model": freeze_model_for_sealed_eval(copy.deepcopy(base_model)), "adapter_obj": None}
+            }
+            for arm_id in ARM_MANIFEST:
+                if arm_id == "static":
+                    continue
+                live_m = copy.deepcopy(base_model)
+                static_teacher = copy.deepcopy(base_model)
+                if arm_id == "ua_dsg_ctta":
+                    freeze_except_layernorm(live_m, max_layer=cfg["ua_suta"]["max_layernorm_layer"])
+                    opt = torch.optim.AdamW([p for p in live_m.parameters() if p.requires_grad], lr=float(cfg["ua_suta"]["lr"]))
+                    opt.zero_grad(set_to_none=True)
+                    live_m.train()
+                    out = live_m(iv, attention_mask=am)
+                    logits = out.logits if hasattr(out, "logits") else out[0]
+                    out_lens = get_ctc_output_lengths(live_m, am, int(logits.shape[1]), int(logits.shape[0]))
+                    loss, _ = compute_official_suta_loss(
+                        logits,
+                        out_lens,
+                        em_coef=float(cfg["baselines"]["csuta"]["em_coef"]),
+                        temperature=float(cfg["baselines"]["csuta"]["temperature"]),
+                        non_blank=True,
+                        blank_id=int(cfg["model"].get("blank_id", 0)),
+                    )
+                    loss.backward()
+                    opt.step()
+                    opt.zero_grad(set_to_none=True)
+                    del opt, out, logits, loss
+                dms_adapter = (
+                    DMSUTABankAdapter(
+                        copy.deepcopy(base_model),
+                        proc,
+                        blank_id=int(cfg["model"].get("blank_id", 0)),
+                        bank_size=int(cfg["baselines"]["dmsuta"]["bank_size"]),
+                        lr=float(cfg["baselines"]["dmsuta"]["lr"]),
+                        ema_alpha=float(cfg["baselines"]["dmsuta"]["ema_alpha"]),
+                        n_augmentations=int(cfg["baselines"]["dmsuta"]["n_augmentations"]),
+                        conf_mult=float(cfg["baselines"]["dmsuta"]["conf_mult"]),
+                        var_mult=float(cfg["baselines"]["dmsuta"]["var_mult"]),
+                    )
+                    if arm_id == "dmsuta_bank"
+                    else None
+                )
+                ext_ckpts[arm_id] = {
+                    "model": freeze_model_for_sealed_eval(live_m),
+                    "adapter_obj": dms_adapter,
+                }
+                del static_teacher
+
+            # Simulate external sealed inference pass with all 9 seed-42 checkpoints simultaneously resident
+            with torch.no_grad():
+                for arm_entry in ext_ckpts.values():
+                    m_eval = arm_entry["model"]
+                    assert_model_frozen_for_sealed_eval(m_eval, "preflight")
+                    _ = m_eval(iv, attention_mask=am)
+
+            retained_cnt = len(ext_ckpts)
+            if is_cuda:
+                peak_alloc_mb = float(torch.cuda.max_memory_allocated() / (1024 ** 2))
+                peak_res_mb = float(torch.cuda.max_memory_reserved() / (1024 ** 2))
+                total_vram_mb = float(torch.cuda.get_device_properties(0).total_memory / (1024 ** 2))
+                fits_t4: bool | None = bool(peak_alloc_mb < 15360.0 and peak_res_mb <= total_vram_mb)
+            else:
+                peak_alloc_mb, peak_res_mb, total_vram_mb, fits_t4 = 0.0, 0.0, None, None
+
+            _release_model_references(ext_ckpts, base_model)
+            del iv, am, batch_inputs, ext_ckpts, base_model, proc
+            post_alloc_mb = float(torch.cuda.memory_allocated() / (1024 ** 2)) if is_cuda else 0.0
+            vram_report = {
+                "status": "verified",
+                "device": str(device),
+                "model_id": model_id,
+                "model_revision": model_rev,
+                "base_weight_sha256": base_weight_sha,
+                "simultaneously_retained_checkpoints": int(retained_cnt),
+                "dmsuta_bank_retained": True,
+                "pre_alloc_mb": round(pre_alloc_mb, 2),
+                "peak_vram_allocated_mb": round(peak_alloc_mb, 2),
+                "peak_vram_reserved_mb": round(peak_res_mb, 2),
+                "post_release_vram_allocated_mb": round(post_alloc_mb, 2),
+                "device_total_vram_mb": round(total_vram_mb, 2) if total_vram_mb is not None else None,
+                "fits_16gb_t4_budget": fits_t4,
+            }
+        else:
+            vram_report = {"status": "skipped_by_flag"}
+
+    report = {
+        "protocol_id": cfg["protocol"]["id"],
+        "stage3b_execution_blocked_by_default": True,
+        "heldout_firewall_verified": True,
+        "soundfile_support": sf_info,
+        "packages": {
+            "soundfile": _pkg_ver("soundfile"),
+            "openai_whisper": whisper_ver,
+            "more_itertools": _pkg_ver("more-itertools"),
+            "jiwer": _pkg_ver("jiwer"),
+        },
+        "rng_parity": rng_report,
+        "cv27_mp3_preflight": cv27_report,
+        "hf_datasets_preflight": hf_report,
+        "vram_lifecycle_preflight": vram_report,
+    }
+    if output_dir_override is not None:
+        out_dir = Path(output_dir_override)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "preflight_report.json").write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
+    return report
 
 
 def run_v2_suite(

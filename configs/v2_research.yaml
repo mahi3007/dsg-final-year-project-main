@@ -73,7 +73,8 @@ data:
     require_exact_cv27: true
     allow_hf_fallback: false
     soundfile_package_version: "soundfile==0.14.0"
-    min_soundfile_version: "0.12.1"
+    required_soundfile_version: "0.14.0"
+    require_exact_soundfile_version: true
     min_libsndfile_version: "1.1.0"
     require_mp3_codec_support: true
     min_duration_s: 1.2

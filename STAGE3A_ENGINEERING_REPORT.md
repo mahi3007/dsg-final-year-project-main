@@ -1,22 +1,24 @@
-# Stage 3A Engineering Completion & Pre-Stage-3B Close-Out Report (`v2_research` — Stage 3A.5 Corrections)
+# Stage 3A Engineering Completion & Pre-Stage-3B Close-Out Report (`v2_research` — Stage 3A.6 Corrections)
 
-**Status:** **Stage 3A.5 Cached Manifest Source-Integrity, EDACC Inventory & SoundFile MP3 Verification Complete — Stage 3B Still Stopped & Unlaunched (`allow_stage3b_execution=False`).**  
-**Repository Prior Commit:** `1155fe897448202e916d38d4c932774560149760` (`0bfdcce` -> `ad8f5df` -> `af1183d` -> `fc6c10e` -> `1155fe8` -> Stage 3A.5)  
-**Audit Note:** Every test output, hash digest, git state, warning count, and package version below was measured after the final Stage 3A.5 code/config/test edits (`pytest`: **`37 passed, 6 warnings in 56.05s`**, `0` failed, `0` skipped). All `25` tests in [`tests/test_v2_research.py`](file:///d:/dsg%20%20cta%20projet%20ctta/tests/test_v2_research.py) use deterministic synthetic fixtures (`_TinyV2CTC`, `_TinyWaveform2DCTC`, `_DryRunTinyCTC`, `_DummyV2Proc`), monkeypatched HuggingFace loader calls, temporary `.mp3`/`.wav`/`.parquet` fixtures, or real-data differential scorer checks; they establish software behavior on tested fixtures and never claim WER or disparity improvements.
+**Status:** **Stage 3A.6 Exact Dependency Pinning, Config-Identity Cache Verification & 9-Checkpoint Preflight Hardening Complete — Stage 3B Still Stopped & Unlaunched (`allow_stage3b_execution=False`).**  
+**Repository Prior Commit:** `c5c665047b9c4808024cee0f4d751e7f48ebbb2f` (`0bfdcce` -> `ad8f5df` -> `af1183d` -> `fc6c10e` -> `1155fe8` -> `c5c6650` -> Stage 3A.6)  
+**Audit Note:** Every test output, hash digest, git state, warning count, and package version below was measured after the final Stage 3A.6 code/config/test edits (`pytest`: **`40 passed, 6 warnings in 57.01s`**, `0` failed, `0` skipped). All `28` tests in [`tests/test_v2_research.py`](file:///d:/dsg%20%20cta%20projet%20ctta/tests/test_v2_research.py) use deterministic synthetic fixtures (`_TinyV2CTC`, `_TinyWaveform2DCTC`, `_DryRunTinyCTC`, `_DummyV2Proc`), monkeypatched HuggingFace loader calls, temporary `.mp3`/`.wav`/`.parquet` fixtures, or real-data differential scorer checks; additionally, offline preflight (`--preflight --skip-hf-datasets --skip-vram-lifecycle`) decoded `8` real unexposed local CV27 `.mp3` recordings cleanly via `soundfile==0.14.0` (`libsndfile 1.2.2`). These checks establish software and local decoding behavior and never claim ASR WER or disparity improvements or target-GPU readiness.
 
 ---
 
 ## 1. Repository Cleanliness & Frozen Artifact Preservation Proof
 
 All repository checks were executed verbatim prior to updating this report (`git status --short`, `git diff --stat`):
-- **`git status --short` (before Stage 3A.5 report edit):** `5` modified tracked files (`0` pre-existing `v1` files touched):
+- **`git status --short` (before Stage 3A.6 report edit):** `6` modified tracked files + `1` new `v2` dependency pin file (`0` pre-existing `v1` files touched):
   - `M configs/v2_research.yaml`
+  - `M scripts/run_v2_research.py`
   - `M src/ua_dsg_ctta/v2/__init__.py`
   - `M src/ua_dsg_ctta/v2/provenance.py`
   - `M src/ua_dsg_ctta/v2/runner_v2.py`
   - `M tests/test_v2_research.py`
-  - *(Plus this Stage 3A.5 update to `STAGE3A_ENGINEERING_REPORT.md` staged explicitly alongside them.)*
-- **`git diff --stat`:** `5 files changed, 743 insertions(+), 43 deletions(-)` pre-report-edit (`0` changes to `src/ua_dsg_ctta/*.py` `v1` files, `configs/experiment.yaml`, `results/full_gpu_v1/`, `results/cpu_pilot_v1/`, or `01..04` notebooks).
+  - `?? requirements_v2.txt`
+  - *(Plus this Stage 3A.6 update to `STAGE3A_ENGINEERING_REPORT.md` staged explicitly alongside them.)*
+- **`git diff --stat`:** `6 files changed, 716 insertions(+), 25 deletions(-)` (+ new `requirements_v2.txt`) pre-report-edit (`0` changes to `src/ua_dsg_ctta/*.py` `v1` files, `configs/experiment.yaml`, `results/full_gpu_v1/`, `results/cpu_pilot_v1/`, `scripts/build_notebooks.py`, or `01..04` notebooks).
 
 ### Frozen Historical Artifact & Pre-Existing `v1` Source SHA-256 Digests (Unchanged)
 
@@ -55,7 +57,7 @@ In [`arms.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/arms.p
 
 ## 3. Complete `v2_research` Provenance Lock & SHA-256 Manifest
 
-Generated via `python scripts/run_v2_research.py --print-hashes` after final Stage 3A.5 code/config/test edits (Python `3.11.9`, Torch `2.11.0+cpu`, NumPy `2.4.6`, Pandas `2.3.3`, SciPy `1.16.1`, `soundfile 0.14.0`, `libsndfile 1.2.2` with `mp3_supported=true`, `jiwer 4.0.0`, `openai-whisper 20250625`, `more-itertools 11.2.1`):
+Generated via `python scripts/run_v2_research.py --print-hashes` after final Stage 3A.6 code/config/test edits (Python `3.11.9`, Torch `2.11.0+cpu`, NumPy `2.4.6`, Pandas `2.3.3`, SciPy `1.16.1`, `soundfile 0.14.0` exact-pinned, `libsndfile 1.2.2` with `mp3_supported=true`, `jiwer 4.0.0`, `openai-whisper 20250625`, `more-itertools 11.2.1`):
 
 ### Pinned Immutable Model & HuggingFace Dataset Revisions ([`provenance.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/provenance.py))
 
@@ -68,19 +70,20 @@ All `5` HuggingFace assets reject `None`/`main`/`latest` and require 40-char low
 
 | Path | SHA-256 Digest |
 |---|---|
-| [`configs/v2_research.yaml`](file:///d:/dsg%20%20cta%20projet%20ctta/configs/v2_research.yaml) | `9cf900f78a4a25e0d60b2d18ba0c5ddfeb233a29a44ec8b1572e679a091d1b49` |
+| [`configs/v2_research.yaml`](file:///d:/dsg%20%20cta%20projet%20ctta/configs/v2_research.yaml) | `b345209bd58379c6577cc3bdaca0a572a0791cca0e7f56d069a7452f6402774d` |
 | [`V2_RESEARCH_PROTOCOL_SPEC.md`](file:///d:/dsg%20%20cta%20projet%20ctta/V2_RESEARCH_PROTOCOL_SPEC.md) | `b3a909137234cd21681ee3269e64ea16399811cc7a126ccb4ed382ebde27cdd0` |
-| [`scripts/run_v2_research.py`](file:///d:/dsg%20%20cta%20projet%20ctta/scripts/run_v2_research.py) | `067b9a9b243a94d06f9dd82ea9bf3f065e1b4604a7fc2689f8afa4c2935daa83` |
-| [`src/ua_dsg_ctta/v2/__init__.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/__init__.py) | `4c8e3faa58a7d52aa690688fe2c024613415be4899a60de4899027e4f29b4944` |
+| [`requirements_v2.txt`](file:///d:/dsg%20%20cta%20projet%20ctta/requirements_v2.txt) | `303e893e9ff464857707f40abe5f9bedd251e205e2eac9493f417909e0f0726b` |
+| [`scripts/run_v2_research.py`](file:///d:/dsg%20%20cta%20projet%20ctta/scripts/run_v2_research.py) | `1975444862b6fbe16b06d60c3fb0014f78a6457b45c5d5a90426ae87015e9a13` |
+| [`src/ua_dsg_ctta/v2/__init__.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/__init__.py) | `28f2e4d3479563eb69a04ae25220a661122ee19c652bc9b1728fd9c8e3282b14` |
 | [`src/ua_dsg_ctta/v2/arms.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/arms.py) | `11e159281edb0111b8229a792322047038198dc1c9c0cf469429a85df887e6e5` |
 | [`src/ua_dsg_ctta/v2/baselines.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/baselines.py) | `1c029ecd78ee9c101c4c7cb3f2c0c36b2fc863d6477e64bfdbcea4da679a8fcb` |
 | [`src/ua_dsg_ctta/v2/external.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/external.py) | `5573d5331e50dc00903489554686130052c48161d1836ef22ce1257866f62493` |
 | [`src/ua_dsg_ctta/v2/gate.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/gate.py) | `a7dfc560e9a6b26133b5c9a54a3ae1c9593e9a3a74e67bc1421f65fde8f42da6` |
-| [`src/ua_dsg_ctta/v2/provenance.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/provenance.py) | `bd196357db2e4f481e4d1d0a906bf71339972734abdb2d5d89717eee4a7e9879` |
-| [`src/ua_dsg_ctta/v2/runner_v2.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/runner_v2.py) | `5f28a48ca0d48e2bca1151fd0e29331723faece3eefd011812ee3471baef53af` |
+| [`src/ua_dsg_ctta/v2/provenance.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/provenance.py) | `a61d9ca55d65ad3eef4394b42c3663da4029059c31f142293fe73aa4a3ac60fd` |
+| [`src/ua_dsg_ctta/v2/runner_v2.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/runner_v2.py) | `68d5601e1712b78d9977987328bea7b8c38117c2cb31881ecfe03c3f41cc82f5` |
 | [`src/ua_dsg_ctta/v2/state.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/state.py) | `323e6281fd684e4926b3a02c26eaa355ed4bfc896c32b910e4bc6c3b64ef11bf` |
 | [`src/ua_dsg_ctta/v2/stats.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/stats.py) | `14012bf5bcc6e68fbc76afeda16c97b98dd42c110bf38649eabfaed7b0534414` |
-| [`tests/test_v2_research.py`](file:///d:/dsg%20%20cta%20projet%20ctta/tests/test_v2_research.py) | `13e7727b219077c7531968a3cb468fc9f116d071abeb2f0678ecd4849f810312` |
+| [`tests/test_v2_research.py`](file:///d:/dsg%20%20cta%20projet%20ctta/tests/test_v2_research.py) | `6bc294211d7d0b44ed2a67f7c49c2cb44dc85a81416e56733a3452c4b0a10f85` |
 | Official `apptek:word_mappings.py` (`378` mappings) | `359f4699175281a6269155cab2c4f94ee49ecfe9ddf3cd0bc5e88e31ee5836b4` |
 
 ---
@@ -147,63 +150,63 @@ Resolved cleanly prior to Stage 3B (no fallback scorer used):
 
 ---
 
-## 7. Bounded GPU Lifecycle, Cache-Hit Source Integrity, SoundFile MP3 Pin & Runner Architecture
+## 7. Bounded GPU Lifecycle, Exact Pins, Config-Identity Caching & Pre-Flight Architecture
 
-- **CV27 Cached-Manifest Source-Integrity Verification (`provenance.py`, `Stage 3A.5`):** Replaced the shallow cache-hit branch in `build_v2_unlabelled_stream_manifest()` with `_validate_cached_cv27_stream_manifest()`, verifying every cached record's `source_path` existence and recomputed `source_sha256`, cached `.npy` existence and recomputed `npy_sha256`, `.prov.json` sidecar (`source_tag=="cv27_stream"`, `clip_id`, `source_sha256`, `npy_sha256`), `manifest_sha256`, `stream_seed`/row-count/exposed-clip exclusions, and recomputed `audio_content_sha256`. Any failure rejects and rebuilds cleanly; within-run hashing is memoized without losing disk-tamper sensitivity via call-local memos and `V2ValidationCache` whose keys embed source, NPY, CSV, and content digests (`test_cv27_manifest_cache_integrity_and_soundfile_mp3`).
-- **EDACC Cached-Partition Integrity Verification (`provenance.py`, `Stage 3A.5`):** Added `_validate_cached_edacc_partitions()` to `build_edacc_v2_partitions()`, recomputing `canary_audio_content_sha256` and `heldout_audio_content_sha256`, verifying CSV digests (`canary_csv_sha256`, `heldout_csv_sha256`), all 6 clip/conversation/speaker counts, partition disjointness, non-exposure, every `.npy` against `npy_sha256`, and `.prov.json` sidecars; rejects on mismatch and rebuilds via pinned `revision=d9ae7bd344f0562b766ec93ee5ce8f2f9568ce66` (`test_edacc_cached_partition_integrity_rejects_csv_inventory_and_npy_tampering`).
-- **SoundFile MP3 Pin & Hash-Bound Trajectory Memory Cache (`v2_research.yaml`, `provenance.py`, `runner_v2.py`, `Stage 3A.5`):** Pinned `soundfile==0.14.0` (`min_soundfile_version: "0.12.1"`, `min_libsndfile_version: "1.1.0"`, `require_mp3_codec_support: true`), added `validate_v2_soundfile_mp3_support()` logged in `collect_reproducibility_manifest()`, bound `_load_batch_tensors()` in-memory waveform caching via `_waveform_mem_cache_key(clip_id, source_sha256, npy_sha256)` (`test_runner_waveform_mem_cache_binds_source_and_npy_hashes`), and updated `_prepare_real_stage3b_inputs()` to pass each seed stream `s_df` to 3-argument `verify_partition_disjointness(can_raw, ho_raw, s_df, cfg=v1_cfg)`.
-- **Path-Backed, Embedded-Bytes & Missing-Source Decoding (`provenance.py`, `Stage 3A.4`):** Added `decode_v2_hf_audio_entry()` and routed `load_dialects_v2_df()` (plus HF waveform materializers via `load_or_populate_hf_v2_waveform()`) through explicit 3-way `Audio(decode=False)` handling: decode embedded `bytes` when present, decode and resample from `path` when `bytes` is `None` and `path` exists, and fail closed with a descriptive error when both are missing (`test_hf_audio_decode_false_path_bytes_missing_and_dialects_loader`).
-- **Revision- & Source-SHA-256-Aware Waveform Caches (`provenance.py`, `runner_v2.py`, `Stage 3A.4`):** Isolated HF waveform caches under `cache_audio/v2/{dataset}/{revision}/{clip_id}.npy` (`get_v2_revision_cache_path()`) with `.prov.json` provenance sidecars, added `load_v2_source_hashed_waveform()` verifying `source_sha256` and `npy_sha256` for local audio (CV27 / acoustic stress), and updated `_load_batch_tensors()` to load directly from verified `rec["filepath"]` and check `npy_sha256` instead of delegating to `v1`'s clip-ID-only `load_cached_waveform()` (`test_revision_and_source_hashed_waveform_caches_prevent_stale_reuse`).
-- **Canonical Audio-Content Receipt Hashing (`provenance.py`, `runner_v2.py`, `Stage 3A.4`):** Added `compute_audio_collection_sha256()` and recorded canonical `audio_content_sha256` digests across `dataset_provenance` in `experiment_receipt.json` alongside CSV manifest digests (`test_stage3b_runner_dry_run_end_to_end_and_deferred_guard`).
-- **Bounded GPU Model Lifecycle (`runner_v2.py`):** Eliminated the 54-model GPU retention bug. `run_v2_suite()` executes `primary_seed` (`42`) first, preserves frozen `seed 42` checkpoints + `DMSUTABankAdapter` solely for `_evaluate_external_sealed_suite()`, then immediately clears and releases (`_release_model_references`: `gc.collect()` + `torch.cuda.empty_cache()`) all `seed 42` models before running `seeds [101, 202, 303, 404]` and `acoustic_stress`. Each non-primary seed arm and stress arm compacts to `_compact_trajectory_for_deferred_eval()` (`heldout_final_pred_df`, `pre_rollback_cand_preds`, `window_logs`, `canary_final_df`) and releases its model/adapter right inside the loop, leaving empty retained-model maps across all 5 seeds and stress before `evaluate_deferred_heldout_suite()` (`test_compact_deferred_evaluation_works_without_model_objects` + `test_stage3b_runner_dry_run_end_to_end_and_deferred_guard`).
-- **Acoustic Stress `6`-Window Gate Horizon (`v2_research.yaml`, `runner_v2.py`):** Primary CV27 gating preserves `n_windows=8` (`15 x 8 = 120` hypotheses), whereas `acoustic_stress` constructs a dedicated `stress_gate_cfg` (`n_windows=6` matching `W1..W6`, `15 x 6 = 90` hypotheses, $\alpha_{\text{hyp}} = 0.05/90$; verified by `test_stress_6_window_vs_primary_8_window_gate_horizons`).
-- **Fail-Closed Bootstrap Underfill (`stats.py`, `gate.py`):** Strictly bounded proposal loops inside `max_attempts_factor * n_bootstrap` and updated `_unstratified_rejection_conv_bootstrap()` so **any** `collected < n_bootstrap` (including zero valid draws or partial collection at proposal limit) raises a descriptive `RuntimeError` instead of returning underfilled bootstrap arrays (`test_bootstrap_underfill_fail_closed_and_accounting_cases`).
-- **Complete Atomic & Fail-Closed Rollback (`state.py`) + DMSUTA Isolation (`baselines.py`):** Preserved across Stage 3A.2/3A.3/3A.4 -> 3A.5 (`37` tests), maintaining bit-exact RNG/param isolation and deferred Held-Out scoring (`allow_stage3b_execution=False` default).
+- **Exact SoundFile Pin & Dedicated `v2` Installer (`requirements_v2.txt`, `v2_research.yaml`, `provenance.py`, `run_v2_research.py`, `Stage 3A.6`):** Pinned `soundfile==0.14.0`, `openai-whisper==20250625`, `more-itertools==11.2.1`, and `jiwer==4.0.0` in [`requirements_v2.txt`](file:///d:/dsg%20%20cta%20projet%20ctta/requirements_v2.txt) (SHA-256 recorded inside `collect_reproducibility_manifest()` and surfaced via `python scripts/run_v2_research.py --print-install-cmd`), replaced ambiguous minimum `min_soundfile_version: "0.12.1"` with `required_soundfile_version: "0.14.0"` + `require_exact_soundfile_version: true` in [`configs/v2_research.yaml`](file:///d:/dsg%20%20cta%20projet%20ctta/configs/v2_research.yaml), and enforced `soundfile.__version__ == "0.14.0"` (plus `libsndfile >= 1.1.0` & `"MP3"` codec) inside `validate_v2_soundfile_mp3_support()` (`test_cv27_manifest_cache_integrity_and_soundfile_mp3`, `test_runner_waveform_mem_cache_binds_source_and_npy_hashes`). *(Note: `scripts/build_notebooks.py` and `01..04_*.ipynb` belong solely to the frozen historical `v1` baseline and were preserved untouched.)*
+- **Configuration Identity, Window-Layout & Source-Root Cache Validation (`provenance.py`, `Stage 3A.6`):** Added `compute_stream_config_digest()` and `compute_edacc_config_digest()` embedding source paths/revisions, sampling limits (`sentinel_max_clips`, `test_max_clips`), filter settings (`min_words`, `min_duration_s`, `max_duration_s`, `min_rms`), `stratum_map`, `exclude_accents`, seeds, and `exclude_exposed_refs`/`exclude_exposed_manifest` SHA-256s. `_validate_cached_cv27_stream_manifest()` now rejects cached manifests on `config_sha256` mismatch, changed `resolved_cv27_dir`, mismatched per-window row counts `{1..n_windows: clips_per_window}` even when total product matches (`2x2 -> 1x4`), or any cached `source_path` outside `resolved_cv27_dir` (`test_cache_config_identity_window_layout_and_cv27_dir_switching`, `test_edacc_cache_rejects_profile_selection_and_exposed_refs_changes`).
+- **Faithful 9-Checkpoint Peak-VRAM Preflight Entrypoint & Local Real CV27 MP3 Check (`runner_v2.py`, `run_v2_research.py`, `Stage 3A.6`):** Added `run_v2_gpu_preflight()` (`--preflight`) validating exact package pins, `allow_stage3b_execution=False` + `SealedHeldOutVault` firewall, real CV27 `.mp3` decode/resampling/SHA-256 hashing, pinned HF model & Canary-only EDACC/external dataset checks, CPU/CUDA RNG capture/restore parity, and the simultaneous **9-checkpoint seed-42 retention lifecycle + `DMSUTABankAdapter` + SUTA forward/backward peak** (`test_run_v2_gpu_preflight_checks_cv27_rng_firewall_and_9ckpt_lifecycle`). Running offline preflight (`--preflight --skip-hf-datasets --skip-vram-lifecycle`) decoded `8` real unexposed CV27 `.mp3` clips from `17,375` unexposed files (`audio_content_sha256 = 3742bed157fdaff089905950f90d6ca50c70f168e8dcedb8659d375ac740d17d`).
+- **CV27 & EDACC Cached-Manifest Content Integrity (`provenance.py`, `Stage 3A.5`):** `_validate_cached_cv27_stream_manifest()` and `_validate_cached_edacc_partitions()` verify every cached `.npy`, `.prov.json` sidecar, original CV27 `.mp3` source hash, CSV hash, disjointness/non-exposure, and recomputed `audio_content_sha256` before accepting any cached partition or stream manifest, backed by hash-bound `V2ValidationCache` and `_waveform_mem_cache_key`.
+- **Path-Backed, Embedded-Bytes & Missing-Source Decoding (`provenance.py`, `Stage 3A.4`):** `decode_v2_hf_audio_entry()` handles embedded `bytes`, `path` fallback when `bytes=None`, and fails closed when both are missing (`test_hf_audio_decode_false_path_bytes_missing_and_dialects_loader`).
+- **Revision- & Source-SHA-256-Aware Waveform Caches (`provenance.py`, `runner_v2.py`, `Stage 3A.4`):** Isolated HF waveform caches under `cache_audio/v2/{dataset}/{revision}/{clip_id}.npy` with `.prov.json` sidecars and verified `source_sha256` / `npy_sha256` end-to-end into `_load_batch_tensors()` (`test_revision_and_source_hashed_waveform_caches_prevent_stale_reuse`).
+- **Bounded GPU Model Lifecycle & Acoustic Stress Horizon (`runner_v2.py`):** Preserved seed-42 external checkpoint release (`_release_model_references`), `6`-window acoustic stress horizon (`90` hypotheses), fail-closed bootstrap underfill (`stats.py`, `gate.py`), atomic rollback (`state.py`), and DMSUTA isolation (`baselines.py`).
 
 ---
 
-## 8. Complete Post-Edit `37`-Test Output (`pytest -v`, Exit `0`, `56.05s`)
+## 8. Complete Post-Edit `40`-Test Output (`pytest -v`, Exit `0`, `57.01s`)
 
-All Stage 3A.5 edits were verified post-final-edit across `tests/test_v2_research.py` (`25` tests) and `tests/test_ua_dsg_ctta.py` (`12` tests):
+All Stage 3A.6 edits were verified post-final-edit across `tests/test_v2_research.py` (`28` tests) and `tests/test_ua_dsg_ctta.py` (`12` tests):
 
 ```text
-collected 37 items
+collected 40 items
 
 tests/test_v2_research.py::test_reconciled_9_arm_manifest_and_yaml_parity PASSED [  2%]
 tests/test_v2_research.py::test_official_suta_loss_and_episodic_vs_csuta_reset PASSED [  5%]
-tests/test_v2_research.py::test_dsuta_slow_lii_reset_zero_std_and_tier2_fast_steps PASSED [  8%]
+tests/test_v2_research.py::test_dsuta_slow_lii_reset_zero_std_and_tier2_fast_steps PASSED [  7%]
 tests/test_v2_research.py::test_awmc_and_dmsuta_bank_internal_consistency PASSED [ 10%]
-tests/test_v2_research.py::test_v2_dsg_15_hypotheses_ucb_checks_and_tail_stability PASSED [ 13%]
-tests/test_v2_research.py::test_complete_atomic_rollback_all_mutable_states PASSED [ 16%]
-tests/test_v2_research.py::test_cuda_rng_capture_and_restore_fail_closed PASSED [ 18%]
-tests/test_v2_research.py::test_architectural_heldout_firewall_and_counterfactual_isolation PASSED [ 21%]
-tests/test_v2_research.py::test_v2_statistics_probabilities_ni_duality_holm_and_usefulness PASSED [ 24%]
-tests/test_v2_research.py::test_apptek_connected_components_and_sealed_inference_guards PASSED [ 27%]
-tests/test_v2_research.py::test_all_9_plus_2_arms_end_to_end_synthetic_smoke PASSED [ 29%]
-tests/test_v2_research.py::test_gate_numerical_indeterminacy_fail_closed PASSED [ 32%]
-tests/test_v2_research.py::test_apptek_official_score_py_differential_parity_and_fail_closed PASSED [ 35%]
-tests/test_v2_research.py::test_ni_operating_characteristics_bounds PASSED [ 37%]
-tests/test_v2_research.py::test_dmsuta_inference_isolation_varied_lengths_and_trajectory_invariance PASSED [ 40%]
-tests/test_v2_research.py::test_stage3b_runner_dry_run_end_to_end_and_deferred_guard PASSED [ 43%]
-tests/test_v2_research.py::test_provenance_fail_closed_and_revision_passing PASSED [ 45%]
-tests/test_v2_research.py::test_stress_6_window_vs_primary_8_window_gate_horizons PASSED [ 48%]
-tests/test_v2_research.py::test_bootstrap_underfill_fail_closed_and_accounting_cases PASSED [ 51%]
-tests/test_v2_research.py::test_compact_deferred_evaluation_works_without_model_objects PASSED [ 54%]
-tests/test_v2_research.py::test_hf_audio_decode_false_path_bytes_missing_and_dialects_loader PASSED [ 56%]
-tests/test_v2_research.py::test_revision_and_source_hashed_waveform_caches_prevent_stale_reuse PASSED [ 59%]
-tests/test_v2_research.py::test_cv27_manifest_cache_integrity_and_soundfile_mp3 PASSED [ 62%]
-tests/test_v2_research.py::test_edacc_cached_partition_integrity_rejects_csv_inventory_and_npy_tampering PASSED [ 64%]
-tests/test_v2_research.py::test_runner_waveform_mem_cache_binds_source_and_npy_hashes PASSED [ 67%]
-tests/test_ua_dsg_ctta.py::test_confident_blank_exclusion_and_empty_mask_safety PASSED [ 70%]
-tests/test_ua_dsg_ctta.py::test_dynamic_blank_id_and_validation PASSED   [ 72%]
-tests/test_ua_dsg_ctta.py::test_static_anchor_immutability_and_single_joint_step PASSED [ 75%]
-tests/test_ua_dsg_ctta.py::test_complete_kl_batch_consumption PASSED     [ 78%]
-tests/test_ua_dsg_ctta.py::test_transactional_rollback PASSED            [ 81%]
-tests/test_ua_dsg_ctta.py::test_partition_disjointness_and_dyad_integrity PASSED [ 83%]
-tests/test_ua_dsg_ctta.py::test_speaker_cluster_bootstrap_and_best_group_protection PASSED [ 86%]
-tests/test_ua_dsg_ctta.py::test_identical_t0_predictions_and_edacc_cleaning PASSED [ 89%]
-tests/test_ua_dsg_ctta.py::test_wer_and_disparity_metrics PASSED         [ 91%]
-tests/test_ua_dsg_ctta.py::test_cv27_gpu_parity_fail_closed PASSED       [ 94%]
+tests/test_v2_research.py::test_v2_dsg_15_hypotheses_ucb_checks_and_tail_stability PASSED [ 12%]
+tests/test_v2_research.py::test_complete_atomic_rollback_all_mutable_states PASSED [ 15%]
+tests/test_v2_research.py::test_cuda_rng_capture_and_restore_fail_closed PASSED [ 17%]
+tests/test_v2_research.py::test_architectural_heldout_firewall_and_counterfactual_isolation PASSED [ 20%]
+tests/test_v2_research.py::test_v2_statistics_probabilities_ni_duality_holm_and_usefulness PASSED [ 22%]
+tests/test_v2_research.py::test_apptek_connected_components_and_sealed_inference_guards PASSED [ 25%]
+tests/test_v2_research.py::test_all_9_plus_2_arms_end_to_end_synthetic_smoke PASSED [ 27%]
+tests/test_v2_research.py::test_gate_numerical_indeterminacy_fail_closed PASSED [ 30%]
+tests/test_v2_research.py::test_apptek_official_score_py_differential_parity_and_fail_closed PASSED [ 32%]
+tests/test_v2_research.py::test_ni_operating_characteristics_bounds PASSED [ 35%]
+tests/test_v2_research.py::test_dmsuta_inference_isolation_varied_lengths_and_trajectory_invariance PASSED [ 37%]
+tests/test_v2_research.py::test_stage3b_runner_dry_run_end_to_end_and_deferred_guard PASSED [ 40%]
+tests/test_v2_research.py::test_provenance_fail_closed_and_revision_passing PASSED [ 42%]
+tests/test_v2_research.py::test_stress_6_window_vs_primary_8_window_gate_horizons PASSED [ 45%]
+tests/test_v2_research.py::test_bootstrap_underfill_fail_closed_and_accounting_cases PASSED [ 47%]
+tests/test_v2_research.py::test_compact_deferred_evaluation_works_without_model_objects PASSED [ 50%]
+tests/test_v2_research.py::test_hf_audio_decode_false_path_bytes_missing_and_dialects_loader PASSED [ 52%]
+tests/test_v2_research.py::test_revision_and_source_hashed_waveform_caches_prevent_stale_reuse PASSED [ 55%]
+tests/test_v2_research.py::test_cv27_manifest_cache_integrity_and_soundfile_mp3 PASSED [ 57%]
+tests/test_v2_research.py::test_edacc_cached_partition_integrity_rejects_csv_inventory_and_npy_tampering PASSED [ 60%]
+tests/test_v2_research.py::test_runner_waveform_mem_cache_binds_source_and_npy_hashes PASSED [ 62%]
+tests/test_v2_research.py::test_cache_config_identity_window_layout_and_cv27_dir_switching PASSED [ 65%]
+tests/test_v2_research.py::test_edacc_cache_rejects_profile_selection_and_exposed_refs_changes PASSED [ 67%]
+tests/test_v2_research.py::test_run_v2_gpu_preflight_checks_cv27_rng_firewall_and_9ckpt_lifecycle PASSED [ 70%]
+tests/test_ua_dsg_ctta.py::test_confident_blank_exclusion_and_empty_mask_safety PASSED [ 72%]
+tests/test_ua_dsg_ctta.py::test_dynamic_blank_id_and_validation PASSED   [ 75%]
+tests/test_ua_dsg_ctta.py::test_static_anchor_immutability_and_single_joint_step PASSED [ 77%]
+tests/test_ua_dsg_ctta.py::test_complete_kl_batch_consumption PASSED     [ 80%]
+tests/test_ua_dsg_ctta.py::test_transactional_rollback PASSED            [ 82%]
+tests/test_ua_dsg_ctta.py::test_partition_disjointness_and_dyad_integrity PASSED [ 85%]
+tests/test_ua_dsg_ctta.py::test_speaker_cluster_bootstrap_and_best_group_protection PASSED [ 87%]
+tests/test_ua_dsg_ctta.py::test_identical_t0_predictions_and_edacc_cleaning PASSED [ 90%]
+tests/test_ua_dsg_ctta.py::test_wer_and_disparity_metrics PASSED         [ 92%]
+tests/test_ua_dsg_ctta.py::test_cv27_gpu_parity_fail_closed PASSED       [ 95%]
 tests/test_ua_dsg_ctta.py::test_conversation_cluster_bootstrap_and_dyad_correlation PASSED [ 97%]
 tests/test_ua_dsg_ctta.py::test_dsg_conversation_primary_speaker_sensitivity_and_multiseed PASSED [100%]
 
@@ -216,15 +219,16 @@ importlib._bootstrap:241 DeprecationWarning: builtin type SwigPyPacked has no __
 importlib._bootstrap:241 DeprecationWarning: builtin type SwigPyObject has no __module__ attribute
 (plus collection-time RequestsDependencyWarning: urllib3 2.8.1 vs chardet/charset_normalizer; post-session sys:1 swigvarlink warning)
 
-======================= 37 passed, 6 warnings in 56.05s =======================
+======================= 40 passed, 6 warnings in 57.01s =======================
 ```
 
 ---
 
-## 9. Remaining Pre-Stage-3B GPU Pre-Flight Requirements (CPU Limitations Explicitly Noted)
+## 9. Next Real-GPU Pre-Flight Execution Sequence (Before Stage 3B Authorization)
 
-1. **Mandatory Real-GPU Pre-Flight (Not Testable on This CPU-Only Machine):**
-   - **Live CUDA RNG capture/restore parity check** on actual target GPU hardware (`torch.cuda.is_available()==True` -> exact subsequent CUDA tensor draw equality after `restore_rng_state`).
-   - **Pinned-dataset loading pre-flight** using the actual CV27 `.mp3` files (`soundfile==0.14.0` + `libsndfile >= 1.1.0` MP3 decode verification) and external dataset audio (`edinburghcstr/edacc`, `apptek-com/apptek_callcenter_dialogues`, `westbrook/English_Accent_DataSet`, `ylacombe/english_dialects`, plus `openai-whisper==20250625`, `more-itertools==11.2.1`, `jiwer==4.0.0`), without adaptation or Held-Out transcript scoring.
-   - **One-window FP32 Wav2Vec2 smoke test on the `16-GB` T4 GPU**, recording peak VRAM under the bounded model lifecycle.
-2. **Stage 3B Execution Still Locked:** `allow_stage3b_execution=False` remains locked until explicit go-ahead after these real-runtime checks.
+On the target `16-GB` T4 Colab/Kaggle GPU instance (with `dsg_ctta_audio_only` mounted and `allow_stage3b_execution=False` unchanged):
+1. Install exact pinned `v2` runtime packages: `python -m pip install -r requirements_v2.txt`.
+2. Execute full GPU pre-flight (`--preflight` — does **not** touch Held-Out transcripts or unlock Stage 3B):
+   `python scripts/run_v2_research.py --preflight --require-cuda --preflight-out /tmp/v2_preflight`
+   This directly verifies on real GPU hardware: actual local CV27 `.mp3` decode/resample/hashes, pinned `edinburghcstr/edacc` + external HF dataset revision loading, live CUDA RNG capture/restore parity, simultaneous `9`-checkpoint FP32 Wav2Vec2 peak VRAM on the T4, and the `allow_stage3b_execution=False` + `SealedHeldOutVault` firewall.
+3. **Stage 3B Execution Remains Stopped:** Do not pass `--unlock-stage3b` until the target-GPU `preflight_report.json` output is reviewed and approved.

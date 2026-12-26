@@ -89,36 +89,103 @@ def _parse_version_tuple(version_str: str) -> tuple[int, ...]:
     return tuple(int(x) for x in nums[:3]) if nums else (0,)
 
 
+def _resolve_file_provenance_meta(raw_path: Any, *, default_rel: str) -> dict[str, Any]:
+    rel_or_abs = str(raw_path) if raw_path else default_rel
+    p = PROJECT_ROOT / rel_or_abs
+    return {
+        "configured_path": rel_or_abs,
+        "resolved_path": str(p.resolve()),
+        "exists": bool(p.is_file()),
+        "sha256": sha256_file(p) if p.is_file() else None,
+    }
+
+
+def compute_edacc_config_digest(cfg: dict[str, Any], profile_name: str) -> tuple[str, dict[str, Any]]:
+    """Compute canonical SHA-256 digest of all EDACC selection, filtering, and partition parameters."""
+    ed_cfg = cfg["data"]["edacc"]
+    prof = cfg["profiles"][profile_name]
+    rev = validate_immutable_revision(ed_cfg.get("revision"), label=f"edacc ({ed_cfg.get('repo_id')})")
+    payload = {
+        "repo_id": str(ed_cfg["repo_id"]),
+        "revision": rev,
+        "profile_name": str(profile_name),
+        "seed": int(cfg["data"]["seed"]),
+        "sentinel_max_clips": int(prof["sentinel_max_clips"]),
+        "test_max_clips": int(prof["test_max_clips"]),
+        "min_words": int(ed_cfg["min_words"]),
+        "min_duration_s": float(ed_cfg["min_duration_s"]),
+        "max_duration_s": float(ed_cfg["max_duration_s"]),
+        "exclude_accents": sorted(str(x) for x in ed_cfg.get("exclude_accents", [])),
+        "strip_double_paren_tags": bool(ed_cfg.get("strip_double_paren_tags", True)),
+        "stratum_map": {str(k): str(v) for k, v in sorted(ed_cfg.get("stratum_map", {}).items())},
+        "default_stratum": str(ed_cfg.get("default_stratum", "")),
+        "exclude_exposed_refs": _resolve_file_provenance_meta(
+            ed_cfg.get("exclude_exposed_refs"), default_rel="artifacts/sentinel_refs.csv"
+        ),
+    }
+    return _sha256_bytes(json.dumps(payload, sort_keys=True).encode("utf-8")), payload
+
+
+def compute_stream_config_digest(
+    cfg: dict[str, Any],
+    profile_name: str,
+    stream_seed: int,
+    resolved_cv27_dir: Path,
+) -> tuple[str, dict[str, Any]]:
+    """Compute canonical SHA-256 digest of all CV27 stream source, window layout, and filter parameters."""
+    st_cfg = cfg["data"]["stream"]
+    prof = cfg["profiles"][profile_name]
+    payload = {
+        "profile_name": str(profile_name),
+        "stream_seed": int(stream_seed),
+        "n_windows": int(prof["n_windows"]),
+        "clips_per_window": int(prof["clips_per_window"]),
+        "local_cv27_dir_cfg": str(st_cfg.get("local_cv27_dir", "")),
+        "resolved_cv27_dir": str(resolved_cv27_dir.resolve()),
+        "require_exact_cv27": bool(st_cfg.get("require_exact_cv27", True)),
+        "allow_hf_fallback": bool(st_cfg.get("allow_hf_fallback", False)),
+        "min_duration_s": float(st_cfg["min_duration_s"]),
+        "max_duration_s": float(st_cfg["max_duration_s"]),
+        "min_rms": float(st_cfg["min_rms"]),
+        "exclude_exposed_manifest": _resolve_file_provenance_meta(
+            st_cfg.get("exclude_exposed_manifest"), default_rel="artifacts/manifest_2000.csv"
+        ),
+    }
+    return _sha256_bytes(json.dumps(payload, sort_keys=True).encode("utf-8")), payload
+
+
 def validate_v2_soundfile_mp3_support(
     cfg: dict[str, Any] | None = None,
     *,
     require_mp3: bool | None = None,
 ) -> dict[str, Any]:
-    """Verify SoundFile and bundled/system libsndfile meet minimum MP3 decoding requirements."""
+    """Verify exact (or configured) SoundFile version and libsndfile MP3 decoding support."""
     st_cfg = (cfg or {}).get("data", {}).get("stream", {}) if cfg else {}
     if require_mp3 is None:
         require_mp3 = bool(st_cfg.get("require_mp3_codec_support", True))
-    min_sf = str(st_cfg.get("min_soundfile_version", "0.12.1"))
+    required_sf = str(st_cfg.get("required_soundfile_version", "0.14.0"))
+    require_exact_sf = bool(st_cfg.get("require_exact_soundfile_version", True))
     min_snd = str(st_cfg.get("min_libsndfile_version", "1.1.0"))
     sf_ver = str(getattr(sf, "__version__", "0.0.0"))
     snd_ver = str(getattr(sf, "__libsndfile_version__", "0.0.0"))
     fmts = sf.available_formats()
     mp3_subtypes = sorted(sf.available_subtypes("MP3").keys()) if "MP3" in fmts else []
     mp3_ok = ("MP3" in fmts) and bool(mp3_subtypes)
-    ver_ok = (_parse_version_tuple(sf_ver) >= _parse_version_tuple(min_sf)) and (
-        _parse_version_tuple(snd_ver) >= _parse_version_tuple(min_snd)
-    )
-    if require_mp3 and (not mp3_ok or not ver_ok):
+    sf_ok = (sf_ver == required_sf) if require_exact_sf else (_parse_version_tuple(sf_ver) >= _parse_version_tuple(required_sf))
+    snd_ok = _parse_version_tuple(snd_ver) >= _parse_version_tuple(min_snd)
+    if require_mp3 and (not mp3_ok or not sf_ok or not snd_ok):
+        cmp_op = "==" if require_exact_sf else ">="
         raise RuntimeError(
-            f"SoundFile MP3 support check failed: soundfile={sf_ver} (min {min_sf}), "
+            f"SoundFile MP3 support check failed: soundfile={sf_ver} (required {cmp_op} {required_sf}), "
             f"libsndfile={snd_ver} (min {min_snd}), mp3_in_formats={'MP3' in fmts}, mp3_subtypes={mp3_subtypes}"
         )
     return {
         "soundfile": sf_ver,
+        "required_soundfile_version": required_sf,
+        "require_exact_soundfile_version": require_exact_sf,
         "libsndfile": snd_ver,
-        "min_soundfile_version": min_sf,
         "min_libsndfile_version": min_snd,
-        "mp3_supported": bool(mp3_ok and ver_ok),
+        "mp3_supported": bool(mp3_ok and sf_ok and snd_ok),
         "mp3_subtypes": mp3_subtypes,
     }
 
@@ -465,12 +532,13 @@ def _validate_cached_edacc_partitions(
     repo_id: str,
     rev: str,
     profile_name: str,
+    expected_config_sha: str,
     exposed: dict[str, set[str]],
     cache_root: Path,
     call_npy_hashes: dict[Path, str],
     validation_cache: V2ValidationCache | None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, Any], set[str], str | None]:
-    """Verify EDACC cached CSVs, inventory counts/digests, disjointness, NPY hashes, and sidecars."""
+    """Verify EDACC cached CSVs, config/inventory digests, counts, disjointness, NPY hashes, and sidecars."""
     try:
         sent_df = pd.read_csv(sent_csv)
         test_df = pd.read_csv(test_csv)
@@ -484,6 +552,8 @@ def _validate_cached_edacc_partitions(
         return pd.DataFrame(), pd.DataFrame(), {}, set(), "revision_or_source_mismatch"
     if "profile" in inv and inv.get("profile") != profile_name:
         return pd.DataFrame(), pd.DataFrame(), {}, set(), "profile_mismatch"
+    if inv.get("config_sha256") != expected_config_sha:
+        return pd.DataFrame(), pd.DataFrame(), {}, set(), "config_digest_mismatch"
 
     req_cols = {"clip_id", "filepath", "npy_sha256", "speaker_id", "conv_id", "stratum", "real_ref"}
     if sent_df.empty or test_df.empty or not req_cols.issubset(sent_df.columns) or not req_cols.issubset(test_df.columns):
@@ -573,6 +643,7 @@ def _validate_cached_edacc_partitions(
     if validation_cache is not None:
         vkey = (
             "edacc_partitions",
+            expected_config_sha,
             str(sent_csv.resolve()),
             str(test_csv.resolve()),
             actual_can_csv_sha,
@@ -600,12 +671,13 @@ def build_edacc_v2_partitions(
     use_cache: bool = True,
     validation_cache: V2ValidationCache | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, Any]]:
-    """Build disjoint Canary & Held-Out EDACC partitions with verified CSV, inventory, NPY & sidecar provenance."""
+    """Build disjoint Canary & Held-Out EDACC partitions with verified CSV, config, inventory, NPY & sidecar provenance."""
     from huggingface_hub import hf_hub_download
 
     ed_cfg = cfg["data"]["edacc"]
     repo_id = str(ed_cfg["repo_id"])
     rev = validate_immutable_revision(ed_cfg.get("revision"), label=f"edacc ({repo_id})")
+    expected_config_sha, _ = compute_edacc_config_digest(cfg, profile_name)
     exposed = load_exposed_registry(cfg)
     run_dir.mkdir(parents=True, exist_ok=True)
     sent_csv = run_dir / f"edacc_canary_sentinel_{rev[:12]}.csv"
@@ -622,6 +694,7 @@ def build_edacc_v2_partitions(
             repo_id=repo_id,
             rev=rev,
             profile_name=profile_name,
+            expected_config_sha=expected_config_sha,
             exposed=exposed,
             cache_root=cache_root,
             call_npy_hashes=call_npy_hashes,
@@ -724,6 +797,7 @@ def build_edacc_v2_partitions(
         "source": repo_id,
         "revision": rev,
         "profile": profile_name,
+        "config_sha256": expected_config_sha,
         "splits": ["validation", "test"],
         "canary_clips": int(len(sent_df)),
         "canary_conversations": int(sent_df["conv_id"].nunique()),
@@ -748,13 +822,15 @@ def _validate_cached_cv27_stream_manifest(
     meta_json: Path,
     *,
     stream_seed: int,
+    expected_cv27_dir: Path,
+    expected_config_sha: str,
     exposed_clips: set[str],
     cache_root: Path,
     call_src_hashes: dict[Path, str],
     call_npy_hashes: dict[Path, str],
     validation_cache: V2ValidationCache | None,
 ) -> tuple[pd.DataFrame, dict[str, Any], set[str], str | None]:
-    """Verify every cached CV27 record's source file, NPY file, sidecar, manifest CSV, and content digest."""
+    """Verify every cached CV27 record's config identity, window layout, source root/hash, NPY hash, sidecar, and content digest."""
     try:
         df = pd.read_csv(stream_csv)
     except Exception:
@@ -765,12 +841,35 @@ def _validate_cached_cv27_stream_manifest(
         return pd.DataFrame(), {}, set(), "corrupt_meta_json"
 
     req_cols = {"clip_id", "filepath", "source_path", "source_sha256", "npy_sha256", "duration_s", "rms", "window"}
-    expected_n = int(prof["n_windows"]) * int(prof["clips_per_window"])
+    n_windows = int(prof["n_windows"])
+    clips_per_window = int(prof["clips_per_window"])
+    expected_n = n_windows * clips_per_window
     if df.empty or not req_cols.issubset(df.columns) or len(df) != expected_n:
         return pd.DataFrame(), {}, set(), "manifest_shape_or_columns_mismatch"
 
+    if meta.get("config_sha256") != expected_config_sha:
+        return pd.DataFrame(), {}, set(), "config_digest_mismatch"
+
+    resolved_expected_dir = expected_cv27_dir.resolve()
+    if meta.get("resolved_cv27_dir") != str(resolved_expected_dir):
+        return pd.DataFrame(), {}, set(), "cv27_dir_mismatch"
+
+    if meta.get("n_windows") != n_windows or meta.get("clips_per_window") != clips_per_window:
+        return pd.DataFrame(), {}, set(), "window_config_mismatch"
+
     if meta.get("stream_seed") != int(stream_seed) or meta.get("selected_stream_clips") != int(len(df)):
         return pd.DataFrame(), {}, set(), "stream_seed_or_count_mismatch"
+
+    try:
+        win_series = df["window"]
+        if win_series.isna().any():
+            return pd.DataFrame(), {}, set(), "window_distribution_mismatch"
+        actual_win_counts = {int(k): int(v) for k, v in win_series.astype(int).value_counts().items()}
+    except Exception:
+        return pd.DataFrame(), {}, set(), "window_distribution_mismatch"
+    expected_win_counts = {w: clips_per_window for w in range(1, n_windows + 1)}
+    if actual_win_counts != expected_win_counts:
+        return pd.DataFrame(), {}, set(), "window_distribution_mismatch"
 
     actual_csv_sha = sha256_file(stream_csv)
     if meta.get("manifest_sha256") != actual_csv_sha:
@@ -795,6 +894,9 @@ def _validate_cached_cv27_stream_manifest(
         src_path = Path(sp_raw)
         if not src_path.is_file():
             failure_reason = failure_reason or "source_missing"
+            continue
+        if src_path.resolve().parent != resolved_expected_dir:
+            failure_reason = failure_reason or "source_outside_configured_cv27_dir"
             continue
         actual_src_sha = _memoized_sha256(src_path, call_src_hashes)
         if actual_src_sha != rec_src_sha:
@@ -843,6 +945,7 @@ def _validate_cached_cv27_stream_manifest(
         meta_sha = _sha256_bytes(meta_json.read_bytes())
         vkey = (
             "cv27_stream",
+            expected_config_sha,
             str(stream_csv.resolve()),
             actual_csv_sha,
             meta_sha,
@@ -870,13 +973,20 @@ def build_v2_unlabelled_stream_manifest(
     source_hash_memo: dict[Path, str] | None = None,
     validation_cache: V2ValidationCache | None = None,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """Build exact unexposed CV27 stream manifest with full source, NPY, sidecar, and digest verification."""
+    """Build exact unexposed CV27 stream manifest with full config, window layout, source, NPY, sidecar, and digest verification."""
     prof = cfg["profiles"][profile_name]
     st_cfg = cfg["data"]["stream"]
     if not bool(st_cfg.get("require_exact_cv27", True)) or bool(st_cfg.get("allow_hf_fallback", False)):
         raise ValueError("v2 stream protocol requires require_exact_cv27=true and allow_hf_fallback=false.")
     if bool(st_cfg.get("require_mp3_codec_support", True)):
         validate_v2_soundfile_mp3_support(cfg)
+
+    cv27_dir = resolve_cv27_dir(cfg)
+    if cv27_dir is None or not cv27_dir.exists():
+        raise FileNotFoundError(
+            "Exact unexposed Common Voice 27 audio directory not found while require_exact_cv27=true."
+        )
+    expected_config_sha, _ = compute_stream_config_digest(cfg, profile_name, stream_seed, cv27_dir)
 
     run_dir.mkdir(parents=True, exist_ok=True)
     stream_csv = run_dir / f"stream_manifest_seed{stream_seed}.csv"
@@ -893,6 +1003,8 @@ def build_v2_unlabelled_stream_manifest(
             stream_csv,
             meta_json,
             stream_seed=stream_seed,
+            expected_cv27_dir=cv27_dir,
+            expected_config_sha=expected_config_sha,
             exposed_clips=exposed_clips,
             cache_root=cache_root,
             call_src_hashes=call_src_hashes,
@@ -909,12 +1021,6 @@ def build_v2_unlabelled_stream_manifest(
     clips_per_window = int(prof["clips_per_window"])
     n_stream = n_windows * clips_per_window
     min_dur, max_dur, min_rms = float(st_cfg["min_duration_s"]), float(st_cfg["max_duration_s"]), float(st_cfg["min_rms"])
-
-    cv27_dir = resolve_cv27_dir(cfg)
-    if cv27_dir is None or not cv27_dir.exists():
-        raise FileNotFoundError(
-            "Exact unexposed Common Voice 27 audio directory not found while require_exact_cv27=true."
-        )
 
     all_files = sorted(cv27_dir.glob("*.mp3"), key=lambda p: p.name)
     if all_files:
@@ -976,6 +1082,11 @@ def build_v2_unlabelled_stream_manifest(
     meta = {
         "source": "local_cv27_cohort3_unexposed",
         "parity_status": "exact_cv27_unexposed",
+        "profile": str(profile_name),
+        "config_sha256": expected_config_sha,
+        "resolved_cv27_dir": str(cv27_dir.resolve()),
+        "n_windows": int(n_windows),
+        "clips_per_window": int(clips_per_window),
         "stream_seed": int(stream_seed),
         "available_unexposed_pool": int(len(unexposed_files)),
         "selected_stream_clips": int(len(stream_df)),

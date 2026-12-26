@@ -69,6 +69,7 @@ from ua_dsg_ctta.v2 import (
     load_v2_wav2vec2_asr,
     restore_atomic_state,
     run_v2_arm_trajectory,
+    run_v2_gpu_preflight,
     run_v2_suite,
     run_v2_tier2_reference_arm,
     score_apptek_segments_df,
@@ -1414,8 +1415,9 @@ def test_cv27_manifest_cache_integrity_and_soundfile_mp3(tmp_path, monkeypatch):
     assert meta2["audio_content_sha256"] == meta1["audio_content_sha256"]
     assert df2["clip_id"].tolist() == df1["clip_id"].tolist()
     assert df2["source_sha256"].tolist() == df1["source_sha256"].tolist()
-    # 1 csv + 2 source mp3s + 2 cached npys = 5 total hashes (no duplicate hashing)
-    assert len(sha_calls) == 5
+    # 1 exposed manifest csv + 1 stream csv + 2 source mp3s + 2 cached npys = 6 total hashes (no duplicate audio/csv hashing)
+    assert len(sha_calls) == 6
+    assert len(sha_calls) == len(set(p.resolve() for p in sha_calls))
     monkeypatch.undo()
 
     # 2. Mutate original source MP3 on disk -> next call with use_cache=True rejects cache & rebuilds
@@ -1472,7 +1474,11 @@ def test_cv27_manifest_cache_integrity_and_soundfile_mp3(tmp_path, monkeypatch):
     assert meta6["cache_status"] == "rebuilt_audio_content_digest_mismatch"
     assert meta6["audio_content_sha256"] == meta3["audio_content_sha256"]
 
-    # Fail-closed SoundFile MP3 check when libsndfile lacks MP3 codec
+    # Fail-closed SoundFile MP3 check when libsndfile lacks MP3 codec OR exact version mismatches
+    monkeypatch.setattr(prov_mod.sf, "__version__", "0.13.1")
+    with pytest.raises(RuntimeError, match="SoundFile MP3 support check failed"):
+        validate_v2_soundfile_mp3_support(cfg)
+    monkeypatch.undo()
     monkeypatch.setattr(prov_mod.sf, "available_formats", lambda: {"WAV": "WAV"})
     with pytest.raises(RuntimeError, match="SoundFile MP3 support check failed"):
         validate_v2_soundfile_mp3_support(cfg)
@@ -1601,6 +1607,9 @@ def test_runner_waveform_mem_cache_binds_source_and_npy_hashes(tmp_path):
     cfg = copy.deepcopy(load_v2_config())
     repro = collect_reproducibility_manifest(cfg)
     assert repro["environment"]["mp3_supported"] is True
+    assert repro["environment"]["required_soundfile_version"] == "0.14.0"
+    assert repro["environment"]["require_exact_soundfile_version"] is True
+    assert "requirements_v2.txt" in repro["file_sha256"]
     assert len(repro["environment"]["soundfile"]) > 0
     assert len(repro["environment"]["libsndfile"]) > 0
 
@@ -1623,5 +1632,173 @@ def test_runner_waveform_mem_cache_binds_source_and_npy_hashes(tmp_path):
     assert len(mem_cache) == 2
     assert torch.allclose(iv_a[0, :, 0], torch.full((32,), 0.12))
     assert torch.allclose(iv_b[0, :, 0], torch.full((32,), 0.88))
+
+
+def test_cache_config_identity_window_layout_and_cv27_dir_switching(tmp_path):
+    from ua_dsg_ctta.data import sha256_file as data_sha256_file
+
+    cfg = copy.deepcopy(load_v2_config())
+    empty_exposed_csv = tmp_path / "empty_manifest.csv"
+    empty_refs_csv = tmp_path / "empty_refs.csv"
+    pd.DataFrame({"split": ["other"], "clip_id": ["unused"]}).to_csv(empty_exposed_csv, index=False)
+    pd.DataFrame({"speaker_id": ["unused"], "corpus_src": ["other"]}).to_csv(empty_refs_csv, index=False)
+
+    cv27_dir_a = tmp_path / "cv27_a"
+    cv27_dir_b = tmp_path / "cv27_b"
+    cv27_dir_a.mkdir(parents=True, exist_ok=True)
+    cv27_dir_b.mkdir(parents=True, exist_ok=True)
+    t_axis = np.linspace(0.0, 1.5, 24000, endpoint=False, dtype=np.float32)
+    for idx in range(4):
+        sf.write(str(cv27_dir_a / f"dira_{idx:02d}.mp3"), 0.25 * np.sin(2.0 * np.pi * (200.0 + 40.0 * idx) * t_axis), 16000, format="MP3")
+        sf.write(str(cv27_dir_b / f"dirb_{idx:02d}.mp3"), 0.25 * np.cos(2.0 * np.pi * (300.0 + 50.0 * idx) * t_axis), 16000, format="MP3")
+
+    cfg["data"]["stream"]["local_cv27_dir"] = str(cv27_dir_a)
+    cfg["data"]["stream"]["exclude_exposed_manifest"] = str(empty_exposed_csv)
+    cfg["data"]["edacc"]["exclude_exposed_refs"] = str(empty_refs_csv)
+    cfg["profiles"]["full_gpu"]["n_windows"] = 2
+    cfg["profiles"]["full_gpu"]["clips_per_window"] = 2
+
+    run_dir = tmp_path / "cv27_cfg_run"
+    cache_root = tmp_path / "cv27_cfg_cache"
+    vcache = V2ValidationCache()
+
+    df1, meta1 = build_v2_unlabelled_stream_manifest(
+        cfg, "full_gpu", run_dir, stream_seed=42, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert meta1["cache_status"] == "built"
+    assert df1["window"].value_counts().to_dict() == {1: 2, 2: 2}
+
+    # 1. Change n_windows / clips_per_window keeping product constant (2x2 -> 1x4): must rebuild!
+    cfg["profiles"]["full_gpu"]["n_windows"] = 1
+    cfg["profiles"]["full_gpu"]["clips_per_window"] = 4
+    df2, meta2 = build_v2_unlabelled_stream_manifest(
+        cfg, "full_gpu", run_dir, stream_seed=42, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert meta2["cache_status"] == "rebuilt_config_digest_mismatch"
+    assert df2["window"].value_counts().to_dict() == {1: 4}
+
+    # 2. Tamper CSV window distribution manually keeping same config digest/product -> window_distribution_mismatch!
+    cfg["profiles"]["full_gpu"]["n_windows"] = 2
+    cfg["profiles"]["full_gpu"]["clips_per_window"] = 2
+    df_2x2, meta_2x2 = build_v2_unlabelled_stream_manifest(
+        cfg, "full_gpu", run_dir, stream_seed=42, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert meta_2x2["cache_status"] == "rebuilt_config_digest_mismatch"
+    stream_csv = run_dir / "stream_manifest_seed42.csv"
+    meta_json = run_dir / "stream_metadata_seed42.json"
+    tampered_win_df = df_2x2.copy()
+    tampered_win_df["window"] = [1, 1, 1, 2]
+    tampered_win_df.to_csv(stream_csv, index=False)
+    m_obj = json.loads(meta_json.read_text(encoding="utf-8"))
+    m_obj["manifest_sha256"] = data_sha256_file(stream_csv)
+    meta_json.write_text(json.dumps(m_obj, indent=2), encoding="utf-8")
+    df_win_fix, meta_win_fix = build_v2_unlabelled_stream_manifest(
+        cfg, "full_gpu", run_dir, stream_seed=42, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert meta_win_fix["cache_status"] == "rebuilt_window_distribution_mismatch"
+    assert df_win_fix["window"].value_counts().to_dict() == {1: 2, 2: 2}
+
+    # 3. Switch CV27 directory (while old dir_a still exists on disk!) -> must reject & load from dir_b
+    cfg["data"]["stream"]["local_cv27_dir"] = str(cv27_dir_b)
+    df_dirb, meta_dirb = build_v2_unlabelled_stream_manifest(
+        cfg, "full_gpu", run_dir, stream_seed=42, cache_root=cache_root, use_cache=True, validation_cache=vcache
+    )
+    assert meta_dirb["cache_status"] == "rebuilt_config_digest_mismatch"
+    assert meta_dirb["resolved_cv27_dir"] == str(cv27_dir_b.resolve())
+    assert all(Path(sp).resolve().parent == cv27_dir_b.resolve() for sp in df_dirb["source_path"])
+
+
+def test_edacc_cache_rejects_profile_selection_and_exposed_refs_changes(tmp_path, monkeypatch):
+    import huggingface_hub
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    import ua_dsg_ctta.v2.provenance as prov_mod
+
+    cfg = copy.deepcopy(load_v2_config())
+    empty_exposed_csv = tmp_path / "empty_manifest.csv"
+    empty_refs_csv = tmp_path / "empty_refs.csv"
+    pd.DataFrame({"split": ["other"], "clip_id": ["unused"]}).to_csv(empty_exposed_csv, index=False)
+    pd.DataFrame({"speaker_id": ["unused"], "corpus_src": ["other"]}).to_csv(empty_refs_csv, index=False)
+    cfg["data"]["stream"]["exclude_exposed_manifest"] = str(empty_exposed_csv)
+    cfg["data"]["edacc"]["exclude_exposed_refs"] = str(empty_refs_csv)
+    cfg["profiles"]["full_gpu"]["sentinel_max_clips"] = 8
+    cfg["profiles"]["full_gpu"]["test_max_clips"] = 8
+
+    shard_path = tmp_path / "edacc_cfg_shard.parquet"
+    meta_rows, audio_col = [], []
+    t_axis = np.linspace(0.0, 1.5, 24000, endpoint=False, dtype=np.float32)
+    row_idx = 0
+    for conv_prefix in ("C20", "C21", "C22", "C23"):
+        for spk_suffix in ("A", "B"):
+            spk_id = f"{conv_prefix}-{spk_suffix}"
+            for _ in range(2):
+                sig = 0.2 * np.sin(2.0 * np.pi * (200.0 + 20.0 * row_idx) * t_axis).astype(np.float32)
+                buf = io.BytesIO()
+                sf.write(buf, sig, 16000, format="WAV")
+                audio_col.append({"bytes": buf.getvalue(), "path": None})
+                meta_rows.append({
+                    "speaker": spk_id,
+                    "speaker_id": spk_id,
+                    "conv_id": conv_prefix,
+                    "clip_id": f"edcfg_{spk_id}_{row_idx}",
+                    "text": f"alpha beta gamma delta {row_idx}",
+                    "accent": "Mainstream US English",
+                    "raw_accent": "Mainstream US English",
+                    "gender": "F",
+                    "l1": "English",
+                    "hf_split": "test",
+                    "shard": "data/test-00000-of-00001.parquet",
+                    "shard_row": row_idx,
+                })
+                row_idx += 1
+
+    pq.write_table(pa.table({"audio": audio_col}), str(shard_path))
+    raw_ed_df = pd.DataFrame(meta_rows)
+    monkeypatch.setattr(prov_mod, "fetch_edacc_v2_metadata_inventory", lambda repo_id, revision, **kw: raw_ed_df.copy())
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", lambda *a, **kw: str(shard_path))
+
+    run_dir = tmp_path / "ed_cfg_run"
+    cache_root = tmp_path / "ed_cfg_cache"
+    s1, _, inv1 = build_edacc_v2_partitions(cfg, "full_gpu", run_dir, cache_root=cache_root, use_cache=True)
+    assert inv1["cache_status"] == "built"
+
+    # Changing selection setting (sentinel_max_clips) inside the SAME profile_name must invalidate cache!
+    cfg["profiles"]["full_gpu"]["sentinel_max_clips"] = 4
+    s2, _, inv2 = build_edacc_v2_partitions(cfg, "full_gpu", run_dir, cache_root=cache_root, use_cache=True)
+    assert inv2["cache_status"] == "rebuilt_config_digest_mismatch"
+    assert len(s2) <= 4 and len(s1) > len(s2)
+
+
+def test_run_v2_gpu_preflight_checks_cv27_rng_firewall_and_9ckpt_lifecycle(tmp_path):
+    from ua_dsg_ctta.v2.runner_v2 import _DryRunDummyProc, _DryRunTinyCTC
+
+    cv27_dir = tmp_path / "pf_cv27"
+    cv27_dir.mkdir(parents=True, exist_ok=True)
+    t_axis = np.linspace(0.0, 1.5, 24000, endpoint=False, dtype=np.float32)
+    for idx in range(3):
+        sf.write(str(cv27_dir / f"pf_{idx}.mp3"), 0.25 * np.sin(2.0 * np.pi * (240.0 + 40.0 * idx) * t_axis), 16000, format="MP3")
+
+    pf_out = tmp_path / "pf_out"
+    report = run_v2_gpu_preflight(
+        output_dir_override=pf_out,
+        max_cv27_samples=2,
+        run_hf_dataset_checks=False,
+        run_vram_lifecycle=True,
+        require_cuda=False,
+        cv27_dir_override=cv27_dir,
+        model_factory=lambda: (_DryRunTinyCTC(), _DryRunDummyProc()),
+        dataset_loader_override=lambda cfg: {"status": "mocked_pinned_ok", "heldout_transcripts_touched": False},
+    )
+    assert report["stage3b_execution_blocked_by_default"] is True
+    assert report["heldout_firewall_verified"] is True
+    assert report["soundfile_support"]["mp3_supported"] is True
+    assert report["soundfile_support"]["soundfile"] == "0.14.0"
+    assert report["rng_parity"]["cpu_rng_parity"] is True
+    assert report["cv27_mp3_preflight"]["decoded_sample_count"] == 2
+    assert len(report["cv27_mp3_preflight"]["audio_content_sha256"]) == 64
+    assert report["vram_lifecycle_preflight"]["simultaneously_retained_checkpoints"] == 9
+    assert report["vram_lifecycle_preflight"]["dmsuta_bank_retained"] is True
+    assert (pf_out / "preflight_report.json").is_file()
+
 
 
