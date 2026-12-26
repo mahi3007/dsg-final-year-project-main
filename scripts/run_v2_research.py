@@ -23,6 +23,7 @@ def main() -> None:
     parser.add_argument("--config", type=str, default=str(DEFAULT_V2_CONFIG_PATH), help="Path to v2_research.yaml")
     parser.add_argument("--print-manifest", action="store_true", help="Print reconciled 9+2 arm manifest JSON")
     parser.add_argument("--print-hashes", action="store_true", help="Print Stage 3A SHA-256 reproducibility hashes JSON")
+    parser.add_argument("--dry-run", action="store_true", help="Execute full Stage 3B pipeline end-to-end on synthetic dry-run fixture")
     parser.add_argument("--unlock-stage3b", action="store_true", help="Explicitly unlock Stage 3B execution (DO NOT use in Stage 3A)")
     args = parser.parse_args()
 
@@ -34,8 +35,12 @@ def main() -> None:
         print(json.dumps(collect_reproducibility_manifest(cfg, config_path=args.config), indent=2))
         return
 
-    res = run_v2_suite(allow_stage3b_execution=bool(args.unlock_stage3b), config_path=args.config)
-    print(json.dumps(res, indent=2))
+    res = run_v2_suite(
+        allow_stage3b_execution=bool(args.unlock_stage3b),
+        dry_run=bool(args.dry_run),
+        config_path=args.config,
+    )
+    print(json.dumps(res, indent=2, default=str))
 
 
 if __name__ == "__main__":

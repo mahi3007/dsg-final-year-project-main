@@ -6,6 +6,7 @@ protocol:
   stage3a_only: true
   stage3b_execution_requires_explicit_approval: true
   results_dir: "results/v2_research"
+  stage3b_dry_run_dir: "results/v2_dry_run"
   preserve_historical_dirs:
     - "results/full_gpu_v1"
     - "results/cpu_pilot_v1"
@@ -158,6 +159,7 @@ baselines:
     var_mult: 6.0
     max_updates: 400
     inactivity_limit: 200
+    inf_seed: 10007
   episodic_suta_tier2:
     lr: 2.0e-5
     steps: 10

@@ -177,6 +177,8 @@ def _chunked_paired_conversation_bootstrap(
 
     collected = 0
     total_proposed = 0
+    invalid_missing_stratum_draws = 0
+    extra_valid_draws_discarded = 0
     if resampling_method == "unstratified_rejection":
         max_proposed = int(n_bootstrap) * max_attempts_factor
         while collected < int(n_bootstrap) and total_proposed < max_proposed:
@@ -185,9 +187,12 @@ def _chunked_paired_conversation_bootstrap(
             total_proposed += cur_prop
             stratum_refs = ref_r[draws].sum(axis=1)
             kept = draws[(stratum_refs > 0.0).all(axis=1)]
-            if len(kept) == 0:
+            n_valid_chunk = int(len(kept))
+            invalid_missing_stratum_draws += int(cur_prop - n_valid_chunk)
+            if n_valid_chunk == 0:
                 continue
-            need = min(len(kept), int(n_bootstrap) - collected)
+            need = min(n_valid_chunk, int(n_bootstrap) - collected)
+            extra_valid_draws_discarded += int(n_valid_chunk - need)
             sampled = kept[:need]
             collected += need
             b_ov, b_st, b_dp, b_w, b_b = _compute_boot_metrics_from_group_matrices(
@@ -230,6 +235,8 @@ def _chunked_paired_conversation_bootstrap(
     else:
         raise ValueError(f"Unsupported resampling_method={resampling_method!r}")
 
+    invalid_rej_rate = float(invalid_missing_stratum_draws / max(1, total_proposed))
+    unused_valid_frac = float(extra_valid_draws_discarded / max(1, total_proposed))
     return {
         "cluster_unit": "conversation",
         "resampling_method": resampling_method,
@@ -237,8 +244,14 @@ def _chunked_paired_conversation_bootstrap(
         "total_conversations": int(n_conv),
         "mixed_stratum_conversations": mixed_conv_count,
         "proposed_draws": int(total_proposed),
-        "rejected_draws": int(total_proposed - collected),
-        "rejection_rate": float((total_proposed - collected) / max(1, total_proposed)),
+        "total_proposed_draws": int(total_proposed),
+        "invalid_missing_stratum_draws": int(invalid_missing_stratum_draws),
+        "valid_draws_retained": int(collected),
+        "extra_valid_draws_discarded": int(extra_valid_draws_discarded),
+        "rejected_draws": int(invalid_missing_stratum_draws),
+        "rejection_rate": invalid_rej_rate,
+        "invalid_rejection_rate": invalid_rej_rate,
+        "unused_valid_draw_fraction": unused_valid_frac,
         "conversation_counts": {strata[g]: int(conv_counts_arr[g]) for g in range(n_strata)},
         "conversation_block_counts": {strata[g]: int(len(block_positions[g])) for g in range(n_strata)},
         "speaker_counts": (
@@ -452,7 +465,13 @@ def evaluate_v2_dsg_gate(
         ),
         "resampling_method": boot.get("resampling_method", cfg.resampling_method),
         "mixed_stratum_conversations": boot.get("mixed_stratum_conversations", 0),
-        "bootstrap_rejection_rate": boot.get("rejection_rate", 0.0),
+        "total_proposed_draws": boot.get("total_proposed_draws", boot.get("proposed_draws", 0)),
+        "invalid_missing_stratum_draws": boot.get("invalid_missing_stratum_draws", 0),
+        "valid_draws_retained": boot.get("valid_draws_retained", boot.get("n_bootstrap", 0)),
+        "extra_valid_draws_discarded": boot.get("extra_valid_draws_discarded", 0),
+        "bootstrap_rejection_rate": boot.get("invalid_rejection_rate", boot.get("rejection_rate", 0.0)),
+        "invalid_rejection_rate": boot.get("invalid_rejection_rate", boot.get("rejection_rate", 0.0)),
+        "unused_valid_draw_fraction": boot.get("unused_valid_draw_fraction", 0.0),
         "error_control_scope": cfg.error_control_scope,
         "scope_role_disclosure": cfg.scope_role_disclosure(),
         "n_windows": int(cfg.n_windows),

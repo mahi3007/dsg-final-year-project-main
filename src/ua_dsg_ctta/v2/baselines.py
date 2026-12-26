@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import math
 import statistics
 from typing import Any
@@ -551,6 +552,7 @@ class DMSUTABankAdapter:
         temperature: float = 2.5,
         blank_id: int = 0,
         aug_seed: int = 42,
+        inf_seed: int = 10007,
     ) -> None:
         self.model = model
         self.processor = processor
@@ -570,7 +572,8 @@ class DMSUTABankAdapter:
         self.em_coef = float(em_coef)
         self.temperature = float(temperature)
         self.blank_id = int(blank_id)
-        self.aug_rng = np.random.default_rng(aug_seed)
+        self.train_aug_rng = np.random.default_rng(aug_seed)
+        self.inf_seed = int(inf_seed)
 
         self.bank_weights: list[dict[str, torch.Tensor]] = [
             {k: v.clone() for k, v in self.init_weights.items()} for _ in range(self.bank_size)
@@ -580,6 +583,19 @@ class DMSUTABankAdapter:
         self.update_counts: list[int] = [0 for _ in range(self.bank_size)]
         self.inactivity_counts: list[int] = [0 for _ in range(self.bank_size)]
         self.resets_count: int = 0
+
+    @property
+    def aug_rng(self) -> np.random.Generator:
+        """Training augmentation RNG alias (strictly isolated from inference)."""
+        return self.train_aug_rng
+
+    def _make_inference_rng(self, clip_id: str | None = None) -> np.random.Generator:
+        """Create deterministic per-clip inference RNG isolated from train_aug_rng."""
+        if clip_id is None:
+            return np.random.default_rng(self.inf_seed)
+        digest = hashlib.sha256(f"{self.inf_seed}:{clip_id}".encode("utf-8")).digest()
+        derived_seed = int.from_bytes(digest[:16], "little")
+        return np.random.default_rng(derived_seed)
 
     @staticmethod
     def _resize_to_length(tensor_1d_or_3d: torch.Tensor, target_len: int) -> torch.Tensor:
@@ -593,16 +609,19 @@ class DMSUTABankAdapter:
             return F.pad(tensor_1d_or_3d, (0, pad_n))
         return F.pad(tensor_1d_or_3d, (0, 0, 0, pad_n))
 
-    def _augment_tensor(self, x: torch.Tensor) -> list[torch.Tensor]:
+    def _augment_tensor(
+        self, x: torch.Tensor, rng: np.random.Generator | None = None
+    ) -> list[torch.Tensor]:
         """Apply the 5 DMSUTA paper augmentations: volume, time-stretch, time-shift, pitch-shift, distortion."""
+        r = self.train_aug_rng if rng is None else rng
         l_len = int(x.shape[1])
 
         # 1. Volume perturbation
-        gain = float(self.aug_rng.uniform(0.75, 1.25))
+        gain = float(r.uniform(0.75, 1.25))
         aug_volume = x * gain
 
         # 2. Light time-stretching (resampled along time axis back to length L)
-        rate = float(self.aug_rng.uniform(0.95, 1.05))
+        rate = float(r.uniform(0.95, 1.05))
         stretched_len = max(2, int(round(l_len * rate)))
         if x.ndim == 2:
             t_st = F.interpolate(x.unsqueeze(1), size=stretched_len, mode="linear", align_corners=False).squeeze(1)
@@ -612,7 +631,7 @@ class DMSUTABankAdapter:
 
         # 3. Non-circular zero-padded time shift
         max_shift = max(1, min(800, l_len // 10))
-        shift = int(self.aug_rng.integers(-max_shift, max_shift + 1))
+        shift = int(r.integers(-max_shift, max_shift + 1))
         aug_shift = torch.zeros_like(x)
         if shift == 0:
             aug_shift.copy_(x)
@@ -623,7 +642,7 @@ class DMSUTABankAdapter:
             aug_shift[:, : l_len - k] = x[:, k:]
 
         # 4. Pitch shift (spectral bin scaling via STFT on audio waveforms; fallback harmonic scale for tiny 3D features)
-        pitch_factor = float(2.0 ** (self.aug_rng.uniform(-1.0, 1.0) / 12.0))
+        pitch_factor = float(2.0 ** (r.uniform(-1.0, 1.0) / 12.0))
         if x.ndim == 2 and l_len >= 64:
             n_fft = min(400, max(32, l_len // 4))
             hop = max(8, n_fft // 4)
@@ -644,9 +663,9 @@ class DMSUTABankAdapter:
             aug_pitch = x * pitch_factor
 
         # 5. Waveform distortion (soft-clipping tanh saturation + mild sensor floor)
-        drive = float(self.aug_rng.uniform(1.5, 3.0))
+        drive = float(r.uniform(1.5, 3.0))
         noise = torch.from_numpy(
-            self.aug_rng.normal(0.0, 5e-4, size=tuple(x.shape)).astype(np.float32)
+            r.normal(0.0, 5e-4, size=tuple(x.shape)).astype(np.float32)
         ).to(x.device)
         aug_distort = (torch.tanh(drive * x) / math.tanh(drive)) + noise
 
@@ -682,8 +701,9 @@ class DMSUTABankAdapter:
         self,
         input_values: torch.Tensor,
         attention_mask: torch.Tensor | None = None,
+        rng: np.random.Generator | None = None,
     ) -> tuple[list[int], dict[int, torch.Tensor], float, float]:
-        aug_inputs = self._augment_tensor(input_values)
+        aug_inputs = self._augment_tensor(input_values, rng=rng)
         conf0, var0, probs0 = self._score_member(self.init_weights, input_values, attention_mask, aug_inputs)
         gamma_c = min(0.99, self.conf_mult * conf0)
         tau_v = max(1e-6, self.var_mult * max(var0, 1e-6))
@@ -759,34 +779,68 @@ class DMSUTABankAdapter:
         return {"selected_members": selected, "gamma_c": gamma_c, "tau_v": tau_v, "active_count": sum(self.active_mask)}
 
     @torch.no_grad()
-    def predict_bank_inference(self, input_values: torch.Tensor, attention_mask: torch.Tensor | None = None) -> tuple[str, list[int]]:
-        """Frozen bank ensemble inference (zero gradient updates, zero counter/active mutations)."""
-        aug_inputs = self._augment_tensor(input_values)
-        conf0, var0, probs0 = self._score_member(self.init_weights, input_values, attention_mask, aug_inputs)
-        gamma_c = min(0.99, self.conf_mult * conf0)
-        tau_v = max(1e-6, self.var_mult * max(var0, 1e-6))
+    def predict_bank_inference(
+        self,
+        input_values: torch.Tensor,
+        attention_mask: torch.Tensor | None = None,
+        *,
+        clip_id: str | None = None,
+        return_details: bool = False,
+    ) -> tuple[str, list[int]] | dict[str, Any]:
+        """Frozen bank ensemble inference isolated from train_aug_rng and restoring self.model params."""
+        was_training = self.model.training
+        caller_weights = _extract_param_dict(self.model, self.trainable_names)
+        inf_rng = self._make_inference_rng(clip_id)
+        aug_inputs = self._augment_tensor(input_values, rng=inf_rng)
+        try:
+            conf0, var0, probs0 = self._score_member(self.init_weights, input_values, attention_mask, aug_inputs)
+            out_lens = get_ctc_output_lengths(self.model, attention_mask, probs0.shape[1], probs0.shape[0])
+            gamma_c = min(0.99, self.conf_mult * conf0)
+            tau_v = max(1e-6, self.var_mult * max(var0, 1e-6))
 
-        probs_list = []
-        picked = []
-        for idx in range(self.bank_size):
-            if not self.active_mask[idx]:
-                continue
-            c_i, v_i, p_i = self._score_member(self.bank_weights[idx], input_values, attention_mask, aug_inputs)
-            if c_i >= gamma_c and v_i <= tau_v:
-                probs_list.append(p_i)
-                picked.append(idx)
-        if not probs_list:
-            # Read-only fallback averages active members without mutating bank state
+            probs_list = []
+            picked = []
             for idx in range(self.bank_size):
-                if self.active_mask[idx]:
-                    _, _, p_i = self._score_member(self.bank_weights[idx], input_values, attention_mask, aug_inputs)
+                if not self.active_mask[idx]:
+                    continue
+                c_i, v_i, p_i = self._score_member(self.bank_weights[idx], input_values, attention_mask, aug_inputs)
+                if c_i >= gamma_c and v_i <= tau_v:
                     probs_list.append(p_i)
                     picked.append(idx)
             if not probs_list:
-                probs_list = [probs0]
+                # Read-only fallback averages active members without mutating bank state
+                for idx in range(self.bank_size):
+                    if self.active_mask[idx]:
+                        _, _, p_i = self._score_member(self.bank_weights[idx], input_values, attention_mask, aug_inputs)
+                        probs_list.append(p_i)
+                        picked.append(idx)
+                if not probs_list:
+                    probs_list = [probs0]
+        finally:
+            _load_param_dict(self.model, caller_weights)
+            self.model.train(was_training)
+
         mean_probs = torch.stack(probs_list, dim=0).mean(dim=0)
+        t_len = max(1, min(int(out_lens[0].item()), int(mean_probs.shape[1])))
+        valid_p = mean_probs[0, :t_len, :].clamp_min(1e-12)
+        mean_entropy = float(-(valid_p * valid_p.log()).sum(dim=-1).mean().item())
         pred_ids = torch.argmax(mean_probs, dim=-1)
-        return self.processor.batch_decode(pred_ids)[0], picked
+        blank_ratio = float((pred_ids[0, :t_len] == self.blank_id).float().mean().item())
+        mean_max_prob = float(valid_p.max(dim=-1).values.mean().item())
+        hyp_text = self.processor.batch_decode(pred_ids)[0]
+
+        if return_details:
+            return {
+                "hyp": hyp_text,
+                "picked": picked,
+                "mean_probs": mean_probs,
+                "mean_entropy": mean_entropy,
+                "blank_ratio": blank_ratio,
+                "mean_max_prob": mean_max_prob,
+                "metrics_source": "ensemble_mean_probs",
+                "inference_clip_id": clip_id,
+            }
+        return hyp_text, picked
 
     def get_mutable_state(self) -> dict[str, Any]:
         return {
@@ -796,7 +850,7 @@ class DMSUTABankAdapter:
             "update_counts": list(self.update_counts),
             "inactivity_counts": list(self.inactivity_counts),
             "resets_count": int(self.resets_count),
-            "aug_rng_state": copy.deepcopy(self.aug_rng.bit_generator.state),
+            "aug_rng_state": copy.deepcopy(self.train_aug_rng.bit_generator.state),
         }
 
     def set_mutable_state(self, state: dict[str, Any]) -> None:
@@ -806,4 +860,4 @@ class DMSUTABankAdapter:
         self.update_counts = list(state["update_counts"])
         self.inactivity_counts = list(state["inactivity_counts"])
         self.resets_count = int(state["resets_count"])
-        self.aug_rng.bit_generator.state = copy.deepcopy(state["aug_rng_state"])
+        self.train_aug_rng.bit_generator.state = copy.deepcopy(state["aug_rng_state"])

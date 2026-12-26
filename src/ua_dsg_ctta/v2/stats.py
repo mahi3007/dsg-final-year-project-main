@@ -403,6 +403,8 @@ def _unstratified_rejection_conv_bootstrap(
     valid_draws: list[np.ndarray] = []
     collected = 0
     total_proposed = 0
+    invalid_missing_stratum_draws = 0
+    extra_valid_draws_discarded = 0
     max_proposed = int(n_bootstrap) * max_attempts_factor
 
     while collected < int(n_bootstrap) and total_proposed < max_proposed:
@@ -412,13 +414,28 @@ def _unstratified_rejection_conv_bootstrap(
         stratum_refs = ref_baseline[draws].sum(axis=1)  # (batch_b, n_strata)
         keep_mask = (stratum_refs > 0.0).all(axis=1)
         kept = draws[keep_mask]
-        if len(kept) > 0:
-            need = min(len(kept), int(n_bootstrap) - collected)
+        n_valid_chunk = int(len(kept))
+        invalid_missing_stratum_draws += int(batch_b - n_valid_chunk)
+        if n_valid_chunk > 0:
+            need = min(n_valid_chunk, int(n_bootstrap) - collected)
+            extra_valid_draws_discarded += int(n_valid_chunk - need)
             valid_draws.append(kept[:need])
             collected += need
 
+    invalid_rej_rate = float(invalid_missing_stratum_draws / max(1, total_proposed))
+    unused_valid_frac = float(extra_valid_draws_discarded / max(1, total_proposed))
     if collected == 0:
-        return {"valid_draws": 0, "proposed_draws": int(total_proposed), "rejection_rate": 1.0}
+        return {
+            "valid_draws": 0,
+            "valid_draws_retained": 0,
+            "proposed_draws": int(total_proposed),
+            "total_proposed_draws": int(total_proposed),
+            "invalid_missing_stratum_draws": int(invalid_missing_stratum_draws),
+            "extra_valid_draws_discarded": int(extra_valid_draws_discarded),
+            "rejection_rate": invalid_rej_rate,
+            "invalid_rejection_rate": invalid_rej_rate,
+            "unused_valid_draw_fraction": unused_valid_frac,
+        }
 
     sampled = np.concatenate(valid_draws, axis=0)
     b_ov, _b_st, b_dp, _b_w, _b_b = _compute_boot_metrics_from_group_matrices(
@@ -428,8 +445,14 @@ def _unstratified_rejection_conv_bootstrap(
     d_dp = b_dp[arm_a_name] - b_dp[arm_b_name]
     return {
         "valid_draws": int(collected),
+        "valid_draws_retained": int(collected),
         "proposed_draws": int(total_proposed),
-        "rejection_rate": float(1.0 - (collected / max(1, total_proposed))),
+        "total_proposed_draws": int(total_proposed),
+        "invalid_missing_stratum_draws": int(invalid_missing_stratum_draws),
+        "extra_valid_draws_discarded": int(extra_valid_draws_discarded),
+        "rejection_rate": invalid_rej_rate,
+        "invalid_rejection_rate": invalid_rej_rate,
+        "unused_valid_draw_fraction": unused_valid_frac,
         "overall_wer": {
             "boot_mean": float(np.nanmean(d_ov)),
             "ci_95": [float(np.nanpercentile(d_ov, 2.5)), float(np.nanpercentile(d_ov, 97.5))],
@@ -727,7 +750,13 @@ def summarize_v2_paired_contrast(
         "cluster_unit": boot["cluster_unit"],
         "resampling_method": boot.get("resampling_method", resampling_method),
         "mixed_stratum_conversations": boot.get("mixed_stratum_conversations", 0),
-        "bootstrap_rejection_rate": boot.get("rejection_rate", 0.0),
+        "total_proposed_draws": boot.get("total_proposed_draws", boot.get("proposed_draws", 0)),
+        "invalid_missing_stratum_draws": boot.get("invalid_missing_stratum_draws", 0),
+        "valid_draws_retained": boot.get("valid_draws_retained", boot.get("n_bootstrap", 0)),
+        "extra_valid_draws_discarded": boot.get("extra_valid_draws_discarded", 0),
+        "bootstrap_rejection_rate": boot.get("invalid_rejection_rate", boot.get("rejection_rate", 0.0)),
+        "invalid_rejection_rate": boot.get("invalid_rejection_rate", boot.get("rejection_rate", 0.0)),
+        "unused_valid_draw_fraction": boot.get("unused_valid_draw_fraction", 0.0),
         "n_bootstrap": int(boot["n_bootstrap"]),
         "total_conversations": int(boot.get("total_conversations", 0)),
         "conversation_counts": boot.get("conversation_counts", {}),

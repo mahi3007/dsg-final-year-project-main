@@ -1,27 +1,24 @@
-# Stage 3A Engineering Completion & Pre-Stage-3B Close-Out Report (`v2_research` — Stage 3A.1 Corrections)
+# Stage 3A Engineering Completion & Pre-Stage-3B Close-Out Report (`v2_research` — Stage 3A.2 Corrections)
 
-**Status:** **Stage 3A.1 Review Corrections Complete — Stage 3B Still Stopped & Unlaunched (`allow_stage3b_execution=False`).**  
-**Repository Prior Commit:** `0bfdcce2e87b8318be951fb915f75a282b75d23b` (parent `v1`: `8b6d15f6df39a619ab12ea83b77eaec96567c7a8`)  
-**Audit Note:** Every test output, hash digest, git state, and package version below was measured after the final Stage 3A.1 code/config/test edits (`pytest`: **`26 passed, 0 failed, 0 skipped` in `20.74s`**). All `14` tests in [`tests/test_v2_research.py`](file:///d:/dsg%20%20cta%20projet%20ctta/tests/test_v2_research.py) use deterministic synthetic fixtures (`_TinyV2CTC`, `_DummyV2Proc`) or real-data differential scorer checks; they verify software correctness, isolation boundaries, and internal consistency, not experimental WER findings.
+**Status:** **Stage 3A.2 Isolation & Runner-Readiness Corrections Complete — Stage 3B Still Stopped & Unlaunched (`allow_stage3b_execution=False`).**  
+**Repository Prior Commit:** `ad8f5df3187642aead538e73ec965562abfc7372` (`0bfdcce` -> `ad8f5df` -> Stage 3A.2)  
+**Audit Note:** Every test output, hash digest, git state, and package version below was measured after the final Stage 3A.2 code/config/test edits (`pytest`: **`28 passed, 0 failed, 0 skipped` in `165.42s`**). All `16` tests in [`tests/test_v2_research.py`](file:///d:/dsg%20%20cta%20projet%20ctta/tests/test_v2_research.py) use deterministic synthetic fixtures (`_TinyV2CTC`, `_TinyWaveform2DCTC`, `_DryRunTinyCTC`, `_DummyV2Proc`) or real-data differential scorer checks; they verify software correctness, RNG/information isolation boundaries, and Stage 3B orchestration readiness, never experimental WER findings.
 
 ---
 
 ## 1. Repository Cleanliness & Frozen Artifact Preservation Proof
 
 All three repository checks were executed verbatim prior to updating this report (`git status --short`, `git diff --stat`, `git diff --cached --stat`):
-- **`git status --short` (before Stage 3A.1 report edit):** `10` tracked Stage 3A.1 deliverables modified (`0` untracked files, `0` pre-existing `v1` files touched):
-  - `M V2_RESEARCH_PROTOCOL_SPEC.md`
+- **`git status --short` (before Stage 3A.2 report edit):** `7` tracked Stage 3A.2 code/config/test deliverables modified (`0` untracked files, `0` pre-existing `v1` files touched):
   - `M configs/v2_research.yaml`
-  - `M src/ua_dsg_ctta/v2/__init__.py`
-  - `M src/ua_dsg_ctta/v2/arms.py`
+  - `M scripts/run_v2_research.py`
   - `M src/ua_dsg_ctta/v2/baselines.py`
   - `M src/ua_dsg_ctta/v2/gate.py`
   - `M src/ua_dsg_ctta/v2/runner_v2.py`
-  - `M src/ua_dsg_ctta/v2/state.py`
   - `M src/ua_dsg_ctta/v2/stats.py`
   - `M tests/test_v2_research.py`
-  - *(Plus this Stage 3A.1 update to `STAGE3A_ENGINEERING_REPORT.md` staged explicitly alongside them.)*
-- **`git diff --stat` / `git diff --cached --stat`:** `10 files changed, 701 insertions(+), 210 deletions(-)` pre-report-edit (`0` changes to `src/ua_dsg_ctta/*.py` `v1` files, `configs/experiment.yaml`, `results/full_gpu_v1/`, `results/cpu_pilot_v1/`, or `01..04` notebooks); `git diff --cached --stat` empty prior to explicit commit staging.
+  - *(Plus this Stage 3A.2 update to `STAGE3A_ENGINEERING_REPORT.md` staged explicitly alongside them.)*
+- **`git diff --stat` / `git diff --cached --stat`:** `7 files changed, 1041 insertions(+), 64 deletions(-)` pre-report-edit (`0` changes to `src/ua_dsg_ctta/*.py` `v1` files, `configs/experiment.yaml`, `results/full_gpu_v1/`, `results/cpu_pilot_v1/`, or `01..04` notebooks); `git diff --cached --stat` empty prior to explicit commit staging.
 
 ### Frozen Historical Artifact & Pre-Existing `v1` Source SHA-256 Digests (Unchanged)
 
@@ -54,27 +51,28 @@ In [`arms.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/arms.p
   1. `conf_mult` corrected from `0.85` -> **`1.2`** (matching Table 5 $\gamma_c > 1.2$, capped at `0.99` when `conf0 > 0.825` so bounded probabilities $<1.0$ remain satisfiable); `var_mult = 6.0` (Table 6). Note: at utterance 0, source-equal bank member 0 naturally fails `c_0 >= 1.2 * c_0` and triggers Fig. 2 lazy bank slot activation.
   2. `n_augmentations` increased from `4` -> **`5`**, implementing all 5 named paper audio augmentations in `_augment_tensor`: volume perturbation `[0.75, 1.25]`, linear time-stretching `[0.95, 1.05]`, non-circular zero-padded time-shift, STFT complex-bin pitch-shift on 2D audio waveforms (deterministic fallback on tiny 3D synthetic test features), and soft-clipping `tanh` waveform distortion + sensor noise.
   3. Unreleased `Conf_i`/`Var_i` scale and $\epsilon_c/\epsilon_a$ maintenance limits (`max_updates=400, inactivity_limit=200`) remain explicitly documented implementation choices.
+  4. **Stage 3A.2 Inference RNG & Parameter Isolation (`baselines.py`, `runner_v2.py`):** Split training augmentation RNG (`train_aug_rng`, aliased by `aug_rng`, `aug_seed=42`) from inference RNG via deterministic per-clip `SHA-256(f"{inf_seed}:{clip_id}")` seeding (`inf_seed=10007`), wrapped `predict_bank_inference()` to snapshot/restore caller `self.model` trainable weights and `training` mode in `finally:`, and computed `mean_entropy`, `blank_ratio`, and `mean_max_prob` directly from ensemble `mean_probs` (`metrics_source="ensemble_mean_probs"`) rather than a second leftover-member forward pass.
 
 ---
 
 ## 3. Complete `v2_research` Reproducibility SHA-256 Manifest
 
-Generated via `python scripts/run_v2_research.py --print-hashes` after final Stage 3A.1 code/config/test edits (Python `3.11.9`, Torch `2.11.0+cpu`, NumPy `2.4.6`, Pandas `2.3.3`, SciPy `1.16.1`, `jiwer 4.0.0`, `openai-whisper 20250625`, `more-itertools 11.2.1`):
+Generated via `python scripts/run_v2_research.py --print-hashes` after final Stage 3A.2 code/config/test edits (Python `3.11.9`, Torch `2.11.0+cpu`, NumPy `2.4.6`, Pandas `2.3.3`, SciPy `1.16.1`, `jiwer 4.0.0`, `openai-whisper 20250625`, `more-itertools 11.2.1`):
 
 | Path | SHA-256 Digest |
 |---|---|
-| [`configs/v2_research.yaml`](file:///d:/dsg%20%20cta%20projet%20ctta/configs/v2_research.yaml) | `f4fed3bd96111525b82b69d8a9fcba07a657c334e0ec5bf51cbb5c8ec08f8df5` |
+| [`configs/v2_research.yaml`](file:///d:/dsg%20%20cta%20projet%20ctta/configs/v2_research.yaml) | `352a90b0fdf89063ce78ebffcfe91417d53c3e81631ed6f3fc3c1a414b5781c4` |
 | [`V2_RESEARCH_PROTOCOL_SPEC.md`](file:///d:/dsg%20%20cta%20projet%20ctta/V2_RESEARCH_PROTOCOL_SPEC.md) | `9a01181965d8a62cb1e620121c88c1364852c127a6a53a011eabbaabafaa4968` |
-| [`scripts/run_v2_research.py`](file:///d:/dsg%20%20cta%20projet%20ctta/scripts/run_v2_research.py) | `a91507a68d15b03071de79f059ae7a3303030cb843ccf38d55ded0c35955aaa0` |
+| [`scripts/run_v2_research.py`](file:///d:/dsg%20%20cta%20projet%20ctta/scripts/run_v2_research.py) | `067b9a9b243a94d06f9dd82ea9bf3f065e1b4604a7fc2689f8afa4c2935daa83` |
 | [`src/ua_dsg_ctta/v2/__init__.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/__init__.py) | `c1cebe5093f8a192f470f815d3a8418d5f08eba4229e29b94061ae455d79c528` |
 | [`src/ua_dsg_ctta/v2/arms.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/arms.py) | `11e159281edb0111b8229a792322047038198dc1c9c0cf469429a85df887e6e5` |
-| [`src/ua_dsg_ctta/v2/baselines.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/baselines.py) | `c729e69b8df37a1ea90f4c7adca41aa020f03c039480e8faba71321cf82a0805` |
+| [`src/ua_dsg_ctta/v2/baselines.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/baselines.py) | `1c029ecd78ee9c101c4c7cb3f2c0c36b2fc863d6477e64bfdbcea4da679a8fcb` |
 | [`src/ua_dsg_ctta/v2/external.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/external.py) | `6ab54a5156a2decfafaee3846f5719f5954b9e6873382dad98bb948bb7667895` |
-| [`src/ua_dsg_ctta/v2/gate.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/gate.py) | `aecc3f7124d770bf48f557446c411f25498b24cf2090956b582b094ea65d497c` |
-| [`src/ua_dsg_ctta/v2/runner_v2.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/runner_v2.py) | `3426daebe9e7a3d225e9f24e586a4be4fd0cf7e0d16336453ab980911f797271` |
+| [`src/ua_dsg_ctta/v2/gate.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/gate.py) | `3f5802e47e6d4b781b24eabcb762bd40eb09d49d07c7fc057958be8362505444` |
+| [`src/ua_dsg_ctta/v2/runner_v2.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/runner_v2.py) | `6bb570193a5f37636542989c740ad6267a3d979c17089b61a61a9131c9bb5bd9` |
 | [`src/ua_dsg_ctta/v2/state.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/state.py) | `323e6281fd684e4926b3a02c26eaa355ed4bfc896c32b910e4bc6c3b64ef11bf` |
-| [`src/ua_dsg_ctta/v2/stats.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/stats.py) | `a5bf3c1542a917a0bfbd3647dd3041fb8a204cac843901d8d02ed83ec53e4ed6` |
-| [`tests/test_v2_research.py`](file:///d:/dsg%20%20cta%20projet%20ctta/tests/test_v2_research.py) | `4134456da2c4ec76c73e31ff2f31bdae2417d017848af99a23309812f0fcbfe9` |
+| [`src/ua_dsg_ctta/v2/stats.py`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/stats.py) | `bdda298b83e25fda30f638325b7a2fb814ee4044d6a011f74f2fd0c74814363c` |
+| [`tests/test_v2_research.py`](file:///d:/dsg%20%20cta%20projet%20ctta/tests/test_v2_research.py) | `7d71f750eae45b1a98cc4dd7870ac8e000223ab347d930348cf34940e7eb1f1b` |
 | Official `apptek:word_mappings.py` (`378` mappings) | `359f4699175281a6269155cab2c4f94ee49ecfe9ddf3cd0bc5e88e31ee5836b4` |
 
 ---
@@ -84,7 +82,9 @@ Generated via `python scripts/run_v2_research.py --print-hashes` after final Sta
 ### 4.1 Explicit Separation of Online (`120`) vs Research (`600`) Nominal Families
 Implemented in [`V2DsgConfig`](file:///d:/dsg%20%20cta%20projet%20ctta/src/ua_dsg_ctta/v2/gate.py#L20-L79) and `scope_role_disclosure()`:
 - **Multiplicity Caveat (`nominal_uniform_bonferroni_allocation`, `formal_fwer_proven=False`):** The uniform $W \times m$ Bonferroni $\alpha$-allocation below (`0.05 / 120` or `0.05 / 600`) is strictly a **nominal Bonferroni allocation**. Formal finite-sample FWER $\le 0.05$ is **not** claimed proven because the individual extreme-tail UCBs (`99.9583%` / `99.9917%`) are empirical percentiles over only `20` Canary conversations whose marginal finite-cluster tail coverage is unestablished.
-- **Primary Bootstrap Unit (`unstratified_rejection` vs `rarest_block`):** `9` of `20` Canary conversations (`EDACC-C02, C06, C11, C19, C22, C28, C33, C41, C44`) span multiple linguistic strata. Reassigning mixed dyads into one stratum (`rarest_block`) suppressed between-stratum covariance (Canary jackknife SE `0.0617 pp` vs `rarest_block` `~0.0489 pp` on `w2_to_w3`). Therefore `unstratified_rejection` (drawing $20$ conversations uniformly with replacement and rejecting empty-stratum draws; observed Canary rejection rate `~0.99%` at `B=200k`, `3.85%` at `B=50k`) is locked as primary in `gate.py` & `stats.py`, with `rarest_block` retained only as secondary sensitivity.
+- **Primary Bootstrap Unit (`unstratified_rejection` vs `rarest_block`) & Separated Accounting:** `9` of `20` Canary conversations (`EDACC-C02, C06, C11, C19, C22, C28, C33, C41, C44`) span multiple linguistic strata. `unstratified_rejection` (drawing $20$ conversations uniformly with replacement and rejecting empty-stratum draws) is locked as primary in `gate.py` & `stats.py`, with `rarest_block` retained only as secondary sensitivity. Stage 3A.2 separated genuinely invalid missing-stratum draws (`invalid_missing_stratum_draws`) from excess valid tail-chunk draws discarded after reaching `n_bootstrap` (`extra_valid_draws_discarded`):
+  - Canary `B = 50,000` (`summarize_v2_paired_contrast`): `52,000` proposed = `381` invalid (`0.733%` true `invalid_rejection_rate`) + `50,000` retained + `1,619` discarded excess valid draws (`3.113%` `unused_valid_draw_fraction`, which previously inflated raw `rejection_rate` to `3.85%`).
+  - Canary `B = 200,000` (`evaluate_v2_dsg_gate`): `202,000` proposed = `1,418` invalid (`0.702%` `invalid_rejection_rate`) + `200,000` retained + `582` discarded excess valid draws (`0.288%` `unused_valid_draw_fraction`).
 - **Family Scopes:** **`per_trajectory`** (`120` looks, `99.9583%` UCB, `B_gate = 200,000`, `83.3` tail draws) governs single-trajectory gating with borderline indeterminacy confirmation; **`cross_seed_experiment`** (`600` hypotheses, `99.9917%` UCB, `B = 1,000,000`, `83.3` tail draws) is strictly post-hoc sensitivity reporting (`B = 200,000` is disallowed for `m=600` due to `16.7` tail draws giving `0.2335 pp` jitter on `nogate_w8`).
 
 ### 4.2 Real-Canary Stability Under `unstratified_rejection` (`B = 200,000` & `1,000,000`)
@@ -139,54 +139,56 @@ Resolved cleanly prior to Stage 3B (no fallback scorer used):
 
 ---
 
-## 7. Fail-Closed Rollback, CUDA RNG Verification & Strictly Deferred Held-Out Scoring
+## 7. Fail-Closed Rollback, Inference Isolation & Stage 3B Runner Architecture
 
-- **Complete Atomic & Fail-Closed Rollback (`state.py`):** Captures and restores trainable weights, AdamW moments/steps, `StepLR` scheduler state, AMP `GradScaler`, DMSUTA/DSUTA mutable state, standalone `np.random.Generator`, controller dict, and Python/NumPy/Torch CPU/CUDA RNGs. Removed silent `try/except: pass` on CUDA RNG calls: when `torch.cuda.is_available()`, `capture_rng_state()` raises `RuntimeError` if `get_rng_state_all()` returns empty/mismatched tensors, and `restore_rng_state()` raises `RuntimeError` on snapshot/device mismatch or CUDA driver errors. Verified on Windows CPU via `test_complete_atomic_rollback_all_mutable_states` (bit-identical SHA-256 + PRNG parity) and monkeypatched `test_cuda_rng_capture_and_restore_fail_closed` (since `cuda_available=False` locally, live-GPU CUDA RNG parity remains mandatory in Colab/Kaggle pre-flight).
-- **Strictly Deferred Held-Out Scoring & Adversarial Firewall (`runner_v2.py`, `gate.py`, `stats.py`):** Removed Held-Out transcripts and `IsolatedOfflineEvaluator` completely from `run_v2_arm_trajectory` and `run_v2_tier2_reference_arm`. Trajectories accept only `heldout_unlabelled_manifest` (failing with `PermissionError` if `_FORBIDDEN_REF_COLS` appear), store zero Held-Out scores or `counterfactual_label`s in `window_logs`, and record unlabelled candidate hypotheses for strictly post-trajectory scoring via `evaluate_deferred_heldout_suite()`. Verified by `test_architectural_heldout_firewall_and_counterfactual_isolation` and `test_apptek_connected_components_and_sealed_inference_guards`.
+- **Complete Atomic & Fail-Closed Rollback (`state.py`):** Captures and restores trainable weights, AdamW moments/steps, `StepLR` scheduler state, AMP `GradScaler`, DMSUTA/DSUTA mutable state, standalone `np.random.Generator`, controller dict, and Python/NumPy/Torch CPU/CUDA RNGs. When `torch.cuda.is_available()`, `capture_rng_state()` and `restore_rng_state()` fail closed (`RuntimeError`). Live-GPU CUDA RNG parity remains mandatory in Colab/Kaggle pre-flight (`cuda_available=False` locally).
+- **DMSUTA Inference RNG & Shared-Model Isolation (`baselines.py`, `runner_v2.py`):** Confirmed via `test_dmsuta_inference_isolation_varied_lengths_and_trajectory_invariance` on varied-length 2D audio (`3,200` and `16,000` samples): Held-Out inference leaves `train_aug_rng`, caller `model` weights, `bank_weights`, `bank_opts`, counters, and subsequent multi-step adaptation trajectories bit-identical to runs omitting Held-Out inference, with `mean_entropy`/`blank_ratio`/`mean_max_prob` derived directly from `ensemble_mean_probs`.
+- **Stage 3B Orchestrator & Deferred Held-Out Execution (`runner_v2.py`, `scripts/run_v2_research.py`):** Implemented full end-to-end `run_v2_suite()` supporting `5` seeds `[42, 101, 202, 303, 404]` × `9` Tier 0/1 arms, separate `2` Tier 2 refs (with `copy.deepcopy(dsuta_slow_adapter)` isolating Tier 2 fast steps from `dsuta_slow`), `6`-phase Acoustic Stress sequence, inference-only AppTek (`score.py` parity + `tier2_*` excluded), by-corpus Westbrook, separate English Dialects, strictly deferred `evaluate_deferred_heldout_suite()` after all adaptation/external stages, canonical outputs (`suite_summary_v2.json`), and SHA-256 `experiment_receipt.json`. Default `allow_stage3b_execution=False` still raises `PermissionError`; explicit `--dry-run` exercises the complete orchestration pipeline on synthetic fixtures (`test_stage3b_runner_dry_run_end_to_end_and_deferred_guard`).
 
 ---
 
-## 8. Complete Post-Edit `26`-Test Output (`pytest -v`, Exit `0`, `20.74s`)
+## 8. Complete Post-Edit `28`-Test Output (`pytest -v`, Exit `0`, `165.42s`)
 
-All Stage 3A.1 edits were verified post-final-edit across `tests/test_v2_research.py` (`14` tests) and `tests/test_ua_dsg_ctta.py` (`12` tests):
+All Stage 3A.2 edits were verified post-final-edit across `tests/test_v2_research.py` (`16` tests) and `tests/test_ua_dsg_ctta.py` (`12` tests):
 
 ```text
-collected 26 items
+collected 28 items
 
 tests/test_v2_research.py::test_reconciled_9_arm_manifest_and_yaml_parity PASSED [  3%]
 tests/test_v2_research.py::test_official_suta_loss_and_episodic_vs_csuta_reset PASSED [  7%]
-tests/test_v2_research.py::test_dsuta_slow_lii_reset_zero_std_and_tier2_fast_steps PASSED [ 11%]
-tests/test_v2_research.py::test_awmc_and_dmsuta_bank_internal_consistency PASSED [ 15%]
-tests/test_v2_research.py::test_v2_dsg_15_hypotheses_ucb_checks_and_tail_stability PASSED [ 19%]
-tests/test_v2_research.py::test_complete_atomic_rollback_all_mutable_states PASSED [ 23%]
-tests/test_v2_research.py::test_cuda_rng_capture_and_restore_fail_closed PASSED [ 26%]
-tests/test_v2_research.py::test_architectural_heldout_firewall_and_counterfactual_isolation PASSED [ 30%]
-tests/test_v2_research.py::test_v2_statistics_probabilities_ni_duality_holm_and_usefulness PASSED [ 34%]
-tests/test_v2_research.py::test_apptek_connected_components_and_sealed_inference_guards PASSED [ 38%]
-tests/test_v2_research.py::test_all_9_plus_2_arms_end_to_end_synthetic_smoke PASSED [ 42%]
-tests/test_v2_research.py::test_gate_numerical_indeterminacy_fail_closed PASSED [ 46%]
-tests/test_v2_research.py::test_apptek_official_score_py_differential_parity_and_fail_closed PASSED [ 50%]
-tests/test_v2_research.py::test_ni_operating_characteristics_bounds PASSED [ 53%]
-tests/test_ua_dsg_ctta.py::test_confident_blank_exclusion_and_empty_mask_safety PASSED [ 57%]
-tests/test_ua_dsg_ctta.py::test_dynamic_blank_id_and_validation PASSED   [ 61%]
-tests/test_ua_dsg_ctta.py::test_static_anchor_immutability_and_single_joint_step PASSED [ 65%]
-tests/test_ua_dsg_ctta.py::test_complete_kl_batch_consumption PASSED     [ 69%]
-tests/test_ua_dsg_ctta.py::test_transactional_rollback PASSED            [ 73%]
-tests/test_ua_dsg_ctta.py::test_partition_disjointness_and_dyad_integrity PASSED [ 76%]
-tests/test_ua_dsg_ctta.py::test_speaker_cluster_bootstrap_and_best_group_protection PASSED [ 80%]
-tests/test_ua_dsg_ctta.py::test_identical_t0_predictions_and_edacc_cleaning PASSED [ 84%]
-tests/test_ua_dsg_ctta.py::test_wer_and_disparity_metrics PASSED         [ 88%]
+tests/test_v2_research.py::test_dsuta_slow_lii_reset_zero_std_and_tier2_fast_steps PASSED [ 10%]
+tests/test_v2_research.py::test_awmc_and_dmsuta_bank_internal_consistency PASSED [ 14%]
+tests/test_v2_research.py::test_v2_dsg_15_hypotheses_ucb_checks_and_tail_stability PASSED [ 17%]
+tests/test_v2_research.py::test_complete_atomic_rollback_all_mutable_states PASSED [ 21%]
+tests/test_v2_research.py::test_cuda_rng_capture_and_restore_fail_closed PASSED [ 25%]
+tests/test_v2_research.py::test_architectural_heldout_firewall_and_counterfactual_isolation PASSED [ 28%]
+tests/test_v2_research.py::test_v2_statistics_probabilities_ni_duality_holm_and_usefulness PASSED [ 32%]
+tests/test_v2_research.py::test_apptek_connected_components_and_sealed_inference_guards PASSED [ 35%]
+tests/test_v2_research.py::test_all_9_plus_2_arms_end_to_end_synthetic_smoke PASSED [ 39%]
+tests/test_v2_research.py::test_gate_numerical_indeterminacy_fail_closed PASSED [ 42%]
+tests/test_v2_research.py::test_apptek_official_score_py_differential_parity_and_fail_closed PASSED [ 46%]
+tests/test_v2_research.py::test_ni_operating_characteristics_bounds PASSED [ 50%]
+tests/test_v2_research.py::test_dmsuta_inference_isolation_varied_lengths_and_trajectory_invariance PASSED [ 53%]
+tests/test_v2_research.py::test_stage3b_runner_dry_run_end_to_end_and_deferred_guard PASSED [ 57%]
+tests/test_ua_dsg_ctta.py::test_confident_blank_exclusion_and_empty_mask_safety PASSED [ 60%]
+tests/test_ua_dsg_ctta.py::test_dynamic_blank_id_and_validation PASSED   [ 64%]
+tests/test_ua_dsg_ctta.py::test_static_anchor_immutability_and_single_joint_step PASSED [ 67%]
+tests/test_ua_dsg_ctta.py::test_complete_kl_batch_consumption PASSED     [ 71%]
+tests/test_ua_dsg_ctta.py::test_transactional_rollback PASSED            [ 75%]
+tests/test_ua_dsg_ctta.py::test_partition_disjointness_and_dyad_integrity PASSED [ 78%]
+tests/test_ua_dsg_ctta.py::test_speaker_cluster_bootstrap_and_best_group_protection PASSED [ 82%]
+tests/test_ua_dsg_ctta.py::test_identical_t0_predictions_and_edacc_cleaning PASSED [ 85%]
+tests/test_ua_dsg_ctta.py::test_wer_and_disparity_metrics PASSED         [ 89%]
 tests/test_ua_dsg_ctta.py::test_cv27_gpu_parity_fail_closed PASSED       [ 92%]
 tests/test_ua_dsg_ctta.py::test_conversation_cluster_bootstrap_and_dyad_correlation PASSED [ 96%]
 tests/test_ua_dsg_ctta.py::test_dsg_conversation_primary_speaker_sensitivity_and_multiseed PASSED [100%]
 
-======================= 26 passed, 6 warnings in 20.74s =======================
+================= 28 passed, 6 warnings in 165.42s (0:02:45) ==================
 ```
 
 ---
 
 ## 9. Remaining Pre-Stage-3B Checklist
 
-1. **Colab/Kaggle GPU Pre-Flight (Mandatory Before Loops):** Verify `openai-whisper==20250625`, `more-itertools==11.2.1`, `jiwer==4.0.0`, exact mounted `dsg_ctta_audio_only/` CV27 assets (`require_exact_cv27=true`), and run a **1-clip live-GPU CUDA RNG rollback parity check** (`capture_rng_state` / `restore_rng_state` with `torch.cuda.is_available()==True` -> exact subsequent `torch.cuda.FloatTensor` draw equality).
-2. **Stage 3A.1 Sync to GitHub (`origin/main`):** Stage and push only the explicitly modified Stage 3A.1 files (without disturbing `v1` files or `results/`) for final Stage 3B go/no-go review.
-3. **Stage 3B Execution Locked:** `run_v2_suite(allow_stage3b_execution=False)` remains locked until explicit go-ahead is granted.
+1. **Colab/Kaggle GPU Pre-Flight (Mandatory Before Stage 3B Loops):** Verify `openai-whisper==20250625`, `more-itertools==11.2.1`, `jiwer==4.0.0`, exact mounted `dsg_ctta_audio_only/` CV27 assets (`require_exact_cv27=true`), and run a **1-clip live-GPU CUDA RNG rollback parity check** (`capture_rng_state` / `restore_rng_state` with `torch.cuda.is_available()==True` -> exact subsequent `torch.cuda.FloatTensor` draw equality).
+2. **Stage 3B Execution Locked:** `run_v2_suite(allow_stage3b_execution=False)` remains locked until explicit Stage 3B go-ahead is granted following review of this commit on `origin/main`.

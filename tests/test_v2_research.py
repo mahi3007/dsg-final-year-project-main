@@ -8,6 +8,8 @@ they are never scientific/ASR performance findings.
 from __future__ import annotations
 
 import copy
+import hashlib
+import json
 import random
 import sys
 from pathlib import Path
@@ -48,6 +50,7 @@ from ua_dsg_ctta.v2 import (
     compute_state_sha256,
     evaluate_deferred_heldout_suite,
     evaluate_v2_dsg_gate,
+    evaluate_v2_model_unlabelled,
     freeze_model_for_sealed_eval,
     load_official_apptek_word_mappings,
     load_v2_config,
@@ -158,6 +161,7 @@ def test_reconciled_9_arm_manifest_and_yaml_parity():
     assert cfg["data"]["external"]["require_official_scorer_parity"] is True
     assert cfg["baselines"]["dmsuta"]["n_augmentations"] == 5
     assert cfg["baselines"]["dmsuta"]["conf_mult"] == pytest.approx(1.2)
+    assert cfg["baselines"]["dmsuta"]["inf_seed"] == 10007
     assert cfg["baselines"]["dmsuta"]["implementation_status"] == "dmsuta_inspired_independent_reimplementation_no_official_code"
     assert cfg["dsg"]["multiplicity_rule"] == "nominal_uniform_bonferroni_allocation"
     assert cfg["dsg"]["formal_fwer_proven"] is False
@@ -293,14 +297,19 @@ def test_awmc_and_dmsuta_bank_internal_consistency():
     dm.step_utterance(x)
     assert dm.resets_count >= 1
 
-    # predict_bank_inference must leave bank weights, counts, and resets untouched
+    # predict_bank_inference must leave bank weights, counts, resets, train_aug_rng, and caller model params untouched
     snap_state = copy.deepcopy(dm.get_mutable_state())
-    _txt, picked = dm.predict_bank_inference(x)
+    pre_call_params = {k: p.detach().clone() for k, p in m_dm.named_parameters() if k in dm.trainable_names}
+    _txt, picked = dm.predict_bank_inference(x, clip_id="test_utt_0")
     assert len(picked) >= 1
     after_state = dm.get_mutable_state()
     assert after_state["update_counts"] == snap_state["update_counts"]
     assert after_state["resets_count"] == snap_state["resets_count"]
     assert after_state["active_mask"] == snap_state["active_mask"]
+    assert after_state["aug_rng_state"] == snap_state["aug_rng_state"]
+    for k, p in m_dm.named_parameters():
+        if k in pre_call_params:
+            assert torch.equal(p, pre_call_params[k])
     for b0, b1 in zip(snap_state["bank_weights"], after_state["bank_weights"]):
         for k in b0:
             assert torch.allclose(b0[k], b1[k], atol=0.0)
@@ -618,15 +627,32 @@ def test_v2_statistics_probabilities_ni_duality_holm_and_usefulness():
         include_rarest_block_sensitivity=True, include_speaker_sensitivity=True,
     )
     ov = res["overall_wer_diff"]
-    # Explicit terminology separation: basic vs BCa, cluster_t vs Hall-Wilson, descriptive exceedance prob
+    # Explicit terminology separation & exact bootstrap diagnostic accounting
     assert res["resampling_method"] == "unstratified_rejection"
-    assert res["bootstrap_rejection_rate"] > 0.0
+    assert res["valid_draws_retained"] == 4000
+    assert (
+        res["total_proposed_draws"]
+        == res["invalid_missing_stratum_draws"] + res["valid_draws_retained"] + res["extra_valid_draws_discarded"]
+    )
+    assert res["invalid_missing_stratum_draws"] > 0
+    assert res["invalid_rejection_rate"] == pytest.approx(res["invalid_missing_stratum_draws"] / res["total_proposed_draws"])
+    assert res["unused_valid_draw_fraction"] == pytest.approx(res["extra_valid_draws_discarded"] / res["total_proposed_draws"])
+    assert res["bootstrap_rejection_rate"] == pytest.approx(res["invalid_rejection_rate"])
     assert "ci_95_basic" in ov and "ci_95_bca" in ov and "ci_95_centered" not in ov
     assert "p_two_sided_cluster_t" in ov and "p_two_sided_centered_hall_wilson" in ov
     assert "boot_prob_exceeds_ni_margin" in ov and "p_non_inferiority" not in ov
     assert "ni_p_value_cluster_t" in ov and "ni_ucb_975_bca" in ov
     assert ov["non_inferior_at_alpha_025"] == ((ov["ni_ucb_975_bca"] < NI_MARGIN_DEFAULT) and (ov["ni_p_value_cluster_t"] < 0.025))
     assert "rarest_block_sensitivity" in res
+
+    # Zero-missing-stratum case (e.g. single large stratum) must keep invalid_rejection_rate == 0.0 even if extra valid draws exist
+    bal_b = df_b.assign(stratum="ALL")
+    bal_a = df_a.assign(stratum="ALL")
+    bal_res = summarize_v2_paired_contrast(bal_a, bal_b, "cand", "static", strata=["ALL"], n_bootstrap=333, seed=42)
+    assert bal_res["invalid_missing_stratum_draws"] == 0
+    assert bal_res["invalid_rejection_rate"] == 0.0
+    assert bal_res["extra_valid_draws_discarded"] > 0
+    assert bal_res["unused_valid_draw_fraction"] > 0.0
 
     # Non-significance != non-inferiority: verify margin too tight yields non_inferior=False even if p_two_sided >= 0.05
     tight = summarize_v2_paired_contrast(
@@ -865,5 +891,168 @@ def test_ni_operating_characteristics_bounds():
     assert oc["rows"][0]["power_noncentral_t_exact"]["delta_+0.50_pp"] == pytest.approx(0.025, rel=1e-4)
     assert oc["rows"][0]["power_noncentral_t_exact"]["delta_+0.00_pp"] > oc["rows"][1]["power_noncentral_t_exact"]["delta_+0.00_pp"]
     assert "power_normal_z_approx" in oc["rows"][0]
+
+
+class _TinyWaveform2DCTC(torch.nn.Module):
+    """Minimal 2D waveform CTC fixture testing STFT/time-shift/distortion + parameter restoration."""
+
+    def __init__(self, vocab: int = 8, d_model: int = 16, pad_token_id: int = 0):
+        super().__init__()
+        self.config = type("Cfg", (), {"pad_token_id": pad_token_id})()
+        self.conv = torch.nn.Conv1d(1, d_model, kernel_size=160, stride=160)
+        self.encoder = torch.nn.Module()
+        self.encoder.layers = torch.nn.ModuleList(
+            [torch.nn.ModuleDict({"lin": torch.nn.Linear(d_model, d_model), "layer_norm": torch.nn.LayerNorm(d_model)})]
+        )
+        self.head = torch.nn.Linear(d_model, vocab)
+
+    def forward(self, input_values: torch.Tensor, attention_mask: torch.Tensor | None = None):
+        x = self.conv(input_values.unsqueeze(1)).transpose(1, 2)  # (B, T, D)
+        blk = self.encoder.layers[0]
+        x = blk["layer_norm"](blk["lin"](x))
+        return type("Out", (), {"logits": self.head(x)})()
+
+    def _get_feat_extract_output_lengths(self, input_lengths: torch.Tensor) -> torch.Tensor:
+        return torch.clamp(input_lengths // 160, min=1)
+
+
+def test_dmsuta_inference_isolation_varied_lengths_and_trajectory_invariance():
+    torch.manual_seed(123)
+    proc = _DummyV2Proc()
+    m1 = _TinyWaveform2DCTC()
+    dm = DMSUTABankAdapter(m1, proc, bank_size=4, n_augmentations=5, conf_mult=1.2, var_mult=6.0, aug_seed=17, inf_seed=10007)
+
+    # Activate and diverge slot 1 so model parameters must be restored carefully after scoring multiple bank slots
+    w_adapt = torch.sin(torch.linspace(0.0, 12.0, 1600)).unsqueeze(0)
+    dm.step_utterance(w_adapt)
+    snap_rng_before = copy.deepcopy(dm.train_aug_rng.bit_generator.state)
+    snap_bank_before = copy.deepcopy(dm.get_mutable_state())
+
+    # Inject distinct sentinel caller weights on shared model
+    with torch.no_grad():
+        for k, p in m1.named_parameters():
+            if k in dm.trainable_names:
+                p.add_(0.25)
+    caller_snap = {k: p.detach().clone() for k, p in m1.named_parameters() if k in dm.trainable_names}
+
+    # Varied-length 2D audio inference calls (Canary short + Held-Out long + None clip_id)
+    w_short = torch.sin(torch.linspace(0.0, 15.0, 3200)).unsqueeze(0)
+    w_long = torch.cos(torch.linspace(0.0, 40.0, 16000)).unsqueeze(0)
+    det_short_a = dm.predict_bank_inference(w_short, clip_id="can_short_01", return_details=True)
+    det_long = dm.predict_bank_inference(w_long, clip_id="ho_long_99", return_details=True)
+    det_short_b = dm.predict_bank_inference(w_short, clip_id="can_short_01", return_details=True)
+    _ = dm.predict_bank_inference(w_short)
+
+    # Training RNG and mutable bank state must remain bit-exact invariant; caller model weights must be restored
+    assert dm.train_aug_rng.bit_generator.state == snap_rng_before
+    after_bank = dm.get_mutable_state()
+    assert after_bank["update_counts"] == snap_bank_before["update_counts"]
+    assert after_bank["inactivity_counts"] == snap_bank_before["inactivity_counts"]
+    assert after_bank["active_mask"] == snap_bank_before["active_mask"]
+    assert after_bank["aug_rng_state"] == snap_bank_before["aug_rng_state"]
+    for k, p in m1.named_parameters():
+        if k in caller_snap:
+            assert torch.equal(p, caller_snap[k])
+
+    # Per-clip deterministic ensemble inference & ensemble-derived metrics
+    assert det_short_a["metrics_source"] == "ensemble_mean_probs"
+    assert torch.allclose(det_short_a["mean_probs"], det_short_b["mean_probs"], atol=0.0)
+    p_valid = det_long["mean_probs"][0].clamp_min(1e-12)
+    expected_ent = float(-(p_valid * p_valid.log()).sum(dim=-1).mean().item())
+    assert det_long["mean_entropy"] == pytest.approx(expected_ent, rel=1e-6)
+
+    # Freezing shared model for sealed external evaluation still passes after DMSUTA inference
+    freeze_model_for_sealed_eval(m1)
+    assert_model_frozen_for_sealed_eval(m1, "dmsuta_bank")
+    ext_df = pd.DataFrame([
+        {"clip_id": "app_1", "stratum": "NorthAmerica", "split": "apptek_shortform", "waveform": w_short.squeeze(0).numpy()},
+    ])
+    # Evaluate 2D frozen tensor through direct _TinyWaveform2DCTC call via return_details already verified; ensure frozen stays frozen
+    _ = dm.predict_bank_inference(w_short, clip_id="app_1", return_details=True)
+    assert_model_frozen_for_sealed_eval(m1, "dmsuta_bank")
+
+    # Full two-trajectory invariance test: Held-Out inference calls inserted vs omitted
+    torch.manual_seed(99)
+    base_a = _TinyWaveform2DCTC()
+    base_b = copy.deepcopy(base_a)
+    dm_with_ho = DMSUTABankAdapter(base_a, proc, bank_size=4, n_augmentations=5, conf_mult=1.2, aug_seed=42, inf_seed=10007)
+    dm_no_ho = DMSUTABankAdapter(base_b, proc, bank_size=4, n_augmentations=5, conf_mult=1.2, aug_seed=42, inf_seed=10007)
+
+    s1 = torch.sin(torch.linspace(0.0, 22.0, 4800)).unsqueeze(0)
+    s2 = torch.cos(torch.linspace(0.0, 31.0, 6400)).unsqueeze(0)
+    step1_a = dm_with_ho.step_utterance(s1)
+    step1_b = dm_no_ho.step_utterance(s1)
+    assert step1_a == step1_b
+
+    # Only dm_with_ho runs extra varied-length Held-Out + Canary inference between adaptation steps
+    for k_idx, length in enumerate((2400, 5120, 9600, 16000)):
+        w_ho = torch.linspace(-0.2, 0.3, length, dtype=torch.float32).unsqueeze(0)
+        dm_with_ho.predict_bank_inference(w_ho, clip_id=f"ho_extra_{k_idx}", return_details=True)
+    dm_no_ho.predict_bank_inference(w_short, clip_id="can_only_0", return_details=True)
+
+    step2_a = dm_with_ho.step_utterance(s2)
+    step2_b = dm_no_ho.step_utterance(s2)
+    assert step2_a["selected_members"] == step2_b["selected_members"]
+    assert dm_with_ho.update_counts == dm_no_ho.update_counts
+    assert dm_with_ho.inactivity_counts == dm_no_ho.inactivity_counts
+    assert dm_with_ho.active_mask == dm_no_ho.active_mask
+    assert dm_with_ho.get_mutable_state()["aug_rng_state"] == dm_no_ho.get_mutable_state()["aug_rng_state"]
+    for bw_a, bw_b in zip(dm_with_ho.bank_weights, dm_no_ho.bank_weights):
+        for k in bw_a:
+            assert torch.equal(bw_a[k], bw_b[k])
+
+
+def test_stage3b_runner_dry_run_end_to_end_and_deferred_guard(tmp_path):
+    with pytest.raises(PermissionError):
+        run_v2_suite(allow_stage3b_execution=False, dry_run=False, output_dir_override=tmp_path / "blocked")
+
+    res = run_v2_suite(allow_stage3b_execution=False, dry_run=True, output_dir_override=tmp_path)
+    assert res["status"] == "dry_run_completed"
+    assert res["execution_mode"] == "dry_run_fixture"
+    assert res["seeds_completed"] == [42, 101, 202, 303, 404]
+    assert len(res["tier0_1_arms_completed"]) == 9
+    assert set(res["tier2_references_completed"]) == {"tier2_episodic_suta", "tier2_dsuta_full"}
+
+    # Canonical files and strictly deferred logs across all 5 seeds, stress, external benchmarks
+    for rel in (
+        "frozen_experiment_v2.yaml",
+        "git_commit.txt",
+        "reproducibility_manifest.json",
+        "edacc_inventory.json",
+        "suite_summary_v2.json",
+        "experiment_receipt.json",
+        "acoustic_stress/stress_summary_v2.json",
+        "acoustic_stress/stress_ua_dsg_ctta_test_history.csv",
+        "acoustic_stress/stress_ua_dsg_ctta_counterfactual_cand_test.csv",
+        "external/apptek_shortform_76comp_summary.json",
+        "external/westbrook_by_corpus_summary.json",
+        "external/english_dialects_summary.json",
+    ):
+        assert (tmp_path / rel).is_file(), f"Missing Stage 3B artifact: {rel}"
+
+    for seed in (42, 101, 202, 303, 404):
+        sdir = tmp_path / f"seed_{seed}"
+        assert (sdir / "static_sentinel.csv").is_file()
+        assert (sdir / "ua_dsg_ctta_sentinel_history.csv").is_file()
+        assert (sdir / "ua_dsg_ctta_test_history.csv").is_file()
+        assert (sdir / "ua_dsg_ctta_counterfactual_cand_test.csv").is_file()
+        assert (sdir / "seed_results_v2.json").is_file()
+        wl_df = pd.read_csv(sdir / "ua_dsg_ctta_window_logs.csv")
+        assert "counterfactual_label" not in wl_df.columns and "heldout_wer" not in wl_df.columns
+
+    suite = json.loads((tmp_path / "suite_summary_v2.json").read_text(encoding="utf-8"))
+    assert suite["deferred_scoring_verified"] is True
+    assert suite["pooled_multi_seed"]["primary_non_inferiority_comparison"] == "UA_DSG_vs_Static"
+    assert suite["external_benchmarks"]["apptek_summary"]["inference_only_sealed"] is True
+    assert "tier2_episodic_suta" not in suite["external_benchmarks"]["apptek_summary"]["contrasts_vs_reference"]
+    assert set(suite["external_benchmarks"]["westbrook_summary"]["corpora"].keys()) == {"vctk", "voxpopuli"}
+    assert suite["external_benchmarks"]["english_dialects_summary"]["pooled_with_edacc_allowed"] is False
+
+    receipt = json.loads((tmp_path / "experiment_receipt.json").read_text(encoding="utf-8"))
+    assert receipt["deferred_scoring_verified"] is True
+    assert receipt["artifact_count"] >= 25
+    for rel_p, expected_sha in receipt["artifact_sha256"].items():
+        actual_sha = hashlib.sha256((tmp_path / rel_p).read_bytes()).hexdigest()
+        assert actual_sha == expected_sha
 
 

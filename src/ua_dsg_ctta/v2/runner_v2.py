@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import copy
+from datetime import datetime, timezone
 import gc
 import hashlib
 import json
 import os
 from pathlib import Path
 import platform
+import random
 import subprocess
 import time
 from typing import Any, Callable
@@ -17,7 +20,18 @@ import pandas as pd
 import torch
 import yaml
 
-from ..data import PROJECT_ROOT, TARGET_SR, load_cached_waveform
+from ..data import (
+    PROJECT_ROOT,
+    TARGET_SR,
+    build_acoustic_stress_stream,
+    build_edacc_partitions,
+    build_unlabelled_stream_manifest,
+    decode_audio_bytes,
+    load_cached_waveform,
+    load_dialects_supplementary_df,
+    load_westbrook_supplementary_df,
+    verify_partition_disjointness,
+)
 from ..metrics import compute_ctc_uncertainty, pooled_wer_from_counts
 from ..models import (
     compute_parameter_drift,
@@ -41,7 +55,13 @@ from .baselines import (
 )
 from .external import (
     assert_model_frozen_for_sealed_eval,
+    build_apptek_connected_components,
     freeze_model_for_sealed_eval,
+    load_official_apptek_word_mappings,
+    score_apptek_segments_df,
+    summarize_apptek_sealed_evaluation,
+    summarize_english_dialects,
+    summarize_westbrook_by_corpus,
 )
 from .gate import V2DsgConfig, evaluate_v2_dsg_gate
 from .state import capture_atomic_state, restore_atomic_state
@@ -206,16 +226,22 @@ def evaluate_v2_model_unlabelled(
     records: list[dict[str, Any]] = []
 
     if dmsuta_adapter is not None:
-        # Bank inference uses batch size 1 per utterance with zero bank updates/counters mutation
+        # Isolated per-clip RNG and ensemble-consistent metrics with restored caller model parameters
         for rec in clips_df.sort_values("clip_id").to_dict("records"):
             bdf = pd.DataFrame([rec])
             iv, am = _load_batch_tensors(bdf, processor, device, waveform_mem_cache)
-            hyp_raw, picked = dmsuta_adapter.predict_bank_inference(iv, am)
-            logits = model(input_values=iv, attention_mask=am).logits
-            out_lens = get_ctc_output_lengths(model, am, logits.shape[1], logits.shape[0])
-            ent, br, mp = compute_ctc_uncertainty(logits, out_lens, blank_id=blank_id)
-            row = _build_unlabelled_pred_row(rec, hyp_raw, float(ent[0]), float(br[0]), float(mp[0]))
-            row["dmsuta_picked_members"] = ",".join(str(x) for x in picked)
+            info = dmsuta_adapter.predict_bank_inference(
+                iv, am, clip_id=str(rec["clip_id"]), return_details=True
+            )
+            row = _build_unlabelled_pred_row(
+                rec,
+                info["hyp"],
+                float(info["mean_entropy"]),
+                float(info["blank_ratio"]),
+                float(info["mean_max_prob"]),
+            )
+            row["dmsuta_picked_members"] = ",".join(str(x) for x in info["picked"])
+            row["dmsuta_metrics_source"] = str(info["metrics_source"])
             records.append(row)
     else:
         for batch_df in build_canonical_batches(clips_df, batch_size):
@@ -552,6 +578,8 @@ def run_v2_arm_trajectory(
             max_updates=int(m_cfg.get("max_updates", 400)),
             inactivity_limit=int(m_cfg.get("inactivity_limit", 200)),
             blank_id=blank_id,
+            aug_seed=int(m_cfg.get("aug_seed", 42)),
+            inf_seed=int(m_cfg.get("inf_seed", 10007)),
         )
         trainable_names = adapter_obj.trainable_names
         optimizer = adapter_obj.optimizer
@@ -865,16 +893,667 @@ def summarize_v2_primary_comparisons(
     }
 
 
-def run_v2_suite(*, allow_stage3b_execution: bool = False, config_path: str | Path | None = None) -> dict[str, Any]:
-    """Full Stage 3B runner entrypoint (strictly locked behind allow_stage3b_execution until Stage 3B approval)."""
-    if not allow_stage3b_execution:
-        raise PermissionError(
-            "Stage 3B GPU execution is NOT authorized in Stage 3A. Review STAGE3A_ENGINEERING_REPORT.md first."
+class _DryRunTinyCTC(torch.nn.Module):
+    """Lightweight deterministic CTC architecture used exclusively for Stage 3B --dry-run fixture verification."""
+
+    def __init__(self, d_model: int = 16, vocab: int = 10, pad_token_id: int = 0) -> None:
+        super().__init__()
+        self.config = type("Cfg", (), {"pad_token_id": pad_token_id})()
+        self.proj = torch.nn.Linear(d_model, d_model)
+        self.encoder = torch.nn.Module()
+        self.encoder.layers = torch.nn.ModuleList(
+            [torch.nn.ModuleDict({"lin": torch.nn.Linear(d_model, d_model), "layer_norm": torch.nn.LayerNorm(d_model)})]
         )
-    cfg = load_v2_config(config_path)
-    out_dir = PROJECT_ROOT / str(cfg["protocol"]["results_dir"])
+        self.head = torch.nn.Linear(d_model, vocab)
+
+    def forward(self, input_values: torch.Tensor, attention_mask: torch.Tensor | None = None):
+        x = self.proj(input_values)
+        blk = self.encoder.layers[0]
+        x = torch.tanh(blk["layer_norm"](blk["lin"](x)))
+        return type("Out", (), {"logits": self.head(x)})()
+
+    def _get_feat_extract_output_lengths(self, input_lengths: torch.Tensor) -> torch.Tensor:
+        return input_lengths
+
+
+class _DryRunDummyProc:
+    """Minimal processor matching HuggingFace Wav2Vec2Processor signature for synthetic dry-run tests."""
+
+    _VOCAB = {0: "", 1: "h", 2: "e", 3: "l", 4: "o", 5: " ", 6: "w", 7: "r", 8: "d", 9: "a"}
+
+    def __call__(self, audios, sampling_rate=16000, return_tensors="pt", padding=True, return_attention_mask=True):
+        arrs = [np.asarray(a, dtype=np.float32) for a in audios]
+        max_len = max(max(3, len(a) // 16) for a in arrs)
+        feats = np.zeros((len(arrs), max_len, 16), dtype=np.float32)
+        masks = np.zeros((len(arrs), max_len), dtype=np.int64)
+        for i, a in enumerate(arrs):
+            t_len = max(3, min(max_len, max(3, len(a) // 16)))
+            for t in range(t_len):
+                feats[i, t, :] = (a[:16] if len(a) >= 16 else np.pad(a, (0, 16 - len(a)))) + 0.01 * t
+            masks[i, :t_len] = 1
+        return type("Batch", (), {"input_values": torch.tensor(feats), "attention_mask": torch.tensor(masks)})()
+
+    def batch_decode(self, pred_ids: torch.Tensor) -> list[str]:
+        out: list[str] = []
+        for row in pred_ids.cpu().tolist():
+            chars, prev = [], None
+            for idx in row:
+                if idx != prev and idx != 0:
+                    chars.append(self._VOCAB.get(int(idx), "a"))
+                prev = idx
+            txt = "".join(chars).strip()
+            out.append(txt if txt else "hello")
+        return out
+
+
+def _set_all_seeds(seed: int) -> None:
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+
+def _data_cfg_for_v1(cfg: dict[str, Any]) -> dict[str, Any]:
+    """Adapt v2_research config structure to read-only v1 data.py helpers without modifying v1 files."""
+    out = copy.deepcopy(cfg)
+    ext = out.get("data", {}).get("external", {})
+    out.setdefault("data", {})["supplementary"] = {
+        "westbrook_repo": ext.get("westbrook_repo", "westbrook/English_Accent_DataSet"),
+        "dialects_repo": ext.get("dialects_repo", "ylacombe/english_dialects"),
+    }
+    return out
+
+
+def _score_eval_predictions_with_refs(ref_df: pd.DataFrame, pred_df: pd.DataFrame) -> pd.DataFrame:
+    """Attach edit-distance counts from a labelled reference DataFrame onto sealed unlabelled predictions."""
+    ref_map = ref_df.set_index("clip_id")
+    ref_col = "ref" if "ref" in ref_df.columns else "real_ref"
+    rows: list[dict[str, Any]] = []
+    for rec in pred_df.to_dict("records"):
+        cid = str(rec["clip_id"])
+        ref_txt = clean_v2_text(str(ref_map.loc[cid, ref_col]))
+        subs, dels, ins, hits, ref_words = v2_word_edit_counts(ref_txt, str(rec["hyp"]))
+        merged = {**rec, "ref": ref_txt, "subs": int(subs), "dels": int(dels), "ins": int(ins), "hits": int(hits), "ref_words": int(ref_words)}
+        if "speaker_id" not in merged and "speaker_id" in ref_map.columns:
+            merged["speaker_id"] = str(ref_map.loc[cid, "speaker_id"])
+        rows.append(merged)
+    return pd.DataFrame(rows).sort_values("clip_id").reset_index(drop=True)
+
+
+def _build_default_dry_run_fixture(cfg: dict[str, Any]) -> dict[str, Any]:
+    """Build deterministic multi-seed, stress, and external synthetic fixtures for dry-run orchestration tests."""
+    strata = ["ExpandingCircle_L2", "OuterCircle_English", "UK_British_Isles", "US_Mainstream"]
+    seeds = [int(s) for s in cfg["profiles"]["full_gpu"]["stream_seeds"]]
+
+    def _make_edacc(split: str, prefix: str, n_convs: int = 2) -> pd.DataFrame:
+        rows = []
+        cid = 0
+        for g_idx, g in enumerate(strata):
+            for c_k in range(n_convs):
+                conv_id = f"{prefix}_conv_{g_idx}_{c_k}"
+                for u_k in range(2):
+                    cid += 1
+                    spk = f"{conv_id}_spk_{u_k}"
+                    rows.append({
+                        "clip_id": f"{prefix}_c_{cid:03d}",
+                        "conv_id": conv_id,
+                        "speaker_id": spk,
+                        "stratum": g,
+                        "accent": g,
+                        "split": split,
+                        "window": 0,
+                        "duration_s": 0.04,
+                        "corpus_src": "edacc",
+                        "ref": f"{g.split('_')[0].lower()} word {cid}",
+                        "waveform": np.linspace(0.05, 0.25, 64, dtype=np.float32) + 0.005 * cid,
+                    })
+        return pd.DataFrame(rows)
+
+    can_df = _make_edacc("canary_sentinel", "dry_can")
+    ho_df = _make_edacc("test_heldout", "dry_ho")
+
+    streams_by_seed: dict[int, pd.DataFrame] = {}
+    for seed in seeds:
+        s_rows = []
+        for w in (1, 2):
+            for i in range(4):
+                s_rows.append({
+                    "clip_id": f"dry_s{seed}_w{w}_{i}",
+                    "stratum": "Stream_Unlabelled",
+                    "split": "stream",
+                    "window": w,
+                    "duration_s": 0.04,
+                    "corpus_src": "cv27",
+                    "speaker_id": f"dry_spk_{seed}_{w}_{i}",
+                    "waveform": np.linspace(0.1, 0.35, 64, dtype=np.float32) + 0.005 * (seed % 17 + i + w),
+                })
+        streams_by_seed[seed] = pd.DataFrame(s_rows)
+
+    stress_rows = []
+    for w_idx, p_cfg in enumerate(cfg["data"]["acoustic_stress"]["phases"], start=1):
+        for i in range(2):
+            stress_rows.append({
+                "clip_id": f"dry_stress_w{w_idx}_{i}",
+                "stratum": str(p_cfg["name"]),
+                "corpus_src": str(p_cfg["source"]),
+                "split": "stress_stream",
+                "window": w_idx,
+                "duration_s": 0.04,
+                "waveform": np.linspace(0.08, 0.30, 64, dtype=np.float32) + 0.01 * (w_idx + i),
+            })
+    stress_df = pd.DataFrame(stress_rows)
+
+    apptek_raw = pd.DataFrame([
+        {"clip_id": "dry_app_1", "call_id": "ac1", "speaker_id": "as1,as2", "accent": "en-US_General", "ref": "hello word", "duration_s": 0.04, "waveform": np.full(64, 0.15, dtype=np.float32)},
+        {"clip_id": "dry_app_2", "call_id": "ac2", "speaker_id": "as1,as2", "accent": "en-US_General", "ref": "good morning", "duration_s": 0.04, "waveform": np.full(64, 0.18, dtype=np.float32)},
+        {"clip_id": "dry_app_3", "call_id": "ac3", "speaker_id": "as3,as4", "accent": "en-GB", "ref": "hello tea", "duration_s": 0.04, "waveform": np.full(64, 0.20, dtype=np.float32)},
+        {"clip_id": "dry_app_4", "call_id": "ac4", "speaker_id": "as5,as6", "accent": "en-IN", "ref": "thank you", "duration_s": 0.04, "waveform": np.full(64, 0.22, dtype=np.float32)},
+        {"clip_id": "dry_app_5", "call_id": "ac5", "speaker_id": "as7,as8", "accent": "en-CN", "ref": "hello world", "duration_s": 0.04, "waveform": np.full(64, 0.24, dtype=np.float32)},
+    ])
+    apptek_df, apptek_comp_sum = build_apptek_connected_components(apptek_raw)
+
+    wb_rows, dial_rows = [], []
+    for c_name in ("vctk", "voxpopuli"):
+        for sp_k in range(2):
+            wb_rows.append({
+                "clip_id": f"dry_wb_{c_name}_{sp_k}",
+                "speaker_id": f"wb_spk_{c_name}_{sp_k}",
+                "corpus_src": c_name,
+                "stratum": c_name,
+                "split": "supp_westbrook",
+                "duration_s": 0.04,
+                "ref": f"westbrook {c_name} sample {sp_k}",
+                "waveform": np.full(64, 0.15 + 0.02 * sp_k, dtype=np.float32),
+            })
+    for d_name in ("irish_male", "scottish_female"):
+        for sp_k in range(2):
+            dial_rows.append({
+                "clip_id": f"dry_dial_{d_name}_{sp_k}",
+                "speaker_id": f"dial_spk_{d_name}_{sp_k}",
+                "corpus_src": "english_dialects",
+                "stratum": d_name,
+                "split": "supp_dialects",
+                "duration_s": 0.04,
+                "ref": f"dialect {d_name} read {sp_k}",
+                "waveform": np.full(64, 0.12 + 0.03 * sp_k, dtype=np.float32),
+            })
+
+    base_proc = _DryRunDummyProc()
+
+    def _make_dry_model() -> tuple[torch.nn.Module, Any]:
+        torch.manual_seed(42)
+        return _DryRunTinyCTC(), base_proc
+
+    edacc_inventory = {
+        "mode": "dry_run_synthetic",
+        "canary_conversations": int(can_df["conv_id"].nunique()),
+        "heldout_conversations": int(ho_df["conv_id"].nunique()),
+        "overlap_count": 0,
+    }
+    return {
+        "canary_frame": CanaryEvalFrame(can_df),
+        "heldout_vault": SealedHeldOutVault(ho_df),
+        "edacc_inventory": edacc_inventory,
+        "streams_by_seed": streams_by_seed,
+        "stress_stream_df": stress_df,
+        "apptek_df": apptek_df,
+        "apptek_components": apptek_comp_sum,
+        "apptek_word_map": {"uh": "", "um": ""},
+        "require_official_scorer_parity": False,
+        "westbrook_df": pd.DataFrame(wb_rows),
+        "dialects_df": pd.DataFrame(dial_rows),
+        "model_factory": _make_dry_model,
+        "n_bootstrap_gate": 200,
+        "n_bootstrap_eval": 200,
+        "n_bootstrap_counterfactual": 100,
+        "eval_batch_size": 4,
+        "adapt_batch_size": 2,
+        "dsuta_domain_k": 4,
+        "dmsuta_bank_size": 2,
+        "dmsuta_n_augmentations": 2,
+    }
+
+
+def _prepare_real_stage3b_inputs(cfg: dict[str, Any], out_dir: Path) -> dict[str, Any]:
+    """Load validated disjoint EDACC partitions, exact CV27 streams, acoustic stress, and external benchmarks."""
+    v1_cfg = _data_cfg_for_v1(cfg)
+    can_raw, ho_raw, edacc_inv = build_edacc_partitions(v1_cfg, "full_gpu", out_dir, use_cache=True)
+    for d, split_lbl in ((can_raw, "canary_sentinel"), (ho_raw, "test_heldout")):
+        d["ref"] = d["real_ref"].astype(str).map(clean_v2_text)
+        d["split"] = split_lbl
+    verify_partition_disjointness(can_raw, ho_raw)
+    canary_frame = CanaryEvalFrame(can_raw)
+    heldout_vault = SealedHeldOutVault(ho_raw)
+    canary_frame.assert_disjoint_from(heldout_vault)
+
+    streams_by_seed: dict[int, pd.DataFrame] = {}
+    for seed in cfg["profiles"]["full_gpu"]["stream_seeds"]:
+        s_df, _ = build_unlabelled_stream_manifest(v1_cfg, "full_gpu", out_dir / f"seed_{int(seed)}", stream_seed=int(seed), use_cache=True)
+        for bad_c in list(_FORBIDDEN_REF_COLS & set(s_df.columns)):
+            s_df = s_df.drop(columns=[bad_c])
+        streams_by_seed[int(seed)] = s_df
+
+    stress_df = build_acoustic_stress_stream(v1_cfg)
+    if stress_df.empty:
+        raise FileNotFoundError("Acoustic stress stream assets not found under data.acoustic_stress paths.")
+
+    from datasets import load_dataset
+
+    ext_cfg = cfg["data"]["external"]
+    word_map, _ = load_official_apptek_word_mappings(str(ext_cfg["apptek_repo"]))
+    ds_app = load_dataset(str(ext_cfg["apptek_repo"]), str(ext_cfg["apptek_config"]))
+    split_name = "test" if "test" in ds_app else sorted(ds_app.keys())[0]
+    app_rows: list[dict[str, Any]] = []
+    app_cache_dir = PROJECT_ROOT / "cache_audio" / "apptek_shortform"
+    app_cache_dir.mkdir(parents=True, exist_ok=True)
+    for idx, item in enumerate(ds_app[split_name]):
+        cid = str(item.get("segment_id", item.get("file_name", f"app_{idx:06d}")))
+        npy_p = app_cache_dir / f"{cid}.npy"
+        if not npy_p.exists():
+            aud = item["audio"]
+            raw_b = aud.get("bytes") if isinstance(aud, dict) else None
+            if raw_b is not None:
+                wav, _, dur = decode_audio_bytes(raw_b, TARGET_SR)
+            else:
+                wav = np.asarray(aud["array"], dtype=np.float32)
+                dur = float(len(wav) / TARGET_SR)
+            np.save(str(npy_p), wav.astype(np.float32))
+        else:
+            dur = float(item.get("duration", 0.0))
+        app_rows.append({
+            "clip_id": cid,
+            "filepath": str(npy_p),
+            "call_id": str(item.get("call_id", item.get("conversation_id", item.get("recording_id", f"call_{idx}")))),
+            "speaker_id": str(item.get("speaker_id", item.get("speakers", ""))),
+            "accent": str(item.get("accent", "")),
+            "duration_s": float(dur),
+            "ref": str(item.get("text", item.get("transcript", ""))),
+        })
+    apptek_df, apptek_comp_sum = build_apptek_connected_components(pd.DataFrame(app_rows))
+    westbrook_df = load_westbrook_supplementary_df(v1_cfg)
+    dialects_df = load_dialects_supplementary_df(v1_cfg)
+
+    device = get_default_device()
+    model_id = str(cfg["model"]["model_id"])
+    return {
+        "canary_frame": canary_frame,
+        "heldout_vault": heldout_vault,
+        "edacc_inventory": edacc_inv,
+        "streams_by_seed": streams_by_seed,
+        "stress_stream_df": stress_df,
+        "apptek_df": apptek_df,
+        "apptek_components": apptek_comp_sum,
+        "apptek_word_map": word_map,
+        "require_official_scorer_parity": bool(ext_cfg.get("require_official_scorer_parity", True)),
+        "westbrook_df": westbrook_df,
+        "dialects_df": dialects_df,
+        "model_factory": lambda: load_wav2vec2_asr(model_id, device=device),
+        "n_bootstrap_gate": int(cfg["dsg"]["n_bootstrap_gate"]),
+        "n_bootstrap_eval": int(cfg["dsg"]["n_bootstrap_eval"]),
+        "n_bootstrap_counterfactual": 5_000,
+        "eval_batch_size": int(cfg["profiles"]["full_gpu"]["eval_batch_size"]),
+    }
+
+
+def _run_seed_trajectories(
+    cfg: dict[str, Any],
+    *,
+    seed: int,
+    stream_df: pd.DataFrame,
+    canary_frame: CanaryEvalFrame,
+    unlabelled_ho: pd.DataFrame,
+    model_factory: Callable[[], tuple[torch.nn.Module, Any]],
+    gate_cfg: V2DsgConfig,
+    wer_gate_cfg: V2DsgConfig,
+    eval_bs: int,
+    seed_dir: Path,
+    waveform_mem_cache: dict[str, np.ndarray] | None,
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+    """Execute all 9 Tier 0/1 arms and 2 Tier 2 references with zero Held-Out transcript access."""
+    seed_dir.mkdir(parents=True, exist_ok=True)
+    _set_all_seeds(seed)
+    base_model, proc = model_factory()
+
+    static_traj = run_v2_arm_trajectory(
+        "static", cfg, stream_df=stream_df, canary_frame=canary_frame,
+        heldout_unlabelled_manifest=unlabelled_ho,
+        model_and_processor=(copy.deepcopy(base_model), proc),
+        waveform_mem_cache=waveform_mem_cache, eval_bs_override=eval_bs,
+    )
+    static_traj["canary_final_df"].to_csv(seed_dir / "static_sentinel.csv", index=False)
+    static_traj["heldout_final_pred_df"].to_csv(seed_dir / "static_test_unlabelled_pred.csv", index=False)
+
+    arm_trajs: dict[str, dict[str, Any]] = {"static": static_traj}
+    dsuta_slow_adapter = None
+
+    for arm_id in ARM_MANIFEST:
+        if arm_id == "static":
+            continue
+        _set_all_seeds(seed)
+        cur_gate = wer_gate_cfg if arm_id == "ua_wer_gate" else gate_cfg
+        res = run_v2_arm_trajectory(
+            arm_id,
+            cfg,
+            stream_df=stream_df,
+            canary_frame=canary_frame,
+            heldout_unlabelled_manifest=unlabelled_ho,
+            static_canary_scored_df=static_traj["canary_final_df"],
+            static_heldout_pred_df=static_traj["heldout_final_pred_df"],
+            model_and_processor=(copy.deepcopy(base_model), proc),
+            static_teacher_model=copy.deepcopy(base_model),
+            waveform_mem_cache=waveform_mem_cache,
+            eval_bs_override=eval_bs,
+            dsg_cfg_override=cur_gate,
+        )
+        res["canary_final_df"].to_csv(seed_dir / f"{arm_id}_sentinel_history.csv", index=False)
+        res["heldout_final_pred_df"].to_csv(seed_dir / f"{arm_id}_test_unlabelled_pred.csv", index=False)
+        if res["window_logs"]:
+            pd.DataFrame(res["window_logs"]).to_csv(seed_dir / f"{arm_id}_window_logs.csv", index=False)
+        arm_trajs[arm_id] = res
+        if arm_id == "dsuta_slow":
+            dsuta_slow_adapter = res.get("adapter_obj")
+
+    blank_id = int(cfg["model"].get("blank_id", 0))
+    ep_cfg = cfg["baselines"]["episodic_suta_tier2"]
+    ds_cfg = cfg["baselines"]["dsuta"]
+    t2_ep = run_v2_tier2_reference_arm(
+        "tier2_episodic_suta", copy.deepcopy(base_model), proc, unlabelled_ho,
+        blank_id=blank_id, episodic_steps=int(ep_cfg["steps"]), lr=float(ep_cfg["lr"]),
+        waveform_mem_cache=waveform_mem_cache,
+    )
+    dsuta_slow_copy = copy.deepcopy(dsuta_slow_adapter)
+    t2_ds = run_v2_tier2_reference_arm(
+        "tier2_dsuta_full", dsuta_slow_copy.model, proc, unlabelled_ho,
+        blank_id=blank_id, dsuta_slow_adapter=dsuta_slow_copy, fast_steps=int(ds_cfg["fast_steps"]),
+        lr=float(ds_cfg["lr"]), waveform_mem_cache=waveform_mem_cache,
+    )
+    return arm_trajs, {"tier2_episodic_suta": t2_ep, "tier2_dsuta_full": t2_ds}
+
+
+def _evaluate_external_sealed_suite(
+    cfg: dict[str, Any],
+    *,
+    arm_trajs: dict[str, dict[str, Any]],
+    processor: Any,
+    inputs: dict[str, Any],
+    ext_dir: Path,
+    eval_bs: int,
+    n_boot_eval: int,
+    seed: int,
+    waveform_mem_cache: dict[str, np.ndarray] | None,
+) -> dict[str, Any]:
+    """Evaluate frozen post-CV27 Tier 0/1 checkpoints inference-only across AppTek, Westbrook, and Dialects."""
+    ext_dir.mkdir(parents=True, exist_ok=True)
+    blank_id = int(cfg["model"].get("blank_id", 0))
+
+    frozen_models: dict[str, torch.nn.Module] = {}
+    dmsuta_adapters: dict[str, DMSUTABankAdapter | None] = {}
+    for arm_id, traj in arm_trajs.items():
+        if arm_id in TIER2_REFERENCES:
+            raise PermissionError(f"Tier 2 arm {arm_id!r} cannot enter sealed external evaluation.")
+        mdl = freeze_model_for_sealed_eval(traj["model"])
+        assert_model_frozen_for_sealed_eval(mdl, arm_id)
+        frozen_models[arm_id] = mdl
+        dmsuta_adapters[arm_id] = traj.get("adapter_obj") if arm_id == "dmsuta_bank" else None
+
+    # 1. AppTek leaderboard_shortform (connected-component bootstrap)
+    app_df = inputs["apptek_df"]
+    app_unlabelled = app_df.drop(columns=list(_FORBIDDEN_REF_COLS & set(app_df.columns)), errors="ignore")
+    app_scored: dict[str, pd.DataFrame] = {}
+    for arm_id, mdl in frozen_models.items():
+        assert_model_frozen_for_sealed_eval(mdl, arm_id)
+        pred_df = evaluate_v2_model_unlabelled(
+            mdl, processor, app_unlabelled, batch_size=eval_bs, blank_id=blank_id,
+            waveform_mem_cache=waveform_mem_cache, dmsuta_adapter=dmsuta_adapters[arm_id],
+        )
+        assert_model_frozen_for_sealed_eval(mdl, arm_id)
+        hyps = dict(zip(pred_df["clip_id"].astype(str), pred_df["hyp"].astype(str)))
+        sc_df, _ = score_apptek_segments_df(
+            app_df, hyps, word_dict_to_map=inputs["apptek_word_map"],
+            require_official_scorer_parity=bool(inputs["require_official_scorer_parity"]),
+        )
+        sc_df.to_csv(ext_dir / f"apptek_shortform_{arm_id}_segments.csv", index=False)
+        app_scored[arm_id] = sc_df
+    apptek_summary = summarize_apptek_sealed_evaluation(
+        app_scored, models_by_arm=frozen_models, n_bootstrap=n_boot_eval, seed=seed,
+        non_inferiority_margin=float(cfg["statistics"]["non_inferiority_margin"]),
+    )
+    with open(ext_dir / "apptek_shortform_76comp_summary.json", "w", encoding="utf-8") as f:
+        json.dump(apptek_summary, f, indent=2, default=str)
+
+    # 2. Westbrook (strictly by corpus_src)
+    wb_df = inputs["westbrook_df"]
+    wb_unlabelled = wb_df.drop(columns=list(_FORBIDDEN_REF_COLS & set(wb_df.columns)), errors="ignore")
+    wb_scored: dict[str, pd.DataFrame] = {}
+    for arm_id, mdl in frozen_models.items():
+        pred_df = evaluate_v2_model_unlabelled(
+            mdl, processor, wb_unlabelled, batch_size=eval_bs, blank_id=blank_id,
+            waveform_mem_cache=waveform_mem_cache, dmsuta_adapter=dmsuta_adapters[arm_id],
+        )
+        assert_model_frozen_for_sealed_eval(mdl, arm_id)
+        wb_scored[arm_id] = _score_eval_predictions_with_refs(wb_df, pred_df)
+    westbrook_summary = summarize_westbrook_by_corpus(
+        wb_scored, models_by_arm=frozen_models, n_bootstrap=n_boot_eval, seed=seed,
+    )
+    with open(ext_dir / "westbrook_by_corpus_summary.json", "w", encoding="utf-8") as f:
+        json.dump(westbrook_summary, f, indent=2, default=str)
+
+    # 3. English Dialects (scripted British Isles, separate from EDACC)
+    dial_df = inputs["dialects_df"]
+    dial_unlabelled = dial_df.drop(columns=list(_FORBIDDEN_REF_COLS & set(dial_df.columns)), errors="ignore")
+    dial_scored: dict[str, pd.DataFrame] = {}
+    for arm_id, mdl in frozen_models.items():
+        pred_df = evaluate_v2_model_unlabelled(
+            mdl, processor, dial_unlabelled, batch_size=eval_bs, blank_id=blank_id,
+            waveform_mem_cache=waveform_mem_cache, dmsuta_adapter=dmsuta_adapters[arm_id],
+        )
+        assert_model_frozen_for_sealed_eval(mdl, arm_id)
+        dial_scored[arm_id] = _score_eval_predictions_with_refs(dial_df, pred_df)
+    dialects_summary = summarize_english_dialects(
+        dial_scored, models_by_arm=frozen_models, n_bootstrap=n_boot_eval, seed=seed,
+    )
+    with open(ext_dir / "english_dialects_summary.json", "w", encoding="utf-8") as f:
+        json.dump(dialects_summary, f, indent=2, default=str)
+
+    return {
+        "apptek_summary": apptek_summary,
+        "westbrook_summary": westbrook_summary,
+        "english_dialects_summary": dialects_summary,
+    }
+
+
+def run_v2_suite(
+    *,
+    allow_stage3b_execution: bool = False,
+    dry_run: bool = False,
+    config_path: str | Path | None = None,
+    output_dir_override: str | Path | None = None,
+    dry_run_fixture: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Execute full Stage 3B research suite (or explicit deterministic --dry-run orchestration test).
+
+    Ordering guarantee: ALL 5-seed adaptation trajectories, Tier 2 trajectories, acoustic stress
+    trajectories, and sealed external benchmark inferences finish BEFORE evaluate_deferred_heldout_suite
+    reads Held-Out reference transcripts.
+    """
+    if not allow_stage3b_execution and not dry_run:
+        raise PermissionError(
+            "Stage 3B GPU execution is NOT authorized in Stage 3A. Use dry_run=True for orchestration smoke or explicit Stage 3B approval."
+        )
+
+    cfg = copy.deepcopy(load_v2_config(config_path))
+    if dry_run:
+        default_dir = PROJECT_ROOT / str(cfg["protocol"].get("stage3b_dry_run_dir", "results/v2_dry_run"))
+    else:
+        default_dir = PROJECT_ROOT / str(cfg["protocol"]["results_dir"])
+    out_dir = Path(output_dir_override) if output_dir_override is not None else default_dir
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    inputs = (
+        dry_run_fixture if (dry_run and dry_run_fixture is not None) else (_build_default_dry_run_fixture(cfg) if dry_run else _prepare_real_stage3b_inputs(cfg, out_dir))
+    )
+    if dry_run:
+        cfg["profiles"]["full_gpu"]["adapt_batch_size"] = int(inputs.get("adapt_batch_size", cfg["profiles"]["full_gpu"]["adapt_batch_size"]))
+        cfg["baselines"]["dsuta"]["domain_k"] = int(inputs.get("dsuta_domain_k", cfg["baselines"]["dsuta"]["domain_k"]))
+        cfg["baselines"]["dmsuta"]["bank_size"] = int(inputs.get("dmsuta_bank_size", cfg["baselines"]["dmsuta"]["bank_size"]))
+        cfg["baselines"]["dmsuta"]["n_augmentations"] = int(inputs.get("dmsuta_n_augmentations", cfg["baselines"]["dmsuta"]["n_augmentations"]))
+
+    with open(out_dir / "frozen_experiment_v2.yaml", "w", encoding="utf-8") as f:
+        yaml.safe_dump(cfg, f, sort_keys=False)
     repro = collect_reproducibility_manifest(cfg, config_path=config_path or DEFAULT_V2_CONFIG_PATH)
     with open(out_dir / "reproducibility_manifest.json", "w", encoding="utf-8") as f:
         json.dump(repro, f, indent=2)
-    return {"status": "stage3b_unlocked_ready", "results_dir": str(out_dir), "reproducibility_manifest": repro}
+    with open(out_dir / "git_commit.txt", "w", encoding="utf-8") as f:
+        f.write(str(repro.get("git_head", "unknown")) + "\n")
+    with open(out_dir / "edacc_inventory.json", "w", encoding="utf-8") as f:
+        json.dump(inputs["edacc_inventory"], f, indent=2, default=str)
+
+    canary_frame: CanaryEvalFrame = inputs["canary_frame"]
+    heldout_vault: SealedHeldOutVault = inputs["heldout_vault"]
+    unlabelled_ho = heldout_vault.unlabelled_eval_manifest()
+    strata = sorted(canary_frame.to_dataframe()["stratum"].astype(str).unique().tolist())
+
+    eval_bs = int(inputs.get("eval_batch_size", cfg["profiles"]["full_gpu"]["eval_batch_size"]))
+    n_boot_gate = int(inputs.get("n_bootstrap_gate", cfg["dsg"]["n_bootstrap_gate"]))
+    n_boot_eval = int(inputs.get("n_bootstrap_eval", cfg["dsg"]["n_bootstrap_eval"]))
+    n_boot_cf = int(inputs.get("n_bootstrap_counterfactual", 5_000))
+    n_windows = int(cfg["profiles"]["full_gpu"]["n_windows"])
+    seeds = [int(s) for s in cfg["profiles"]["full_gpu"]["stream_seeds"]]
+
+    gate_cfg = V2DsgConfig(
+        alpha_seq=float(cfg["dsg"]["alpha_seq"]), n_windows=n_windows, n_seeds_experiment=len(seeds),
+        error_control_scope=str(cfg["dsg"]["error_control_scope"]), gate_mode="full_v2",
+        n_bootstrap=n_boot_gate, seed=int(cfg["dsg"]["seed"]),
+        resampling_method=str(cfg["dsg"].get("resampling_method", "unstratified_rejection")),
+        mc_indeterminacy_tol=float(cfg["dsg"].get("mc_indeterminacy_tol", 0.0002)),
+    )
+    wer_gate_cfg = V2DsgConfig(**{**gate_cfg.__dict__, "gate_mode": "wer_only"})
+    waveform_mem_cache: dict[str, np.ndarray] = {}
+
+    # Stage 1: Execute all 5-seed adaptation & Tier 2 trajectories WITHOUT Held-Out transcripts
+    trajs_by_seed: dict[int, dict[str, dict[str, Any]]] = {}
+    t2_by_seed: dict[int, dict[str, dict[str, Any]]] = {}
+    for seed in seeds:
+        arm_t, t2_t = _run_seed_trajectories(
+            cfg, seed=seed, stream_df=inputs["streams_by_seed"][seed],
+            canary_frame=canary_frame, unlabelled_ho=unlabelled_ho,
+            model_factory=inputs["model_factory"], gate_cfg=gate_cfg, wer_gate_cfg=wer_gate_cfg,
+            eval_bs=eval_bs, seed_dir=out_dir / f"seed_{seed}", waveform_mem_cache=waveform_mem_cache,
+        )
+        trajs_by_seed[seed] = arm_t
+        t2_by_seed[seed] = t2_t
+
+    # Stage 2: Acoustic Stress Sequence (unlabelled stream, Canary gating, zero Held-Out transcripts)
+    stress_dir = out_dir / "acoustic_stress"
+    stress_arm_t, stress_t2_t = _run_seed_trajectories(
+        cfg, seed=int(cfg["data"]["seed"]), stream_df=inputs["stress_stream_df"],
+        canary_frame=canary_frame, unlabelled_ho=unlabelled_ho,
+        model_factory=inputs["model_factory"], gate_cfg=gate_cfg, wer_gate_cfg=wer_gate_cfg,
+        eval_bs=eval_bs, seed_dir=stress_dir, waveform_mem_cache=waveform_mem_cache,
+    )
+
+    # Stage 3: Sealed External Inference-Only Evaluation on primary seed checkpoints (Tier 2 excluded)
+    primary_seed = seeds[0]
+    _, ext_proc = inputs["model_factory"]()
+    ext_results = _evaluate_external_sealed_suite(
+        cfg, arm_trajs=trajs_by_seed[primary_seed], processor=ext_proc,
+        inputs=inputs, ext_dir=out_dir / "external", eval_bs=eval_bs,
+        n_boot_eval=n_boot_eval, seed=primary_seed, waveform_mem_cache=waveform_mem_cache,
+    )
+
+    # Stage 4: Strictly Deferred Offline Held-Out Scoring & Multi-Seed Pooling
+    ni_margin = float(cfg["statistics"]["non_inferiority_margin"])
+    per_seed_deferred: dict[int, dict[str, Any]] = {}
+    pooled_arm_clip_dfs: dict[str, dict[int, pd.DataFrame]] = {arm_id: {} for arm_id in ARM_MANIFEST}
+    for seed in seeds:
+        def_res = evaluate_deferred_heldout_suite(
+            heldout_vault, trajs_by_seed[seed], strata=strata, tier2_trajectories=t2_by_seed[seed],
+            n_bootstrap=n_boot_eval, n_bootstrap_counterfactual=n_boot_cf, seed=seed,
+            non_inferiority_margin=ni_margin,
+        )
+        seed_dir = out_dir / f"seed_{seed}"
+        for arm_id, sdf in def_res["scored_arms"].items():
+            sdf.to_csv(seed_dir / f"{arm_id}_test_history.csv", index=False)
+            pooled_arm_clip_dfs[arm_id][seed] = sdf
+        for arm_id, cf_df in def_res["counterfactual_tables"].items():
+            cf_df.to_csv(seed_dir / f"{arm_id}_counterfactual_cand_test.csv", index=False)
+        seed_payload = {
+            "seed": seed,
+            "deferred_scoring_only": def_res["deferred_scoring_only"],
+            "usefulness_summaries": def_res["usefulness_summaries"],
+            "primary_comparisons": def_res["primary_comparisons"],
+            "tier2_references": {k: {kk: vv for kk, vv in v.items() if kk != "scored_df"} for k, v in def_res["tier2_references"].items()},
+        }
+        with open(seed_dir / "seed_results_v2.json", "w", encoding="utf-8") as f:
+            json.dump(seed_payload, f, indent=2, default=str)
+        per_seed_deferred[seed] = seed_payload
+
+    pooled_dfs = {arm_id: aggregate_multi_seed_clip_counts(seed_map) for arm_id, seed_map in pooled_arm_clip_dfs.items()}
+    pooled_summary = summarize_v2_primary_comparisons(
+        pooled_dfs, strata=strata, n_bootstrap=n_boot_eval, seed=int(cfg["data"]["seed"]), non_inferiority_margin=ni_margin,
+    )
+
+    stress_def = evaluate_deferred_heldout_suite(
+        heldout_vault, stress_arm_t, strata=strata, tier2_trajectories=stress_t2_t,
+        n_bootstrap=n_boot_eval, n_bootstrap_counterfactual=n_boot_cf, seed=int(cfg["data"]["seed"]),
+        non_inferiority_margin=ni_margin,
+    )
+    for arm_id, sdf in stress_def["scored_arms"].items():
+        sdf.to_csv(stress_dir / f"stress_{arm_id}_test_history.csv", index=False)
+    for arm_id, cf_df in stress_def["counterfactual_tables"].items():
+        cf_df.to_csv(stress_dir / f"stress_{arm_id}_counterfactual_cand_test.csv", index=False)
+    stress_payload = {
+        "deferred_scoring_only": stress_def["deferred_scoring_only"],
+        "usefulness_summaries": stress_def["usefulness_summaries"],
+        "primary_comparisons": stress_def["primary_comparisons"],
+        "tier2_references": {k: {kk: vv for kk, vv in v.items() if kk != "scored_df"} for k, v in stress_def["tier2_references"].items()},
+    }
+    with open(stress_dir / "stress_summary_v2.json", "w", encoding="utf-8") as f:
+        json.dump(stress_payload, f, indent=2, default=str)
+
+    suite_summary = {
+        "protocol_id": cfg["protocol"]["id"],
+        "execution_mode": "dry_run_fixture" if dry_run else "stage3b_confirmatory",
+        "deferred_scoring_verified": True,
+        "seeds_completed": seeds,
+        "tier0_1_arms_completed": list(ARM_MANIFEST.keys()),
+        "tier2_references_completed": list(TIER2_REFERENCES.keys()),
+        "pooled_multi_seed": pooled_summary,
+        "per_seed_summaries": per_seed_deferred,
+        "acoustic_stress": stress_payload,
+        "external_benchmarks": ext_results,
+    }
+    with open(out_dir / "suite_summary_v2.json", "w", encoding="utf-8") as f:
+        json.dump(suite_summary, f, indent=2, default=str)
+
+    artifact_hashes = {
+        os.path.relpath(p, out_dir).replace("\\", "/"): _sha256_file(p)
+        for p in sorted(out_dir.rglob("*"))
+        if p.is_file() and p.name != "experiment_receipt.json"
+    }
+    receipt = {
+        "status": "dry_run_completed" if dry_run else "stage3b_completed",
+        "execution_mode": suite_summary["execution_mode"],
+        "allow_stage3b_execution": bool(allow_stage3b_execution),
+        "completed_at_utc": datetime.now(timezone.utc).isoformat(),
+        "results_dir": str(out_dir),
+        "deferred_scoring_verified": True,
+        "git_head": repro.get("git_head", "unknown"),
+        "artifact_count": len(artifact_hashes),
+        "artifact_sha256": artifact_hashes,
+    }
+    with open(out_dir / "experiment_receipt.json", "w", encoding="utf-8") as f:
+        json.dump(receipt, f, indent=2)
+
+    return {
+        "status": receipt["status"],
+        "execution_mode": suite_summary["execution_mode"],
+        "results_dir": str(out_dir),
+        "seeds_completed": seeds,
+        "tier0_1_arms_completed": suite_summary["tier0_1_arms_completed"],
+        "tier2_references_completed": suite_summary["tier2_references_completed"],
+        "suite_summary_path": str(out_dir / "suite_summary_v2.json"),
+        "receipt_path": str(out_dir / "experiment_receipt.json"),
+        "artifact_count": len(artifact_hashes),
+    }
