@@ -59,6 +59,8 @@ from .stats import (
     v2_word_edit_counts,
 )
 
+_FORBIDDEN_REF_COLS = frozenset({"ref", "real_ref", "text", "transcript", "sentence", "target_text", "norm_ref"})
+
 DEFAULT_V2_CONFIG_PATH = PROJECT_ROOT / "configs" / "v2_research.yaml"
 
 
@@ -285,8 +287,7 @@ def run_v2_tier2_reference_arm(
     arm_id: str,
     model: torch.nn.Module,
     processor: Any,
-    heldout_vault: SealedHeldOutVault,
-    offline_evaluator: IsolatedOfflineEvaluator,
+    heldout_unlabelled_manifest: pd.DataFrame,
     *,
     blank_id: int = 0,
     dsuta_slow_adapter: DSUTAAdapter | None = None,
@@ -294,16 +295,20 @@ def run_v2_tier2_reference_arm(
     fast_steps: int = 5,
     lr: float = 2e-5,
     waveform_mem_cache: dict[str, np.ndarray] | None = None,
-) -> tuple[dict[str, Any], pd.DataFrame]:
-    """Run Tier 2 per-utterance test-clip adaptation reference strictly on EDACC Held-Out (never AppTek)."""
+) -> dict[str, Any]:
+    """Run Tier 2 per-utterance test-clip adaptation collecting unlabelled hypotheses for deferred offline scoring."""
     if arm_id not in TIER2_REFERENCES:
         raise ValueError(f"{arm_id!r} is not a Tier 2 reference arm.")
-    if "apptek" in heldout_vault.split_label.lower():
+    bad_cols = sorted(_FORBIDDEN_REF_COLS & set(heldout_unlabelled_manifest.columns))
+    if bad_cols:
+        raise PermissionError(f"Tier 2 trajectory cannot access Held-Out transcript columns: {bad_cols}")
+    splits = {str(s).strip().lower() for s in heldout_unlabelled_manifest.get("split", pd.Series([""])).dropna().unique()}
+    if any("apptek" in s for s in splits):
         raise PermissionError(
-            f"Tier 2 reference arm {arm_id!r} is strictly forbidden on AppTek ({heldout_vault.split_label!r})."
+            f"Tier 2 reference arm {arm_id!r} is strictly forbidden on AppTek ({sorted(splits)})."
         )
 
-    manifest = heldout_vault.unlabelled_eval_manifest()
+    manifest = heldout_unlabelled_manifest.copy(deep=True)
     device = next(model.parameters()).device
     records: list[dict[str, Any]] = []
 
@@ -336,15 +341,13 @@ def run_v2_tier2_reference_arm(
         adapt_steps_total = int(len(records) * fast_steps)
 
     pred_df = pd.DataFrame(records).sort_values("clip_id").reset_index(drop=True)
-    scored_df = offline_evaluator.score_predictions(pred_df)
-    summary = {
+    return {
         "arm_id": arm_id,
         "tier": 2,
         "uses_test_clip_backprop": True,
         "total_test_steps": adapt_steps_total,
-        "heldout_wer": pooled_wer_from_counts(scored_df["subs"], scored_df["dels"], scored_df["ins"], scored_df["ref_words"]),
+        "heldout_final_pred_df": pred_df,
     }
-    return summary, scored_df
 
 
 def _run_window_stream_adapter(
@@ -403,21 +406,27 @@ def run_v2_arm_trajectory(
     *,
     stream_df: pd.DataFrame,
     canary_frame: CanaryEvalFrame,
-    heldout_vault: SealedHeldOutVault,
-    offline_evaluator: IsolatedOfflineEvaluator,
+    heldout_unlabelled_manifest: pd.DataFrame,
     static_canary_scored_df: pd.DataFrame | None = None,
-    static_heldout_scored_df: pd.DataFrame | None = None,
+    static_heldout_pred_df: pd.DataFrame | None = None,
     model_and_processor: tuple[torch.nn.Module, Any] | None = None,
     static_teacher_model: torch.nn.Module | None = None,
     waveform_mem_cache: dict[str, np.ndarray] | None = None,
     eval_bs_override: int | None = None,
     dsg_cfg_override: V2DsgConfig | None = None,
 ) -> dict[str, Any]:
-    """Execute one Tier 0/1 v2 arm across windows with strict Held-Out isolation and full atomic rollback."""
+    """Execute one Tier 0/1 v2 arm with strictly deferred Held-Out scoring (transcripts never accessible here)."""
     if arm_id not in ARM_MANIFEST:
         raise ValueError(f"{arm_id!r} is not one of the 9 Tier 0/1 arms in ARM_MANIFEST.")
-
-    canary_frame.assert_disjoint_from(heldout_vault)
+    bad_ho_cols = sorted(_FORBIDDEN_REF_COLS & set(heldout_unlabelled_manifest.columns))
+    if bad_ho_cols:
+        raise PermissionError(
+            f"Deferred-scoring isolation violation: Held-Out transcripts {bad_ho_cols} cannot enter trajectory runner."
+        )
+    ho_clip_ids = set(heldout_unlabelled_manifest["clip_id"].astype(str))
+    ho_conv_ids = set(heldout_unlabelled_manifest["conv_id"].astype(str)) if "conv_id" in heldout_unlabelled_manifest.columns else set()
+    if (canary_frame.clip_ids & ho_clip_ids) or (canary_frame.conv_ids & ho_conv_ids):
+        raise PermissionError("Canary/Held-Out clip or conversation overlap detected.")
 
     device = get_default_device()
     model_id = str(cfg["model"]["model_id"])
@@ -430,6 +439,7 @@ def run_v2_arm_trajectory(
         model, processor = model_and_processor
     model.eval()
 
+    ho_unlabelled = heldout_unlabelled_manifest.copy(deep=True)
     if arm_id == "static":
         freeze_model_for_sealed_eval(model)
         can_pred = evaluate_v2_model_unlabelled(
@@ -444,22 +454,22 @@ def run_v2_arm_trajectory(
         ho_pred = evaluate_v2_model_unlabelled(
             model,
             processor,
-            heldout_vault.unlabelled_eval_manifest(),
+            ho_unlabelled,
             batch_size=eval_bs,
             blank_id=blank_id,
             waveform_mem_cache=waveform_mem_cache,
         )
-        ho_scored = offline_evaluator.score_predictions(ho_pred, window_id=0)
         return {
             "arm_id": "static",
             "canary_final_df": can_scored,
-            "heldout_final_df": ho_scored,
+            "heldout_final_pred_df": ho_pred,
+            "pre_rollback_cand_preds": {},
             "window_logs": [],
             "model": model,
         }
 
-    if static_canary_scored_df is None or static_heldout_scored_df is None:
-        raise ValueError("Adaptive Tier 1 arms require static_canary_scored_df and static_heldout_scored_df references.")
+    if static_canary_scored_df is None or static_heldout_pred_df is None:
+        raise ValueError("Adaptive Tier 1 arms require static_canary_scored_df and static_heldout_pred_df.")
 
     # Initialize arm-specific trainable parameters, optimizer, immutable anchor, or continual adapter
     trainable_names: list[str]
@@ -536,8 +546,8 @@ def run_v2_arm_trajectory(
             bank_size=int(m_cfg.get("bank_size", 6)),
             lr=float(m_cfg.get("lr", 2e-5)),
             ema_alpha=float(m_cfg.get("ema_alpha", 0.94)),
-            n_augmentations=int(m_cfg.get("n_augmentations", 4)),
-            conf_mult=float(m_cfg.get("conf_mult", 0.85)),
+            n_augmentations=int(m_cfg.get("n_augmentations", 5)),
+            conf_mult=float(m_cfg.get("conf_mult", 1.2)),
             var_mult=float(m_cfg.get("var_mult", 6.0)),
             max_updates=int(m_cfg.get("max_updates", 400)),
             inactivity_limit=int(m_cfg.get("inactivity_limit", 200)),
@@ -558,11 +568,13 @@ def run_v2_arm_trajectory(
         gate_mode="wer_only" if arm_id == "ua_wer_gate" else "full_v2",
         n_bootstrap=int(cfg["dsg"]["n_bootstrap_gate"]),
         seed=int(cfg["dsg"]["seed"]),
+        resampling_method=str(cfg["dsg"].get("resampling_method", "unstratified_rejection")),
         mc_indeterminacy_tol=float(cfg["dsg"].get("mc_indeterminacy_tol", 0.0002)),
     )
 
     live_canary_df = static_canary_scored_df.copy()
-    live_heldout_df = static_heldout_scored_df.copy()
+    live_heldout_pred_df = static_heldout_pred_df.copy()
+    pre_rollback_cand_preds: dict[int, pd.DataFrame] = {}
     eff_lr = float(optimizer.param_groups[0]["lr"]) if optimizer is not None else 0.0
     min_lr = float(suta_cfg.min_lr) if suta_cfg is not None else 1e-5
     backoff = float(suta_cfg.rollback_lr_backoff) if suta_cfg is not None else 0.5
@@ -571,7 +583,6 @@ def run_v2_arm_trajectory(
 
     windows = sorted(stream_df["window"].unique().tolist())
     canary_unlabelled = canary_frame.to_dataframe().drop(columns=["ref"], errors="ignore")
-    ho_unlabelled = heldout_vault.unlabelled_eval_manifest()
     dmsuta_arg = adapter_obj if arm_id == "dmsuta_bank" else None
 
     for w in windows:
@@ -641,8 +652,8 @@ def run_v2_arm_trajectory(
                 live_canary_df=live_canary_df,
                 cand_canary_df=cand_can_scored,
                 cfg=gate_cfg,
-                forbidden_clip_ids=heldout_vault.clip_ids,
-                forbidden_conv_ids=heldout_vault.conv_ids,
+                forbidden_clip_ids=ho_clip_ids,
+                forbidden_conv_ids=ho_conv_ids,
             )
             gate_accepted = bool(gate_res["accepted"])
             rej_reason = "; ".join(gate_res["rejection_reasons"])
@@ -651,24 +662,18 @@ def run_v2_arm_trajectory(
             gate_accepted = True
             rej_reason = ""
 
-        # 5. Strictly post-decision counterfactual Held-Out logging BEFORE atomic rollback
+        # 5. Record unlabelled candidate hypotheses BEFORE atomic rollback (zero Held-Out transcript access!)
         cand_ho_pred = evaluate_v2_model_unlabelled(
             model, processor, ho_unlabelled, batch_size=eval_bs, blank_id=blank_id,
             waveform_mem_cache=waveform_mem_cache, dmsuta_adapter=dmsuta_arg,
         )
-        counterfactual = offline_evaluator.evaluate_counterfactual_window(
-            static_scored_df=static_heldout_scored_df,
-            live_scored_df=live_heldout_df,
-            cand_pred_df=cand_ho_pred,
-            gate_accepted=gate_accepted,
-            window_id=int(w),
-            rejection_reason=rej_reason,
-        )
+        cand_ho_pred["window"] = int(w)
+        pre_rollback_cand_preds[int(w)] = cand_ho_pred
 
         # 6. Commit or execute full atomic rollback
         if gate_accepted:
             live_canary_df = cand_can_scored.copy()
-            live_heldout_df = offline_evaluator.score_predictions(cand_ho_pred, window_id=int(w))
+            live_heldout_pred_df = cand_ho_pred.copy()
             accepted_count += 1
             rolled_back = False
         else:
@@ -692,20 +697,97 @@ def run_v2_arm_trajectory(
             "rejection_reason": rej_reason,
             "eff_lr_next": eff_lr,
             "drift_l2": float(drift),
-            "counterfactual_label": counterfactual["usefulness_label"],
             **adapt_info,
         })
 
-    # Clean sealed final model reference
     return {
         "arm_id": arm_id,
         "accepted_windows": accepted_count,
         "total_windows": len(windows),
         "canary_final_df": live_canary_df,
-        "heldout_final_df": live_heldout_df,
+        "heldout_final_pred_df": live_heldout_pred_df,
+        "pre_rollback_cand_preds": pre_rollback_cand_preds,
         "window_logs": window_logs,
         "model": model,
         "adapter_obj": adapter_obj,
+    }
+
+
+def evaluate_deferred_heldout_suite(
+    heldout_vault: SealedHeldOutVault,
+    arm_trajectories: dict[str, dict[str, Any]],
+    *,
+    strata: list[str],
+    tier2_trajectories: dict[str, dict[str, Any]] | None = None,
+    n_bootstrap: int = 20_000,
+    n_bootstrap_counterfactual: int = 5_000,
+    seed: int = 42,
+    non_inferiority_margin: float = NI_MARGIN_DEFAULT,
+) -> dict[str, Any]:
+    """Post-hoc offline evaluator run strictly AFTER all seeds, windows, and gate decisions finish."""
+    evaluator = IsolatedOfflineEvaluator(
+        heldout_vault, strata=strata, n_bootstrap=n_bootstrap_counterfactual, seed=seed
+    )
+    if "static" not in arm_trajectories:
+        raise ValueError("arm_trajectories must contain 'static'.")
+    static_scored = evaluator.score_predictions(arm_trajectories["static"]["heldout_final_pred_df"], window_id=0)
+
+    scored_arms: dict[str, pd.DataFrame] = {"static": static_scored}
+    counterfactual_tables: dict[str, pd.DataFrame] = {}
+    usefulness_summaries: dict[str, Any] = {}
+
+    for arm_id, traj in arm_trajectories.items():
+        if arm_id == "static":
+            continue
+        arm_eval = IsolatedOfflineEvaluator(
+            heldout_vault, strata=strata, n_bootstrap=n_bootstrap_counterfactual, seed=seed
+        )
+        live_scored = static_scored.copy()
+        for wlog in traj["window_logs"]:
+            w = int(wlog["window"])
+            cand_pred = traj["pre_rollback_cand_preds"][w]
+            arm_eval.evaluate_counterfactual_window(
+                static_scored_df=static_scored,
+                live_scored_df=live_scored,
+                cand_pred_df=cand_pred,
+                gate_accepted=bool(wlog["accepted"]),
+                window_id=w,
+                rejection_reason=str(wlog["rejection_reason"]),
+            )
+            if wlog["accepted"]:
+                live_scored = arm_eval.score_predictions(cand_pred, window_id=w)
+        scored_arms[arm_id] = evaluator.score_predictions(traj["heldout_final_pred_df"], window_id=traj["total_windows"])
+        counterfactual_tables[arm_id] = arm_eval.to_dataframe()
+        usefulness_summaries[arm_id] = arm_eval.summarize_usefulness()
+
+    primary_comparisons = summarize_v2_primary_comparisons(
+        scored_arms,
+        strata=strata,
+        n_bootstrap=n_bootstrap,
+        seed=seed,
+        non_inferiority_margin=non_inferiority_margin,
+    )
+
+    tier2_scored: dict[str, Any] = {}
+    if tier2_trajectories:
+        for t2_id, t2_traj in tier2_trajectories.items():
+            t2_df = evaluator.score_predictions(t2_traj["heldout_final_pred_df"], window_id=0)
+            tier2_scored[t2_id] = {
+                "arm_id": t2_id,
+                "tier": 2,
+                "uses_test_clip_backprop": True,
+                "total_test_steps": t2_traj["total_test_steps"],
+                "heldout_wer": pooled_wer_from_counts(t2_df["subs"], t2_df["dels"], t2_df["ins"], t2_df["ref_words"]),
+                "scored_df": t2_df,
+            }
+
+    return {
+        "deferred_scoring_only": True,
+        "scored_arms": scored_arms,
+        "counterfactual_tables": counterfactual_tables,
+        "usefulness_summaries": usefulness_summaries,
+        "primary_comparisons": primary_comparisons,
+        "tier2_references": tier2_scored,
     }
 
 
@@ -740,7 +822,7 @@ def summarize_v2_primary_comparisons(
                 n_bootstrap=n_bootstrap,
                 seed=seed,
                 non_inferiority_margin=non_inferiority_margin,
-                include_unstratified_sensitivity=True,
+                include_rarest_block_sensitivity=True,
                 include_speaker_sensitivity=True,
             )
             pairwise[key] = res
@@ -770,7 +852,7 @@ def summarize_v2_primary_comparisons(
             )
             ni_vs_static[contrast_key] = res_ni
             if not is_primary:
-                secondary_ni_p[contrast_key] = float(res_ni["overall_wer_diff"]["p_non_inferiority"])
+                secondary_ni_p[contrast_key] = float(res_ni["overall_wer_diff"]["ni_p_value_cluster_t"])
 
     holm_secondary_ni = apply_holm_bonferroni(secondary_ni_p, alpha=0.025)
     return {

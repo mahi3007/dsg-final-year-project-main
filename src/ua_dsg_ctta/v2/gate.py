@@ -29,6 +29,7 @@ class V2DsgConfig:
     n_bootstrap: int = 200_000                 # Locked for per_trajectory (120 hyp); cross_seed (600) uses 1,000,000
     seed: int = 42
     cluster_unit: str = "conversation"
+    resampling_method: str = "unstratified_rejection"  # Primary: preserves mixed dyads; fallback sensitivity: "rarest_block"
     mc_indeterminacy_tol: float = 0.0002       # 0.02 pp borderline MC indeterminacy band -> triggers independent confirmation / fail-closed
     confirm_borderline_with_independent_seed: bool = True
     confirm_seed_offset: int = 10_007
@@ -132,14 +133,22 @@ def _chunked_paired_conversation_bootstrap(
     n_bootstrap: int,
     seed: int,
     chunk_size: int = 50_000,
+    resampling_method: str = "unstratified_rejection",
+    max_attempts_factor: int = 100,
 ) -> dict[str, Any]:
-    """Memory-bounded paired stratified conversation-cluster bootstrap supporting B >= 500k."""
+    """Memory-bounded paired whole-conversation bootstrap supporting up to 1M+ replicates.
+
+    Primary method 'unstratified_rejection' draws N_conv whole conversations uniformly (1/N_conv),
+    preserving mixed-stratum dyad memberships exactly while rejecting draws missing any stratum.
+    Legacy 'rarest_block' assigns each conversation to its rarest stratum block (sensitivity only).
+    """
     arm_names, ref_df, sorted_dfs, conv_col = _validate_aligned_arm_dfs(
         arm_dfs, require_conv=True, require_speaker=False
     )
     assert conv_col is not None
     n_strata = len(strata)
     conv_ids = sorted(ref_df[conv_col].astype(str).unique().tolist())
+    n_conv = len(conv_ids)
 
     err_mats: dict[str, np.ndarray] = {}
     ref_mats: dict[str, np.ndarray] = {}
@@ -149,9 +158,10 @@ def _chunked_paired_conversation_bootstrap(
     ref_r = ref_mats[arm_names[0]]
     participating = ref_r > 0.0
     conv_counts_arr = participating.sum(axis=0).astype(np.int64)
+    mixed_conv_count = int((participating.sum(axis=1) > 1).sum())
 
-    conv_block = np.zeros(len(conv_ids), dtype=np.int64)
-    for c_idx in range(len(conv_ids)):
+    conv_block = np.zeros(n_conv, dtype=np.int64)
+    for c_idx in range(n_conv):
         active_g = np.where(participating[c_idx])[0]
         rarest_g = min(active_g.tolist(), key=lambda g: (int(conv_counts_arr[g]), strata[g]))
         conv_block[c_idx] = rarest_g
@@ -165,32 +175,70 @@ def _chunked_paired_conversation_bootstrap(
     boot_worst: dict[str, list[np.ndarray]] = {k: [] for k in arm_names}
     boot_best: dict[str, list[np.ndarray]] = {k: [] for k in arm_names}
 
-    remaining = int(n_bootstrap)
-    while remaining > 0:
-        cur_b = min(chunk_size, remaining)
-        remaining -= cur_b
-        blocks = []
-        for pos in block_positions:
-            if len(pos) > 0:
-                draws = rng.integers(0, len(pos), size=(cur_b, len(pos)))
-                blocks.append(pos[draws])
-            else:
-                blocks.append(np.empty((cur_b, 0), dtype=np.int64))
-        sampled = np.concatenate(blocks, axis=1)
-        b_ov, b_st, b_dp, b_w, b_b = _compute_boot_metrics_from_group_matrices(
-            arm_names, err_mats, ref_mats, sampled, cur_b, n_strata
-        )
-        for name in arm_names:
-            boot_overall[name].append(b_ov[name])
-            boot_strata[name].append(b_st[name])
-            boot_disparity[name].append(b_dp[name])
-            boot_worst[name].append(b_w[name])
-            boot_best[name].append(b_b[name])
+    collected = 0
+    total_proposed = 0
+    if resampling_method == "unstratified_rejection":
+        max_proposed = int(n_bootstrap) * max_attempts_factor
+        while collected < int(n_bootstrap) and total_proposed < max_proposed:
+            cur_prop = min(chunk_size, max(2000, int((int(n_bootstrap) - collected) * 1.25)))
+            draws = rng.integers(0, n_conv, size=(cur_prop, n_conv))
+            total_proposed += cur_prop
+            stratum_refs = ref_r[draws].sum(axis=1)
+            kept = draws[(stratum_refs > 0.0).all(axis=1)]
+            if len(kept) == 0:
+                continue
+            need = min(len(kept), int(n_bootstrap) - collected)
+            sampled = kept[:need]
+            collected += need
+            b_ov, b_st, b_dp, b_w, b_b = _compute_boot_metrics_from_group_matrices(
+                arm_names, err_mats, ref_mats, sampled, need, n_strata
+            )
+            for name in arm_names:
+                boot_overall[name].append(b_ov[name])
+                boot_strata[name].append(b_st[name])
+                boot_disparity[name].append(b_dp[name])
+                boot_worst[name].append(b_w[name])
+                boot_best[name].append(b_b[name])
+        if collected < int(n_bootstrap):
+            raise RuntimeError(
+                f"unstratified_rejection collected only {collected}/{n_bootstrap} valid draws after {total_proposed} proposals."
+            )
+    elif resampling_method == "rarest_block":
+        remaining = int(n_bootstrap)
+        while remaining > 0:
+            cur_b = min(chunk_size, remaining)
+            remaining -= cur_b
+            total_proposed += cur_b
+            collected += cur_b
+            blocks = []
+            for pos in block_positions:
+                if len(pos) > 0:
+                    draws = rng.integers(0, len(pos), size=(cur_b, len(pos)))
+                    blocks.append(pos[draws])
+                else:
+                    blocks.append(np.empty((cur_b, 0), dtype=np.int64))
+            sampled = np.concatenate(blocks, axis=1)
+            b_ov, b_st, b_dp, b_w, b_b = _compute_boot_metrics_from_group_matrices(
+                arm_names, err_mats, ref_mats, sampled, cur_b, n_strata
+            )
+            for name in arm_names:
+                boot_overall[name].append(b_ov[name])
+                boot_strata[name].append(b_st[name])
+                boot_disparity[name].append(b_dp[name])
+                boot_worst[name].append(b_w[name])
+                boot_best[name].append(b_b[name])
+    else:
+        raise ValueError(f"Unsupported resampling_method={resampling_method!r}")
 
     return {
         "cluster_unit": "conversation",
+        "resampling_method": resampling_method,
         "strata": strata,
-        "total_conversations": int(len(conv_ids)),
+        "total_conversations": int(n_conv),
+        "mixed_stratum_conversations": mixed_conv_count,
+        "proposed_draws": int(total_proposed),
+        "rejected_draws": int(total_proposed - collected),
+        "rejection_rate": float((total_proposed - collected) / max(1, total_proposed)),
         "conversation_counts": {strata[g]: int(conv_counts_arr[g]) for g in range(n_strata)},
         "conversation_block_counts": {strata[g]: int(len(block_positions[g])) for g in range(n_strata)},
         "speaker_counts": (
@@ -199,7 +247,7 @@ def _chunked_paired_conversation_bootstrap(
             else {strata[g]: 0 for g in range(n_strata)}
         ),
         "clip_counts": {strata[g]: int((ref_df["stratum"] == strata[g]).sum()) for g in range(n_strata)},
-        "n_bootstrap": int(n_bootstrap),
+        "n_bootstrap": int(collected),
         "boot_overall": {k: np.concatenate(v, axis=0) for k, v in boot_overall.items()},
         "boot_strata": {k: np.concatenate(v, axis=0) for k, v in boot_strata.items()},
         "boot_disparity": {k: np.concatenate(v, axis=0) for k, v in boot_disparity.items()},
@@ -294,6 +342,7 @@ def evaluate_v2_dsg_gate(
         strata=strata,
         n_bootstrap=cfg.n_bootstrap,
         seed=cfg.seed,
+        resampling_method=cfg.resampling_method,
     )
     ucbs = _extract_15_ucbs(boot, strata, pct)
 
@@ -395,7 +444,15 @@ def evaluate_v2_dsg_gate(
     return {
         "accepted": len(rejection_reasons) == 0,
         "gate_mode": cfg.gate_mode,
-        "multiplicity_rule": "uniform_sequential_bonferroni",
+        "multiplicity_rule": "nominal_uniform_bonferroni_allocation",
+        "formal_fwer_proven": False,
+        "finite_cluster_coverage_caveat": (
+            "Nominal alpha=0.05 allocation across W*m looks only; formal finite-sample FWER control is not "
+            "guaranteed because extreme-tail quantiles (99.9583% / 99.9917%) rely on only 20 Canary conversations."
+        ),
+        "resampling_method": boot.get("resampling_method", cfg.resampling_method),
+        "mixed_stratum_conversations": boot.get("mixed_stratum_conversations", 0),
+        "bootstrap_rejection_rate": boot.get("rejection_rate", 0.0),
         "error_control_scope": cfg.error_control_scope,
         "scope_role_disclosure": cfg.scope_role_disclosure(),
         "n_windows": int(cfg.n_windows),
@@ -457,6 +514,7 @@ def assess_bootstrap_tail_stability(
         strata=strata,
         n_bootstrap=max_b,
         seed=seed,
+        resampling_method=cfg.resampling_method,
     )
 
     rows: list[dict[str, Any]] = []

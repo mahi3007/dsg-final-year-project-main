@@ -461,40 +461,172 @@ def _compute_observed_arm_summary(df: pd.DataFrame, strata: list[str]) -> dict[s
     }
 
 
+def _compute_jackknife_accel_and_se(jack_diffs: np.ndarray | None) -> tuple[float, float, int]:
+    """Compute leave-one-cluster-out jackknife SE and BCa acceleration constant a."""
+    if jack_diffs is None or len(jack_diffs) < 2:
+        return 0.0, float("nan"), 0
+    vals = np.asarray(jack_diffs, dtype=np.float64)
+    vals = vals[np.isfinite(vals)]
+    n = len(vals)
+    if n < 2:
+        return 0.0, float("nan"), n
+    mean_j = float(np.mean(vals))
+    diff = vals - mean_j
+    ssq = float(np.sum(diff * diff))
+    se_jack = float(np.sqrt(((n - 1.0) / n) * ssq))
+    if ssq <= 1e-24:
+        return 0.0, se_jack, n
+    u = mean_j - vals  # influence direction matching Efron & Tibshirani Eq. 14.15
+    accel = float(np.sum(u**3) / (6.0 * (np.sum(u**2) ** 1.5)))
+    return accel, se_jack, n
+
+
+def _compute_conv_jackknife_diffs(
+    err_a: np.ndarray,
+    ref_a: np.ndarray,
+    err_b: np.ndarray,
+    ref_b: np.ndarray,
+    strata: list[str],
+    high_g: str | None = None,
+    low_g: str | None = None,
+) -> dict[str, Any]:
+    """Exact leave-one-conversation-out vector estimates across all N_conv clusters (<1 ms)."""
+    n_conv, n_strata = err_a.shape
+    ea_tot, ra_tot = err_a.sum(axis=0), ref_a.sum(axis=0)
+    eb_tot, rb_tot = err_b.sum(axis=0), ref_b.sum(axis=0)
+
+    ea_loo = ea_tot[None, :] - err_a  # (N_conv, n_strata)
+    ra_loo = ra_tot[None, :] - ref_a
+    eb_loo = eb_tot[None, :] - err_b
+    rb_loo = rb_tot[None, :] - ref_b
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ov_a = ea_loo.sum(axis=1) / np.where(ra_loo.sum(axis=1) > 0, ra_loo.sum(axis=1), np.nan)
+        ov_b = eb_loo.sum(axis=1) / np.where(rb_loo.sum(axis=1) > 0, rb_loo.sum(axis=1), np.nan)
+        st_a = ea_loo / np.where(ra_loo > 0, ra_loo, np.nan)
+        st_b = eb_loo / np.where(rb_loo > 0, rb_loo, np.nan)
+
+    dp_a = np.nanmax(st_a, axis=1) - np.nanmin(st_a, axis=1)
+    dp_b = np.nanmax(st_b, axis=1) - np.nanmin(st_b, axis=1)
+    out = {
+        "overall": ov_a - ov_b,
+        "disparity": dp_a - dp_b,
+        "worst": np.nanmax(st_a, axis=1) - np.nanmax(st_b, axis=1),
+        "best": np.nanmin(st_a, axis=1) - np.nanmin(st_b, axis=1),
+        "strata": {g: (st_a[:, idx] - st_b[:, idx]) for idx, g in enumerate(strata)},
+        "fixed": None,
+    }
+    if high_g in strata and low_g in strata and high_g != low_g:
+        ih, il = strata.index(high_g), strata.index(low_g)
+        out["fixed"] = (st_a[:, ih] - st_a[:, il]) - (st_b[:, ih] - st_b[:, il])
+    return out
+
+
 def _summarize_metric_array(
     arr: np.ndarray,
     obs_diff: float,
     *,
+    jack_diffs: np.ndarray | None = None,
     non_inferiority_margin: float | None = None,
 ) -> dict[str, Any]:
-    b_mean = float(np.nanmean(arr))
-    ci_lo = float(np.nanpercentile(arr, 2.5))
-    ci_hi = float(np.nanpercentile(arr, 97.5))
-    ci_centered_lo = float(2.0 * obs_diff - ci_hi)
-    ci_centered_hi = float(2.0 * obs_diff - ci_lo)
-    boot_prob_worse = float(np.nanmean(arr > 0.0))
-    centered_null = arr - b_mean
-    p_two_sided = float(np.nanmean(np.abs(centered_null) >= abs(float(obs_diff))))
-    p_disp = "< 0.001" if p_two_sided < 0.001 else f"{p_two_sided:.4f}"
+    from scipy.stats import norm, t as student_t
+
+    valid = arr[np.isfinite(arr)]
+    n_boot = max(1, len(valid))
+    b_mean = float(np.mean(valid)) if len(valid) else float("nan")
+    ci_lo = float(np.percentile(valid, 2.5)) if len(valid) else float("nan")
+    ci_hi = float(np.percentile(valid, 97.5)) if len(valid) else float("nan")
+
+    # Reflected basic / pivotal bootstrap CI (explicitly NOT BCa)
+    ci_basic_lo = float(2.0 * obs_diff - ci_hi)
+    ci_basic_hi = float(2.0 * obs_diff - ci_lo)
+
+    # Genuine BCa interval via leave-one-conversation-out jackknife acceleration
+    accel, se_jack, n_clusters = _compute_jackknife_accel_and_se(jack_diffs)
+    if len(valid) > 10 and np.isfinite(obs_diff):
+        prop_lt = float(np.mean(valid < obs_diff))
+        prop_lt_clamped = float(np.clip(prop_lt, 0.5 / n_boot, 1.0 - 0.5 / n_boot))
+        z0 = float(norm.ppf(prop_lt_clamped))
+        bca_bounds = []
+        for q_alpha in (0.025, 0.975):
+            z_a = float(norm.ppf(q_alpha))
+            num = z0 + z_a
+            denom = 1.0 - accel * num
+            if abs(denom) < 1e-8:
+                adj_p = q_alpha
+            else:
+                adj_p = float(norm.cdf(z0 + (num / denom)))
+            adj_p = float(np.clip(adj_p, 0.0, 1.0))
+            bca_bounds.append(float(np.percentile(valid, 100.0 * adj_p)))
+        ci_bca = [bca_bounds[0], bca_bounds[1]]
+    else:
+        ci_bca = [ci_lo, ci_hi]
+
+    boot_prob_worse = float(np.mean(valid > 0.0)) if len(valid) else float("nan")
+    # Hall & Wilson (1991) null-centered bootstrap two-sided test (translation calibration)
+    centered_null = valid - b_mean
+    p_two_sided_centered = float(np.mean(np.abs(centered_null) >= abs(float(obs_diff)))) if len(valid) else float("nan")
+
+    # Studentized cluster-jackknife t-test (df = N_conv - 1) & studentized bootstrap p-value
+    boot_se_fallback = float(np.std(valid, ddof=1)) if len(valid) > 1 else 0.0
+    se_ref = se_jack if (np.isfinite(se_jack) and se_jack > 0.0) else boot_se_fallback
+    if np.isfinite(se_ref) and se_ref > 1e-12 and n_clusters >= 2:
+        t_stat = float(abs(obs_diff) / se_ref)
+        p_two_sided_t = float(2.0 * student_t.sf(t_stat, df=n_clusters - 1))
+        t_boot = np.abs(valid - b_mean) / se_ref
+        p_two_sided_stud = float(np.mean(t_boot >= t_stat))
+    elif abs(obs_diff) <= 1e-12:
+        p_two_sided_t = 1.0
+        p_two_sided_stud = 1.0
+    else:
+        p_two_sided_t = p_two_sided_centered
+        p_two_sided_stud = p_two_sided_centered
+
+    # Primary two-sided p-value: cluster-calibrated Student-t when cluster jackknife is defined, else Hall-Wilson centered
+    p_primary = p_two_sided_t if (np.isfinite(se_jack) and n_clusters >= 2) else p_two_sided_centered
+    p_disp = "< 0.001" if p_primary < 0.001 else f"{p_primary:.4f}"
 
     res: dict[str, Any] = {
         "observed_diff": float(obs_diff),
         "boot_mean": b_mean,
         "jensen_bias": float(b_mean - obs_diff),
+        "jackknife_se": float(se_jack) if np.isfinite(se_jack) else float("nan"),
+        "bca_acceleration": float(accel),
         "ci_95": [ci_lo, ci_hi],
-        "ci_95_centered": [ci_centered_lo, ci_centered_hi],
+        "ci_95_basic": [ci_basic_lo, ci_basic_hi],
+        "ci_95_bca": ci_bca,
         "boot_prob_worse": boot_prob_worse,
-        "boot_prob_better_or_equal": float(np.nanmean(arr <= 0.0)),
-        "p_two_sided": p_two_sided,
+        "boot_prob_better_or_equal": float(np.mean(valid <= 0.0)) if len(valid) else float("nan"),
+        "p_two_sided": float(p_primary),
         "p_two_sided_display": p_disp,
+        "p_two_sided_centered_hall_wilson": float(p_two_sided_centered),
+        "p_two_sided_studentized_boot": float(p_two_sided_stud),
+        "p_two_sided_cluster_t": float(p_two_sided_t),
     }
     if non_inferiority_margin is not None:
         margin = float(non_inferiority_margin)
-        p_ni = float(np.nanmean(arr >= margin))
+        # Descriptive bootstrap exceedance probability (NOT labeled a frequentist p-value)
+        boot_exceed = float(np.mean(valid >= margin)) if len(valid) else float("nan")
+        if np.isfinite(se_jack) and se_jack > 1e-12 and n_clusters >= 2:
+            t_ni = float((obs_diff - margin) / se_jack)
+            ni_p_t = float(student_t.cdf(t_ni, df=n_clusters - 1))
+        elif n_clusters >= 2 and obs_diff < margin:
+            ni_p_t = 0.0
+        elif n_clusters >= 2:
+            ni_p_t = 1.0
+        else:
+            ni_p_t = boot_exceed
+
+        ucb_bca = float(ci_bca[1])
+        ucb_pct = float(ci_hi)
         res["non_inferiority_margin"] = margin
-        res["p_non_inferiority"] = p_ni
-        res["p_non_inferiority_display"] = "< 0.001" if p_ni < 0.001 else f"{p_ni:.4f}"
-        res["non_inferior_at_alpha_025"] = bool((p_ni < 0.025) and (ci_hi < margin))
+        res["boot_prob_exceeds_ni_margin"] = boot_exceed
+        res["ni_ucb_975_pct"] = ucb_pct
+        res["ni_ucb_975_bca"] = ucb_bca
+        res["ni_p_value_cluster_t"] = float(ni_p_t)
+        res["ni_p_value_display"] = "< 0.001" if ni_p_t < 0.001 else f"{ni_p_t:.4f}"
+        # NI declared strictly when both 97.5% one-sided BCa UCB < margin AND cluster-t one-sided p < 0.025
+        res["non_inferior_at_alpha_025"] = bool((ucb_bca < margin) and (ni_p_t < 0.025))
     return res
 
 
@@ -509,17 +641,27 @@ def summarize_v2_paired_contrast(
     fixed_low_stratum: str | None = None,
     n_bootstrap: int = 20_000,
     seed: int = 42,
+    resampling_method: str = "unstratified_rejection",
     non_inferiority_margin: float = NI_MARGIN_DEFAULT,
     is_primary_non_inferiority: bool = False,
+    include_rarest_block_sensitivity: bool = False,
     include_unstratified_sensitivity: bool = False,
     include_speaker_sensitivity: bool = False,
     precomputed_boot: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Compute v2 paired cluster-bootstrap contrast separating observed_diff, boot_prob_worse, p_two_sided, and p_NI."""
+    """Compute v2 paired cluster-bootstrap contrast (unstratified rejection primary, BCa/basic CIs, cluster-t NI)."""
     if strata is None:
         strata = sorted(arm_a_df["stratum"].astype(str).unique().tolist())
     obs_a = _compute_observed_arm_summary(arm_a_df, strata)
     obs_b = _compute_observed_arm_summary(arm_b_df, strata)
+
+    _, ref_df, sorted_dfs, conv_col = _validate_aligned_arm_dfs(
+        {arm_b_name: arm_b_df, arm_a_name: arm_a_df}, require_conv=True, require_speaker=False
+    )
+    assert conv_col is not None
+    conv_ids = sorted(ref_df[conv_col].astype(str).unique().tolist())
+    err_a, ref_a = _aggregate_conversation_matrices(sorted_dfs[arm_a_name], conv_ids, conv_col, strata)
+    err_b, ref_b = _aggregate_conversation_matrices(sorted_dfs[arm_b_name], conv_ids, conv_col, strata)
 
     if precomputed_boot is None:
         boot = _chunked_paired_conversation_bootstrap(
@@ -527,6 +669,7 @@ def summarize_v2_paired_contrast(
             strata=strata,
             n_bootstrap=n_bootstrap,
             seed=seed,
+            resampling_method=resampling_method,
         )
     else:
         boot = precomputed_boot
@@ -548,6 +691,8 @@ def summarize_v2_paired_contrast(
     # Fixed-identity disparity contrast (free of max/min rank-swap bias)
     high_g = fixed_high_stratum if (fixed_high_stratum in strata) else obs_b["worst_group"]
     low_g = fixed_low_stratum if (fixed_low_stratum in strata) else obs_b["best_group"]
+    jack = _compute_conv_jackknife_diffs(err_a, ref_a, err_b, ref_b, strata, high_g=high_g, low_g=low_g)
+
     fixed_disp_info: dict[str, Any] = {}
     if high_g in strata and low_g in strata and high_g != low_g:
         ih, il = strata.index(high_g), strata.index(low_g)
@@ -560,16 +705,18 @@ def summarize_v2_paired_contrast(
         fixed_disp_info = {
             "high_stratum": high_g,
             "low_stratum": low_g,
-            **_summarize_metric_array(d_fixed, obs_fixed_a - obs_fixed_b),
+            **_summarize_metric_array(d_fixed, obs_fixed_a - obs_fixed_b, jack_diffs=jack["fixed"]),
         }
 
     stratum_diffs = {}
     for idx, g in enumerate(strata):
         arr_g = boot["boot_strata"][arm_a_name][:, idx] - boot["boot_strata"][arm_b_name][:, idx]
         obs_g = obs_a["stratum_wers"][g] - obs_b["stratum_wers"][g]
-        stratum_diffs[g] = _summarize_metric_array(arr_g, obs_g)
+        stratum_diffs[g] = _summarize_metric_array(arr_g, obs_g, jack_diffs=jack["strata"][g])
 
-    disparity_stats = _summarize_metric_array(d_disp, obs_a["disparity"] - obs_b["disparity"])
+    disparity_stats = _summarize_metric_array(
+        d_disp, obs_a["disparity"] - obs_b["disparity"], jack_diffs=jack["disparity"]
+    )
     disparity_stats["worst_argmax_swap_freq"] = worst_swap_freq
     disparity_stats["best_argmin_swap_freq"] = best_swap_freq
 
@@ -578,6 +725,9 @@ def summarize_v2_paired_contrast(
         "arm_a": arm_a_name,
         "arm_b": arm_b_name,
         "cluster_unit": boot["cluster_unit"],
+        "resampling_method": boot.get("resampling_method", resampling_method),
+        "mixed_stratum_conversations": boot.get("mixed_stratum_conversations", 0),
+        "bootstrap_rejection_rate": boot.get("rejection_rate", 0.0),
         "n_bootstrap": int(boot["n_bootstrap"]),
         "total_conversations": int(boot.get("total_conversations", 0)),
         "conversation_counts": boot.get("conversation_counts", {}),
@@ -591,25 +741,38 @@ def summarize_v2_paired_contrast(
         "overall_wer_diff": _summarize_metric_array(
             d_overall,
             obs_a["overall_wer"] - obs_b["overall_wer"],
+            jack_diffs=jack["overall"],
             non_inferiority_margin=non_inferiority_margin,
         ),
         "disparity_diff": disparity_stats,
         "fixed_extreme_disparity_diff": fixed_disp_info,
-        "worst_group_diff": _summarize_metric_array(d_worst, obs_a["worst_wer"] - obs_b["worst_wer"]),
-        "best_group_diff": _summarize_metric_array(d_best, obs_a["best_wer"] - obs_b["best_wer"]),
+        "worst_group_diff": _summarize_metric_array(d_worst, obs_a["worst_wer"] - obs_b["worst_wer"], jack_diffs=jack["worst"]),
+        "best_group_diff": _summarize_metric_array(d_best, obs_a["best_wer"] - obs_b["best_wer"], jack_diffs=jack["best"]),
         "stratum_wer_diff": stratum_diffs,
     }
 
-    if include_unstratified_sensitivity:
-        out["unstratified_rejection_sensitivity"] = _unstratified_rejection_conv_bootstrap(
-            arm_a_df=arm_a_df,
-            arm_b_df=arm_b_df,
-            arm_a_name=arm_a_name,
-            arm_b_name=arm_b_name,
+    if include_rarest_block_sensitivity or include_unstratified_sensitivity:
+        rb_boot = _chunked_paired_conversation_bootstrap(
+            {arm_b_name: arm_b_df, arm_a_name: arm_a_df},
             strata=strata,
             n_bootstrap=min(n_bootstrap, 20_000),
             seed=seed,
+            resampling_method="rarest_block",
         )
+        out["rarest_block_sensitivity"] = {
+            "resampling_method": "rarest_block",
+            "conversation_block_counts": rb_boot["conversation_block_counts"],
+            "overall_wer": _summarize_metric_array(
+                rb_boot["boot_overall"][arm_a_name] - rb_boot["boot_overall"][arm_b_name],
+                obs_a["overall_wer"] - obs_b["overall_wer"],
+                jack_diffs=jack["overall"],
+            ),
+            "disparity": _summarize_metric_array(
+                rb_boot["boot_disparity"][arm_a_name] - rb_boot["boot_disparity"][arm_b_name],
+                obs_a["disparity"] - obs_b["disparity"],
+                jack_diffs=jack["disparity"],
+            ),
+        }
 
     if include_speaker_sensitivity and "speaker_id" in arm_a_df.columns and arm_a_df["speaker_id"].astype(str).str.strip().ne("").all():
         spk_boot = paired_speaker_cluster_bootstrap(
@@ -770,8 +933,8 @@ def compute_ni_operating_characteristics(
     alpha_one_sided: float = 0.025,
     true_deltas_pp: tuple[float, ...] = (-0.10, 0.00, 0.10, 0.20, 0.30, 0.50),
 ) -> dict[str, Any]:
-    """Analytical power / operating-characteristic table for NI H0: Delta >= margin_pp vs H1: < margin_pp."""
-    from scipy.stats import norm, t as student_t
+    """Analytical power / operating-characteristic table using exact noncentral-t (nct) and Normal-z approx."""
+    from scipy.stats import nct, norm, t as student_t
 
     df_t = max(1, int(n_conv) - 1)
     z_crit = float(norm.ppf(1.0 - alpha_one_sided))
@@ -782,24 +945,28 @@ def compute_ni_operating_characteristics(
     rows: list[dict[str, Any]] = []
     for se_pp in paired_se_pp_values:
         se = float(se_pp)
-        power_norm: dict[str, float] = {}
-        power_t: dict[str, float] = {}
+        power_norm_z: dict[str, float] = {}
+        power_nct_exact: dict[str, float] = {}
         for d_true in true_deltas_pp:
             key = f"delta_{d_true:+.2f}_pp"
-            power_norm[key] = float(norm.cdf((margin_pp - z_crit * se - d_true) / max(se, 1e-12)))
-            power_t[key] = float(norm.cdf((margin_pp - t_crit * se - d_true) / max(se, 1e-12)))
+            power_norm_z[key] = float(norm.cdf((margin_pp - z_crit * se - d_true) / max(se, 1e-12)))
+            # Under H0: T = (Delta_hat - margin_pp) / SE_hat ~ t_df(nc=0); reject left tail T < -t_crit
+            # Under true delta: noncentrality parameter nc = (d_true - margin_pp) / se
+            nc_param = float((d_true - margin_pp) / max(se, 1e-12))
+            power_nct_exact[key] = float(nct.cdf(-t_crit, df=df_t, nc=nc_param))
         rows.append({
             "paired_se_pp": se,
             "implied_halfwidth_z95_pp": float(z_crit * se),
             "implied_halfwidth_t_df20_pp": float(t_crit * se),
             "passes_delta0_under_normal": bool(z_crit * se < margin_pp),
             "passes_delta0_under_t": bool(t_crit * se < margin_pp),
-            "power_normal": power_norm,
-            "power_t_df_n_minus_1": power_t,
+            "power_normal_z_approx": power_norm_z,
+            "power_noncentral_t_exact": power_nct_exact,
         })
 
     return {
         "n_conv": int(n_conv),
+        "df_t": int(df_t),
         "margin_pp": float(margin_pp),
         "alpha_one_sided": float(alpha_one_sided),
         "z_crit": z_crit,

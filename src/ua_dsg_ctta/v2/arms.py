@@ -116,12 +116,15 @@ ARM_MANIFEST: dict[str, ArmSpec] = {
         arm_id="dmsuta_bank",
         order_index=6,
         tier="tier1_cross_corpus_continual",
-        display_name="DMSUTA-Bank (Independent Paper Reimplementation)",
-        role="Unsupervised dynamic model-bank continual baseline (inference-only bank ensembling at EDACC test)",
+        display_name="DMSUTA-Inspired Bank Baseline (Independent Implementation)",
+        role="Unsupervised dynamic model-bank continual baseline inspired by DMSUTA (inference-only bank ensembling at EDACC test)",
         source_provenance="paper:Wang et al. EMNLP 2025 (10.18653/v1/2025.emnlp-main.1107; Alg. 1, Eq. 1-5; no official code released)",
         equivalence_note=(
-            "Paper-faithful independent reimplementation; unit tests establish internal consistency with Eq. 1-5 "
-            "and must not be claimed identical to unreleased author code."
+            "DMSUTA-inspired independent baseline with unreleased-code caveats: uses Table 5/6 optimal multipliers "
+            "(conf_mult=1.2, var_mult=6.0), all 5 paper augmentations (volume, time-stretch, time-shift, pitch-shift, waveform distortion), "
+            "and EMA alpha=0.94. Deviations documented: (1) authors did not release code or exact epsilon_c/epsilon_a/Conf_i/Var_i formulas; "
+            "(2) Sec. 4.2 prose says '2 multiples' while Table 5 optimum is gamma_c=1.2; (3) min(0.99, 1.2*conf0) probability ceiling avoids "
+            "vacuous selection on cleaner speech where conf0 > 0.825."
         ),
         uses_stream_adaptation=True,
         uses_test_clip_backprop=False,
@@ -129,7 +132,7 @@ ARM_MANIFEST: dict[str, ArmSpec] = {
         trainable_scope="layernorm_and_feature_extractor",
         optimizer_spec={"name": "AdamW", "lr": 2e-5, "weight_decay": 0.0, "steps_per_unit": 1, "bank_size": 6, "ema_alpha": 0.94},
         loss_spec={"em_coef": 0.30, "mcc_coef": 0.70, "temperature": 2.5, "non_blank_em": True, "reweight_mcc": True},
-        control_spec={"type": "dynamic_model_bank", "n_augmentations": 4, "conf_mult": 0.85, "var_mult": 6.0, "max_updates": 400, "inactivity_limit": 200},
+        control_spec={"type": "dmsuta_inspired_model_bank", "n_augmentations": 5, "conf_mult": 1.2, "var_mult": 6.0, "max_updates": 400, "inactivity_limit": 200},
     ),
     "ua_suta_nogate": ArmSpec(
         arm_id="ua_suta_nogate",

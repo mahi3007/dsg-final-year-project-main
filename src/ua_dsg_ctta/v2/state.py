@@ -26,13 +26,12 @@ class AtomicStateSnapshot:
 
 
 def capture_rng_state() -> dict[str, Any]:
-    """Capture Python, NumPy legacy/Generator, PyTorch CPU, and CUDA RNG states."""
+    """Capture Python, NumPy legacy/Generator, PyTorch CPU, and CUDA RNG states (fail closed on CUDA errors)."""
     cuda_states = None
     if torch.cuda.is_available():
-        try:
-            cuda_states = [s.clone() for s in torch.cuda.get_rng_state_all()]
-        except Exception:
-            cuda_states = None
+        cuda_states = [s.clone() for s in torch.cuda.get_rng_state_all()]
+        if not cuda_states:
+            raise RuntimeError("CUDA is available but torch.cuda.get_rng_state_all() returned no device RNG states.")
     return {
         "python": copy.deepcopy(random.getstate()),
         "numpy": copy.deepcopy(np.random.get_state()),
@@ -42,18 +41,22 @@ def capture_rng_state() -> dict[str, Any]:
 
 
 def restore_rng_state(rng_state: dict[str, Any]) -> None:
-    """Restore Python, NumPy, PyTorch CPU, and CUDA RNG states atomically."""
+    """Restore Python, NumPy, PyTorch CPU, and CUDA RNG states atomically (fail closed on CUDA mismatch)."""
     if rng_state.get("python") is not None:
         random.setstate(copy.deepcopy(rng_state["python"]))
     if rng_state.get("numpy") is not None:
         np.random.set_state(copy.deepcopy(rng_state["numpy"]))
     if rng_state.get("torch_cpu") is not None:
         torch.set_rng_state(rng_state["torch_cpu"].clone())
-    if rng_state.get("torch_cuda") is not None and torch.cuda.is_available():
-        try:
-            torch.cuda.set_rng_state_all([s.clone() for s in rng_state["torch_cuda"]])
-        except Exception:
-            pass
+    if torch.cuda.is_available():
+        cuda_states = rng_state.get("torch_cuda")
+        expected_devs = int(torch.cuda.device_count())
+        if not cuda_states or len(cuda_states) != expected_devs:
+            raise RuntimeError(
+                f"CUDA RNG rollback failure: snapshot has {len(cuda_states) if cuda_states else 0} states, "
+                f"expected {expected_devs} CUDA device(s)."
+            )
+        torch.cuda.set_rng_state_all([s.clone() for s in cuda_states])
 
 
 def capture_atomic_state(

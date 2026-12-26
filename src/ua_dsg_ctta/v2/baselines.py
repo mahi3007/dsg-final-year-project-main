@@ -522,12 +522,17 @@ class AWMCAdapter:
 
 
 class DMSUTABankAdapter:
-    """Paper-faithful independent reimplementation of DMSUTA (Wang et al. EMNLP 2025, Alg. 1, Eq. 1-5).
+    """DMSUTA-inspired dynamic model-bank baseline (Wang et al. EMNLP 2025, Alg. 1, Eq. 1-5).
 
-    Note: Wang et al. (2025) did not release official source code. This module implements Eq. (1)-(5),
-    lazy member activation (Fig. 2), augmentation variance + confidence selection, EMA (alpha=0.94),
-    and population reset strictly from the paper specification and uses the shared model backbone
-    memory-efficiently by swapping member trainable state dicts.
+    Explicit Deviations from Paper (no official author code released):
+    1. Table 5 reports optimum gamma_c > 1.2 (25.22% WER) whereas Sec. 4.2 prose says "2 multiples";
+       we use conf_mult=1.2 (Table 5 optimum) and clamp threshold at 0.99 when conf0 > 0.825 so
+       clean-speech probabilities (< 1.0) remain satisfiable without trivial fallback every step.
+    2. Applies all 5 named paper audio augmentations (volume perturbation, light time-stretching,
+       zero-padded time shift, STFT pitch shift, and tanh waveform distortion) in 1D/2D audio mode
+       with clean deterministic fallbacks only for 3D synthetic test feature fixtures.
+    3. Exact Conf_i/Var_i metric units and epsilon_c/epsilon_a maintenance bounds are unspecified in
+       the paper and parameterized explicitly (max_updates=400, inactivity_limit=200).
     """
 
     def __init__(
@@ -537,8 +542,8 @@ class DMSUTABankAdapter:
         bank_size: int = 6,
         lr: float = 2e-5,
         ema_alpha: float = 0.94,
-        n_augmentations: int = 4,
-        conf_mult: float = 0.85,
+        n_augmentations: int = 5,
+        conf_mult: float = 1.2,
         var_mult: float = 6.0,
         max_updates: int = 400,
         inactivity_limit: int = 200,
@@ -576,18 +581,77 @@ class DMSUTABankAdapter:
         self.inactivity_counts: list[int] = [0 for _ in range(self.bank_size)]
         self.resets_count: int = 0
 
+    @staticmethod
+    def _resize_to_length(tensor_1d_or_3d: torch.Tensor, target_len: int) -> torch.Tensor:
+        cur_len = tensor_1d_or_3d.shape[1]
+        if cur_len == target_len:
+            return tensor_1d_or_3d
+        if cur_len > target_len:
+            return tensor_1d_or_3d[:, :target_len]
+        pad_n = target_len - cur_len
+        if tensor_1d_or_3d.ndim == 2:
+            return F.pad(tensor_1d_or_3d, (0, pad_n))
+        return F.pad(tensor_1d_or_3d, (0, 0, 0, pad_n))
+
     def _augment_tensor(self, x: torch.Tensor) -> list[torch.Tensor]:
-        outs = []
-        for _ in range(self.n_aug):
-            gain = float(self.aug_rng.uniform(0.8, 1.2))
-            noise_std = 1e-3
-            noise = torch.from_numpy(
-                self.aug_rng.normal(0.0, noise_std, size=tuple(x.shape)).astype(np.float32)
-            ).to(x.device)
-            shift = int(self.aug_rng.integers(-2, 3))
-            aug = torch.roll(x * gain, shifts=shift, dims=1) + noise
-            outs.append(aug)
-        return outs
+        """Apply the 5 DMSUTA paper augmentations: volume, time-stretch, time-shift, pitch-shift, distortion."""
+        l_len = int(x.shape[1])
+
+        # 1. Volume perturbation
+        gain = float(self.aug_rng.uniform(0.75, 1.25))
+        aug_volume = x * gain
+
+        # 2. Light time-stretching (resampled along time axis back to length L)
+        rate = float(self.aug_rng.uniform(0.95, 1.05))
+        stretched_len = max(2, int(round(l_len * rate)))
+        if x.ndim == 2:
+            t_st = F.interpolate(x.unsqueeze(1), size=stretched_len, mode="linear", align_corners=False).squeeze(1)
+        else:
+            t_st = F.interpolate(x.transpose(1, 2), size=stretched_len, mode="linear", align_corners=False).transpose(1, 2)
+        aug_stretch = self._resize_to_length(t_st, l_len)
+
+        # 3. Non-circular zero-padded time shift
+        max_shift = max(1, min(800, l_len // 10))
+        shift = int(self.aug_rng.integers(-max_shift, max_shift + 1))
+        aug_shift = torch.zeros_like(x)
+        if shift == 0:
+            aug_shift.copy_(x)
+        elif shift > 0 and shift < l_len:
+            aug_shift[:, shift:] = x[:, : l_len - shift]
+        elif shift < 0 and (-shift) < l_len:
+            k = -shift
+            aug_shift[:, : l_len - k] = x[:, k:]
+
+        # 4. Pitch shift (spectral bin scaling via STFT on audio waveforms; fallback harmonic scale for tiny 3D features)
+        pitch_factor = float(2.0 ** (self.aug_rng.uniform(-1.0, 1.0) / 12.0))
+        if x.ndim == 2 and l_len >= 64:
+            n_fft = min(400, max(32, l_len // 4))
+            hop = max(8, n_fft // 4)
+            win = torch.hann_window(n_fft, device=x.device)
+            stft_c = torch.stft(x[0], n_fft=n_fft, hop_length=hop, window=win, return_complex=True)
+            n_bins, n_frames = stft_c.shape
+            mag = torch.abs(stft_c).unsqueeze(0).unsqueeze(0)  # (1, 1, F, T)
+            target_bins = max(2, int(round(n_bins * pitch_factor)))
+            mag_scaled = F.interpolate(mag, size=(target_bins, n_frames), mode="bilinear", align_corners=False).squeeze(0).squeeze(0)
+            mag_fixed = torch.zeros((n_bins, n_frames), device=x.device, dtype=mag.dtype)
+            keep_b = min(n_bins, target_bins)
+            mag_fixed[:keep_b] = mag_scaled[:keep_b]
+            phase = torch.angle(stft_c)
+            new_c = torch.polar(mag_fixed, phase)
+            aug_pitch = torch.istft(new_c, n_fft=n_fft, hop_length=hop, window=win, length=l_len).unsqueeze(0)
+        else:
+            # Tiny synthetic 3D feature tensor fallback
+            aug_pitch = x * pitch_factor
+
+        # 5. Waveform distortion (soft-clipping tanh saturation + mild sensor floor)
+        drive = float(self.aug_rng.uniform(1.5, 3.0))
+        noise = torch.from_numpy(
+            self.aug_rng.normal(0.0, 5e-4, size=tuple(x.shape)).astype(np.float32)
+        ).to(x.device)
+        aug_distort = (torch.tanh(drive * x) / math.tanh(drive)) + noise
+
+        all_augs = [aug_volume, aug_stretch, aug_shift, aug_pitch, aug_distort]
+        return all_augs[: self.n_aug]
 
     @torch.no_grad()
     def _score_member(

@@ -23,6 +23,7 @@ from .external import (
 from .gate import V2DsgConfig, assess_bootstrap_tail_stability, evaluate_v2_dsg_gate
 from .runner_v2 import (
     collect_reproducibility_manifest,
+    evaluate_deferred_heldout_suite,
     evaluate_v2_model_unlabelled,
     load_v2_config,
     run_v2_arm_trajectory,
@@ -71,6 +72,7 @@ __all__ = [
     "assess_bootstrap_tail_stability",
     "evaluate_v2_dsg_gate",
     "collect_reproducibility_manifest",
+    "evaluate_deferred_heldout_suite",
     "evaluate_v2_model_unlabelled",
     "load_v2_config",
     "run_v2_arm_trajectory",

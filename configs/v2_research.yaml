@@ -149,12 +149,12 @@ baselines:
     steps: 1
     eval_primary: "chaser"
   dmsuta:
-    implementation_status: "paper_faithful_independent_reimplementation_no_official_code"
+    implementation_status: "dmsuta_inspired_independent_reimplementation_no_official_code"
     bank_size: 6
     lr: 2.0e-5
     ema_alpha: 0.94
-    n_augmentations: 4
-    conf_mult: 0.85
+    n_augmentations: 5
+    conf_mult: 1.2
     var_mult: 6.0
     max_updates: 400
     inactivity_limit: 200
@@ -191,10 +191,12 @@ ua_suta:
   min_lr: 1.0e-5
 
 dsg:
-  multiplicity_rule: "uniform_sequential_bonferroni"
+  multiplicity_rule: "nominal_uniform_bonferroni_allocation"
+  formal_fwer_proven: false
   error_control_scope: "per_trajectory"   # Online controller guarantee: per deployment trajectory (8x15=120 hyp)
   research_cross_seed_scope: "cross_seed_experiment"  # Separate 5-seed experiment diagnostic only (5x8x15=600 hyp)
   cluster_unit: "conversation"
+  resampling_method: "unstratified_rejection"  # Primary: preserves mixed dyads intact with 1/N_conv uniform draws; sensitivity: "rarest_block"
   alpha_seq: 0.05
   n_bootstrap_gate: 200000                # Locked for per_trajectory (120 hyp; 83.3 tail draws + indeterminacy guard)
   n_bootstrap_cross_seed_sensitivity: 1000000  # Required for m=600 research sensitivity (83.3 tail draws; 200k insufficient)
